@@ -1,0 +1,84 @@
+import 'package:equatable/equatable.dart';
+
+class TimeSlotItem extends Equatable {
+  const TimeSlotItem({
+    required this.slotId,
+    required this.startTimeEat,
+    required this.endTimeEat,
+    required this.status,
+  });
+
+  final String slotId;
+  final String startTimeEat;
+  final String endTimeEat;
+  final String status;
+
+  bool get isAvailable => status == 'AVAILABLE';
+
+  factory TimeSlotItem.fromJson(Map<String, dynamic> json) {
+    return TimeSlotItem(
+      slotId: (json['slotId'] as String?) ?? '${json['startTimeEat']}',
+      startTimeEat: json['startTimeEat'] as String,
+      endTimeEat: json['endTimeEat'] as String,
+      status: (json['status'] as String?) ?? 'AVAILABLE',
+    );
+  }
+
+  @override
+  List<Object?> get props => [slotId, startTimeEat, endTimeEat, status];
+}
+
+class AppointmentItem extends Equatable {
+  const AppointmentItem({
+    required this.appointmentId,
+    required this.referenceCode,
+    required this.doctorId,
+    required this.facilityId,
+    required this.appointmentDate,
+    required this.startTime,
+    required this.endTime,
+    required this.status,
+    this.qrTokenHash,
+    this.reasonForVisit,
+  });
+
+  final String appointmentId;
+  final String referenceCode;
+  final String doctorId;
+  final String facilityId;
+  final String appointmentDate;
+  final String startTime;
+  final String endTime;
+  final String status;
+  final String? qrTokenHash;
+  final String? reasonForVisit;
+
+  factory AppointmentItem.fromJson(Map<String, dynamic> json) {
+    return AppointmentItem(
+      appointmentId: json['appointmentId'] as String,
+      referenceCode: json['referenceCode'] as String,
+      doctorId: json['doctorId'] as String,
+      facilityId: json['facilityId'] as String,
+      appointmentDate: json['appointmentDate'] as String,
+      startTime: json['startTime'] as String,
+      endTime: json['endTime'] as String,
+      status: json['status'] as String,
+      qrTokenHash: json['qrTokenHash'] as String?,
+      reasonForVisit: json['reasonForVisit'] as String?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        appointmentId,
+        referenceCode,
+        doctorId,
+        facilityId,
+        appointmentDate,
+        startTime,
+        endTime,
+        status,
+        qrTokenHash,
+        reasonForVisit,
+      ];
+}

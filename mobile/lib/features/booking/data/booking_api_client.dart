@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../../../core/config/api_config.dart';
+import '../domain/booking_models.dart';
+
+abstract class BookingGateway {
+  Future<List<TimeSlotItem>> getDoctorSlots({
+    required String accessToken,
+    required String doctorId,
+    required String dateYmd,
+  });
+
+  Future<AppointmentItem> createAppointment({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String idempotencyKey,
+    String? reasonForVisit,
+  });
+
+  Future<List<AppointmentItem>> getMyAppointments({
+    required String accessToken,
+  });
+
+  Future<AppointmentItem> cancelAppointment({
+    required String accessToken,
+    required String appointmentId,
+  });
+}
+
+class BookingApiClient implements BookingGateway {
+  BookingApiClient({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+
+  final http.Client _client;
+  final String _baseUrl;
+
+  @override
+  Future<List<TimeSlotItem>> getDoctorSlots({
+    required String accessToken,
+    required String doctorId,
+    required String dateYmd,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/doctors/$doctorId/slots')
+        .replace(queryParameters: {'date': dateYmd});
+    final res = await _client.get(uri, headers: {
+      'Authorization': 'Bearer $accessToken',
+    });
+    if (res.statusCode != 200) {
+      throw Exception('Could not load available slots.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['slots'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(TimeSlotItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem> createAppointment({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String idempotencyKey,
+    String? reasonForVisit,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'doctorId': doctorId,
+        'facilityId': facilityId,
+        'slotId': slotId,
+        'idempotencyKey': idempotencyKey,
+        'visitType': 'INITIAL',
+        if (reasonForVisit != null && reasonForVisit.isNotEmpty)
+          'reasonForVisit': reasonForVisit,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not book slot.');
+    }
+    return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<List<AppointmentItem>> getMyAppointments({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/appointments/my'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Could not load appointments.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(AppointmentItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem> cancelAppointment({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/cancel'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not cancel booking.');
+    }
+    return AppointmentItem.fromJson(data);
+  }
+}
