@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
@@ -64,8 +65,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _bookingBloc = BookingBloc(api: _bookingApi)
       ..add(BookingLoadMyRequested(widget.session.accessToken));
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
+    final defaultStore = (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
+        ? InMemoryLocalCacheStore()
+        : SqliteLocalCacheStore();
     _syncCubit = SyncCubit(
-      store: widget.cacheStore ?? SqliteLocalCacheStore(),
+      store: widget.cacheStore ?? defaultStore,
       api: widget.syncGateway ?? SyncApiClient(),
       initialState: widget.initialSyncState,
     );
