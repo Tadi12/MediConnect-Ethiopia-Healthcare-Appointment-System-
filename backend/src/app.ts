@@ -21,12 +21,28 @@ import {
   createFacilityRouter,
 } from './routes/facility.routes';
 import { createCheckInRouter, createQrRouter } from './routes/qr.routes';
+import { createNotificationRouter } from './routes/notification.routes';
+import { createReportRouter } from './routes/report.routes';
+import { createSyncRouter } from './routes/sync.routes';
 import { AppointmentService } from './services/appointment.service';
 import { AppError, AuthService } from './services/auth.service';
 import { DoctorService } from './services/doctor.service';
 import { FacilityService } from './services/facility.service';
+import {
+  MockPushProvider,
+  NotificationRepository,
+  NotificationService,
+  PostgresNotificationRepository,
+  PushProvider,
+} from './services/notification.service';
 import { createOtpProvider, OtpProvider } from './services/otp.service';
 import { QrService } from './services/qr.service';
+import {
+  PostgresReportRepository,
+  ReportRepository,
+  ReportService,
+} from './services/report.service';
+import { SyncService } from './services/sync.service';
 
 const openApiSpec = {
   openapi: '3.0.3',
@@ -64,6 +80,9 @@ export interface AppDependencies {
   doctorRepo?: DoctorRepository;
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
+  notificationRepo?: NotificationRepository;
+  pushProvider?: PushProvider;
+  reportRepo?: ReportRepository;
   otpProvider?: OtpProvider;
   authRateLimitMax?: number;
 }
@@ -113,6 +132,22 @@ export function createApp(deps?: AppDependencies) {
   const qrService = new QrService(qrRepo);
   app.use('/api/v1/qr', createQrRouter(qrService));
   app.use('/api/v1/check-ins', createCheckInRouter(qrService));
+
+  const notificationRepo =
+    deps?.notificationRepo ?? new PostgresNotificationRepository(pool);
+  const pushProvider = deps?.pushProvider ?? new MockPushProvider();
+  const notificationService = new NotificationService(
+    notificationRepo,
+    pushProvider
+  );
+  app.use('/api/v1/notifications', createNotificationRouter(notificationService));
+
+  const syncService = new SyncService(appointmentService);
+  app.use('/api/v1/sync', createSyncRouter(syncService));
+
+  const reportRepo = deps?.reportRepo ?? new PostgresReportRepository(pool);
+  const reportService = new ReportService(reportRepo);
+  app.use('/api/v1/reports', createReportRouter(reportService));
 
   // Centralized error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
