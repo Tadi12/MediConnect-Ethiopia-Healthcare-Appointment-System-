@@ -6,8 +6,17 @@ import swaggerUi from 'swagger-ui-express';
 import { ZodError } from 'zod';
 import { pool } from './db/pool';
 import { AuthRepository, PostgresAuthRepository } from './repositories/auth.repository';
+import { DoctorRepository, PostgresDoctorRepository } from './repositories/doctor.repository';
+import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
 import { createAuthRouter } from './routes/auth.routes';
+import { createDoctorRouter } from './routes/doctor.routes';
+import {
+  createAdminFacilityRouter,
+  createFacilityRouter,
+} from './routes/facility.routes';
 import { AppError, AuthService } from './services/auth.service';
+import { DoctorService } from './services/doctor.service';
+import { FacilityService } from './services/facility.service';
 import { createOtpProvider, OtpProvider } from './services/otp.service';
 
 const openApiSpec = {
@@ -42,6 +51,8 @@ const openApiSpec = {
 
 export interface AppDependencies {
   authRepo?: AuthRepository;
+  facilityRepo?: FacilityRepository;
+  doctorRepo?: DoctorRepository;
   otpProvider?: OtpProvider;
   authRateLimitMax?: number;
 }
@@ -72,6 +83,15 @@ export function createApp(deps?: AppDependencies) {
     '/api/v1/auth',
     createAuthRouter(authService, { rateLimitMax: deps?.authRateLimitMax })
   );
+
+  const facilityRepo = deps?.facilityRepo ?? new PostgresFacilityRepository(pool);
+  const facilityService = new FacilityService(facilityRepo);
+  app.use('/api/v1/facilities', createFacilityRouter(facilityService));
+  app.use('/api/v1/admin', createAdminFacilityRouter(facilityService));
+
+  const doctorRepo = deps?.doctorRepo ?? new PostgresDoctorRepository(pool);
+  const doctorService = new DoctorService(doctorRepo);
+  app.use('/api/v1/doctors', createDoctorRouter(doctorService));
 
   // Centralized error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
