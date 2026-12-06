@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+
+const SCHEMA_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/001_initial_schema.sql'
+);
+
+describe('001_initial_schema.sql', () => {
+  const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
+
+  const expectedTables = [
+    'users',
+    'email_otps',
+    'patients',
+    'healthcare_facilities',
+    'departments',
+    'specializations',
+    'doctors',
+    'doctor_schedules',
+    'schedule_exceptions',
+    'appointment_slots',
+    'appointments',
+    'qr_verification_records',
+    'check_in_records',
+    'notifications',
+    'reviews',
+    'audit_logs',
+  ];
+
+  it('defines all 16 core tables', () => {
+    for (const table of expectedTables) {
+      assert.match(
+        sql,
+        new RegExp(`CREATE TABLE IF NOT EXISTS ${table}\\b`),
+        `Missing table: ${table}`
+      );
+    }
+  });
+
+  it('enforces partial unique index idx_unique_active_slot on appointments', () => {
+    assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_slot/);
+    assert.match(sql, /ON appointments \(doctor_id, slot_id\)/);
+  });
+
+  it('enforces unique phone_e164 and email on users', () => {
+    assert.match(sql, /phone_e164 VARCHAR\(20\) NOT NULL UNIQUE/);
+    assert.match(sql, /email VARCHAR\(255\) NOT NULL UNIQUE/);
+  });
+
+  it('uses ON DELETE RESTRICT for referential integrity', () => {
+    assert.match(sql, /ON DELETE RESTRICT/);
+  });
+});
