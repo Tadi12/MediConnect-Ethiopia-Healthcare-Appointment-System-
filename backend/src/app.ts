@@ -5,15 +5,21 @@ import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { ZodError } from 'zod';
 import { pool } from './db/pool';
+import {
+  AppointmentRepository,
+  PostgresAppointmentRepository,
+} from './repositories/appointment.repository';
 import { AuthRepository, PostgresAuthRepository } from './repositories/auth.repository';
 import { DoctorRepository, PostgresDoctorRepository } from './repositories/doctor.repository';
 import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
+import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
 import {
   createAdminFacilityRouter,
   createFacilityRouter,
 } from './routes/facility.routes';
+import { AppointmentService } from './services/appointment.service';
 import { AppError, AuthService } from './services/auth.service';
 import { DoctorService } from './services/doctor.service';
 import { FacilityService } from './services/facility.service';
@@ -53,6 +59,7 @@ export interface AppDependencies {
   authRepo?: AuthRepository;
   facilityRepo?: FacilityRepository;
   doctorRepo?: DoctorRepository;
+  appointmentRepo?: AppointmentRepository;
   otpProvider?: OtpProvider;
   authRateLimitMax?: number;
 }
@@ -92,6 +99,11 @@ export function createApp(deps?: AppDependencies) {
   const doctorRepo = deps?.doctorRepo ?? new PostgresDoctorRepository(pool);
   const doctorService = new DoctorService(doctorRepo);
   app.use('/api/v1/doctors', createDoctorRouter(doctorService));
+
+  const appointmentRepo =
+    deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
+  const appointmentService = new AppointmentService(appointmentRepo);
+  app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
 
   // Centralized error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

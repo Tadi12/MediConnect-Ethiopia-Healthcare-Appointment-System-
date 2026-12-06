@@ -1,0 +1,177 @@
+import { NextFunction, Request, Response, Router } from 'express';
+import { z } from 'zod';
+import {
+  AuthenticatedRequest,
+  requireAuth,
+  requireRole,
+} from '../middleware/auth.middleware';
+import { AppointmentService } from '../services/appointment.service';
+
+const bookSchema = z.object({
+  doctorId: z.string().uuid(),
+  facilityId: z.string().uuid(),
+  slotId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
+  visitType: z.enum(['INITIAL', 'FOLLOW_UP']).default('INITIAL'),
+  reasonForVisit: z.string().max(1000).optional(),
+});
+
+const myQuerySchema = z.object({
+  status: z
+    .enum([
+      'Pending',
+      'Approved',
+      'Confirmed',
+      'Rejected',
+      'Cancelled',
+      'Checked-In',
+      'Completed',
+      'Missed',
+      'Expired',
+    ])
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+const statusUpdateSchema = z.object({
+  status: z.enum(['Confirmed', 'Rejected', 'Completed', 'Missed']),
+  rejectionReason: z.string().max(500).optional(),
+});
+
+const rescheduleSchema = z.object({
+  newSlotId: z.string().uuid(),
+});
+
+const reviewSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().max(1000).optional(),
+});
+
+export function createAppointmentRouter(
+  appointmentService: AppointmentService
+): Router {
+  const router = Router();
+
+  router.post(
+    '/',
+    requireAuth,
+    requireRole('PATIENT'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = bookSchema.parse(req.body);
+        const result = await appointmentService.bookAppointment({
+          userId: req.user!.sub,
+          ...body,
+        });
+        res.status(result.deduplicated ? 200 : 201).json(result.appointment);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/my',
+    requireAuth,
+    requireRole('PATIENT', 'DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const query = myQuerySchema.parse(req.query);
+        const result = await appointmentService.listMy({
+          userId: req.user!.sub,
+          role: req.user!.role as 'PATIENT' | 'DOCTOR',
+          status: query.status,
+          page: query.page,
+          limit: query.limit,
+        });
+        res.status(200).json({
+          page: query.page,
+          limit: query.limit,
+          total: result.total,
+          items: result.items,
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/status',
+    requireAuth,
+    requireRole('DOCTOR', 'FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = statusUpdateSchema.parse(req.body);
+        const updated = await appointmentService.updateStatus({
+          appointmentId: String(req.params.id),
+          nextStatus: body.status,
+          rejectionReason: body.rejectionReason,
+          actorUserId: req.user!.sub,
+        });
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/cancel',
+    requireAuth,
+    requireRole('PATIENT', 'FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const updated = await appointmentService.cancelAppointment(
+          String(req.params.id),
+          req.user!.sub
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/reschedule',
+    requireAuth,
+    requireRole('PATIENT', 'FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = rescheduleSchema.parse(req.body);
+        const updated = await appointmentService.rescheduleAppointment(
+          String(req.params.id),
+          body.newSlotId,
+          req.user!.sub
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:id/reviews',
+    requireAuth,
+    requireRole('PATIENT'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = reviewSchema.parse(req.body);
+        const created = await appointmentService.submitReview({
+          appointmentId: String(req.params.id),
+          userId: req.user!.sub,
+          rating: body.rating,
+          comment: body.comment,
+        });
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  return router;
+}
