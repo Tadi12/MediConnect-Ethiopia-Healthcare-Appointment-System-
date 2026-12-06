@@ -1,0 +1,212 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../design/tokens.dart';
+import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../data/checkin_api_client.dart';
+
+class StaffCheckInScreen extends StatefulWidget {
+  const StaffCheckInScreen({
+    super.key,
+    required this.accessToken,
+    required this.api,
+  });
+
+  final String accessToken;
+  final CheckInGateway api;
+
+  @override
+  State<StaffCheckInScreen> createState() => _StaffCheckInScreenState();
+}
+
+class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
+  final _manualIdController = TextEditingController();
+  bool _scanning = false;
+  bool _busy = false;
+  String? _verifiedAppointmentId;
+  String? _verifiedSummary;
+  String? _feedback;
+  bool _feedbackSuccess = false;
+
+  @override
+  void dispose() {
+    _manualIdController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleQrRaw(String raw) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _scanning = false;
+      _feedback = null;
+    });
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final res = await widget.api.verifyQr(
+        accessToken: widget.accessToken,
+        payload: decoded,
+      );
+      final appt = res['appointment'] as Map<String, dynamic>;
+      setState(() {
+        _verifiedAppointmentId = appt['appointmentId'] as String;
+        _verifiedSummary =
+            '${appt['referenceCode']} · ${appt['appointmentDate']} ${appt['startTime']}';
+        _feedback = 'Verified confirmed appointment.';
+        _feedbackSuccess = true;
+      });
+    } catch (e) {
+      setState(() {
+        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedbackSuccess = false;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmCheckIn(String appointmentId, String method) async {
+    setState(() {
+      _busy = true;
+      _feedback = null;
+    });
+    try {
+      await widget.api.checkIn(
+        accessToken: widget.accessToken,
+        appointmentId: appointmentId,
+        method: method,
+      );
+      setState(() {
+        _verifiedAppointmentId = null;
+        _verifiedSummary = null;
+        _manualIdController.clear();
+        _feedback = 'Patient checked in.';
+        _feedbackSuccess = true;
+      });
+    } catch (e) {
+      setState(() {
+        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedbackSuccess = false;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
+        return ListView(
+          padding: EdgeInsets.all(edge),
+          children: [
+            Text('Patient check-in', style: t.headlineSmall),
+            const SizedBox(height: Space.s8),
+            Text(
+              'Scan a patient QR ticket or enter an appointment ID for manual check-in.',
+              style: t.bodyMedium?.copyWith(color: c.text2),
+            ),
+            if (_feedback != null) ...[
+              const SizedBox(height: Space.s16),
+              AuthFeedbackBanner(
+                message: _feedback!,
+                isSuccess: _feedbackSuccess,
+              ),
+            ],
+            const SizedBox(height: Space.s20),
+            if (_scanning)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 1.4,
+                        child: ClipRRect(
+                          borderRadius: Radii.sm,
+                          child: MobileScanner(
+                            onDetect: (capture) {
+                              final code = capture.barcodes.firstOrNull?.rawValue;
+                              if (code != null) _handleQrRaw(code);
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: Space.s12),
+                      OutlinedButton(
+                        onPressed: () => setState(() => _scanning = false),
+                        child: const Text('Close camera'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _busy ? null : () => setState(() => _scanning = true),
+                icon: const Icon(Icons.qr_code_scanner_outlined),
+                label: const Text('Scan QR ticket'),
+              ),
+            if (_verifiedAppointmentId != null) ...[
+              const SizedBox(height: Space.s16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Verified booking', style: t.titleMedium),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        _verifiedSummary ?? _verifiedAppointmentId!,
+                        style: t.bodyLarge?.copyWith(
+                          color: c.text2,
+                          fontFeatures: AppType.tabular,
+                        ),
+                      ),
+                      const SizedBox(height: Space.s12),
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _confirmCheckIn(
+                                  _verifiedAppointmentId!,
+                                  'QR_SCAN',
+                                ),
+                        child: const Text('Confirm arrival check-in'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: Space.s24),
+            Text('Manual fallback', style: t.titleMedium),
+            const SizedBox(height: Space.s12),
+            TextField(
+              controller: _manualIdController,
+              decoration: const InputDecoration(
+                labelText: 'Appointment ID (UUID)',
+                prefixIcon: Icon(Icons.edit_note_outlined),
+              ),
+            ),
+            const SizedBox(height: Space.s12),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      final id = _manualIdController.text.trim();
+                      if (id.isNotEmpty) _confirmCheckIn(id, 'MANUAL_FALLBACK');
+                    },
+              child: const Text('Check in manually'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

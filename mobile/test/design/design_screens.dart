@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/core/storage/secure_token_storage.dart';
@@ -9,22 +9,21 @@ import 'package:mediconnect_mobile/features/auth/presentation/home_shell_screen.
 import 'package:mediconnect_mobile/features/auth/presentation/login_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/otp_verify_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/register_screen.dart';
+import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
+import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/qr_ticket_screen.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_screen.dart';
+import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.dart';
+import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
+import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
+import 'package:mediconnect_mobile/features/qr/presentation/staff_checkin_screen.dart';
 
 class _PreviewAuthGateway implements AuthGateway {
   @override
-  Future<AuthSession> login({
-    required String identifier,
-    required String password,
-  }) async {
-    throw UnimplementedError();
-  }
-
+  Future<AuthSession> login({required String identifier, required String password}) async =>
+      throw UnimplementedError();
   @override
-  Future<void> logout({
-    required String accessToken,
-    required String refreshToken,
-  }) async {}
-
+  Future<void> logout({required String accessToken, required String refreshToken}) async {}
   @override
   Future<void> register({
     required String fullName,
@@ -32,15 +31,73 @@ class _PreviewAuthGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {}
-
   @override
   Future<void> resendOtp({required String email}) async {}
-
   @override
-  Future<void> verifyOtp({
-    required String email,
-    required String otpCode,
+  Future<void> verifyOtp({required String email, required String otpCode}) async {}
+}
+
+class _PreviewDiscoveryGateway implements DiscoveryGateway {
+  @override
+  Future<List<FacilitySummary>> listFacilities({String? query}) async => const [
+        FacilitySummary(
+          facilityId: 'f1',
+          name: 'Black Lion Specialized Hospital',
+          facilityType: 'Public Referral Hospital',
+          city: 'Addis Ababa',
+          subCity: 'Lideta',
+          address: 'Churchill Ave, Addis Ababa',
+          approvalPolicy: 'MANUAL',
+          averageRating: 4.8,
+        ),
+      ];
+  @override
+  Future<List<DoctorSummary>> listDoctors({String? facilityId, String? query}) async =>
+      const [];
+}
+
+class _PreviewBookingGateway implements BookingGateway {
+  @override
+  Future<AppointmentItem> cancelAppointment({
+    required String accessToken,
+    required String appointmentId,
+  }) async =>
+      throw UnimplementedError();
+  @override
+  Future<AppointmentItem> createAppointment({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String idempotencyKey,
+    String? reasonForVisit,
+  }) async =>
+      throw UnimplementedError();
+  @override
+  Future<List<TimeSlotItem>> getDoctorSlots({
+    required String accessToken,
+    required String doctorId,
+    required String dateYmd,
+  }) async =>
+      const [];
+  @override
+  Future<List<AppointmentItem>> getMyAppointments({required String accessToken}) async =>
+      const [];
+}
+
+class _PreviewCheckInGateway implements CheckInGateway {
+  @override
+  Future<void> checkIn({
+    required String accessToken,
+    required String appointmentId,
+    required String method,
   }) async {}
+  @override
+  Future<Map<String, dynamic>> verifyQr({
+    required String accessToken,
+    required Map<String, dynamic> payload,
+  }) async =>
+      {};
 }
 
 Widget _wrap(Widget child, {AuthState? initialState}) {
@@ -81,8 +138,8 @@ final Map<String, Widget Function()> designScreens = {
         ),
       ),
   'home_shell': () => _wrap(
-        const HomeShellScreen(
-          session: AuthSession(
+        HomeShellScreen(
+          session: const AuthSession(
             accessToken: 'preview',
             refreshToken: 'preview',
             user: AuthUser(
@@ -90,6 +147,69 @@ final Map<String, Widget Function()> designScreens = {
               phoneE164: '+251911223344',
               email: 'abebe@example.et',
               role: UserRole.patient,
+            ),
+          ),
+          discoveryGateway: _PreviewDiscoveryGateway(),
+          bookingGateway: _PreviewBookingGateway(),
+          checkInGateway: _PreviewCheckInGateway(),
+        ),
+      ),
+  'slot_booking': () => _wrap(
+        SlotBookingScreen(
+          facility: const FacilitySummary(
+            facilityId: 'f1',
+            name: 'Black Lion Specialized Hospital',
+            facilityType: 'Public Referral Hospital',
+            city: 'Addis Ababa',
+            address: 'Churchill Ave',
+            approvalPolicy: 'AUTO_CONFIRM',
+            averageRating: 4.8,
+          ),
+          doctor: const DoctorSummary(
+            doctorId: 'd1',
+            facilityId: 'f1',
+            fullName: 'Dr. Selamawit Tadesse',
+            consultationFeeEtb: 500,
+            spokenLanguages: 'English, Amharic',
+          ),
+          slots: const [
+            TimeSlotItem(
+              slotId: 's1',
+              startTimeEat: '09:00',
+              endTimeEat: '09:30',
+              status: 'AVAILABLE',
+            ),
+            TimeSlotItem(
+              slotId: 's2',
+              startTimeEat: '09:30',
+              endTimeEat: '10:00',
+              status: 'BOOKED',
+            ),
+          ],
+          onConfirmBooking: (_, _) {},
+        ),
+      ),
+  'qr_ticket': () => _wrap(
+        const QrTicketScreen(
+          appointment: AppointmentItem(
+            appointmentId: 'a1',
+            referenceCode: 'MC-ABCD1234',
+            doctorId: 'd1',
+            facilityId: 'f1',
+            appointmentDate: '2026-12-08',
+            startTime: '09:00',
+            endTime: '09:30',
+            status: 'Confirmed',
+            qrTokenHash: 'sample_hmac_hash',
+          ),
+        ),
+      ),
+  'staff_checkin': () => _wrap(
+        Scaffold(
+          body: SafeArea(
+            child: StaffCheckInScreen(
+              accessToken: 'preview',
+              api: _PreviewCheckInGateway(),
             ),
           ),
         ),

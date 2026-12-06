@@ -3,13 +3,34 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/tokens.dart';
+import '../../booking/data/booking_api_client.dart';
+import '../../booking/domain/booking_models.dart';
+import '../../booking/presentation/booking_bloc.dart';
+import '../../booking/presentation/bookings_screen.dart';
+import '../../booking/presentation/qr_ticket_screen.dart';
+import '../../booking/presentation/slot_booking_screen.dart';
+import '../../discovery/data/discovery_api_client.dart';
+import '../../discovery/domain/discovery_models.dart';
+import '../../discovery/presentation/discovery_bloc.dart';
+import '../../discovery/presentation/discovery_screen.dart';
+import '../../qr/data/checkin_api_client.dart';
+import '../../qr/presentation/staff_checkin_screen.dart';
 import '../domain/auth_models.dart';
 import 'auth_bloc.dart';
 
 class HomeShellScreen extends StatefulWidget {
-  const HomeShellScreen({super.key, required this.session});
+  const HomeShellScreen({
+    super.key,
+    required this.session,
+    this.discoveryGateway,
+    this.bookingGateway,
+    this.checkInGateway,
+  });
 
   final AuthSession session;
+  final DiscoveryGateway? discoveryGateway;
+  final BookingGateway? bookingGateway;
+  final CheckInGateway? checkInGateway;
 
   @override
   State<HomeShellScreen> createState() => _HomeShellScreenState();
@@ -17,6 +38,79 @@ class HomeShellScreen extends StatefulWidget {
 
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _selectedIndex = 0;
+  late final DiscoveryBloc _discoveryBloc;
+  late final BookingBloc _bookingBloc;
+  late final BookingGateway _bookingApi;
+  late final CheckInGateway _checkInApi;
+
+  @override
+  void initState() {
+    super.initState();
+    _discoveryBloc = DiscoveryBloc(
+      api: widget.discoveryGateway ?? DiscoveryApiClient(),
+    )..add(const DiscoveryLoadRequested());
+    _bookingApi = widget.bookingGateway ?? BookingApiClient();
+    _bookingBloc = BookingBloc(api: _bookingApi)
+      ..add(BookingLoadMyRequested(widget.session.accessToken));
+    _checkInApi = widget.checkInGateway ?? CheckInApiClient();
+  }
+
+  @override
+  void dispose() {
+    _discoveryBloc.close();
+    _bookingBloc.close();
+    super.dispose();
+  }
+
+  bool get _isStaffRole =>
+      widget.session.user.role == UserRole.checkInStaff ||
+      widget.session.user.role == UserRole.doctor ||
+      widget.session.user.role == UserRole.facilityAdmin;
+
+  Future<void> _openSlotBooking(
+    FacilitySummary facility,
+    DoctorSummary doctor,
+  ) async {
+    final tomorrow =
+        toEatTime(DateTime.now().toUtc()).add(const Duration(days: 1));
+    final dateYmd =
+        '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
+
+    List<TimeSlotItem> slots = const [];
+    try {
+      slots = await _bookingApi.getDoctorSlots(
+        accessToken: widget.session.accessToken,
+        doctorId: doctor.doctorId,
+        dateYmd: dateYmd,
+      );
+    } catch (_) {}
+
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SlotBookingScreen(
+          facility: facility,
+          doctor: doctor,
+          slots: slots,
+          onConfirmBooking: (slot, reason) async {
+            await _bookingApi.createAppointment(
+              accessToken: widget.session.accessToken,
+              doctorId: doctor.doctorId,
+              facilityId: facility.facilityId,
+              slotId: slot.slotId,
+              idempotencyKey:
+                  '${DateTime.now().microsecondsSinceEpoch}-${slot.slotId}',
+              reasonForVisit: reason,
+            );
+            if (!mounted) return;
+            _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+            Navigator.of(context).pop();
+            setState(() => _selectedIndex = 1);
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,19 +119,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
-    final nowEat = toEatTime(DateTime.now().toUtc());
-    final dateText = settings.calendar == CalendarPreference.ec
-        ? EthiopianDate.fromGregorian(nowEat).format(amharic: s.isAm)
-        : '${nowEat.year}-${nowEat.month.toString().padLeft(2, '0')}-${nowEat.day.toString().padLeft(2, '0')}';
-
     final destinations = <NavigationDestination>[
       NavigationDestination(
         icon: const Icon(Icons.local_hospital_outlined),
         label: s.homeTab,
       ),
       NavigationDestination(
-        icon: const Icon(Icons.calendar_today_outlined),
-        label: s.bookingsTab,
+        icon: Icon(
+          _isStaffRole ? Icons.qr_code_scanner_outlined : Icons.calendar_today_outlined,
+        ),
+        label: _isStaffRole ? 'Check-In' : s.bookingsTab,
       ),
       NavigationDestination(
         icon: const Icon(Icons.person_outline),
@@ -46,147 +137,137 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     ];
 
     Widget bodyContent() {
-      if (_selectedIndex == 2) {
-        return ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.session.user.email, style: t.titleMedium),
-                    const SizedBox(height: Space.s4),
-                    Text(
-                      '${widget.session.user.phoneE164} · ${widget.session.user.role.displayName}',
-                      style: t.bodyMedium?.copyWith(color: c.text2),
-                    ),
-                  ],
-                ),
-              ),
+      if (_selectedIndex == 0) {
+        return DiscoveryScreen(onSelectDoctor: _openSlotBooking);
+      }
+      if (_selectedIndex == 1) {
+        if (_isStaffRole) {
+          return StaffCheckInScreen(
+            accessToken: widget.session.accessToken,
+            api: _checkInApi,
+          );
+        }
+        return BookingsScreen(
+          onRefresh: () => _bookingBloc
+              .add(BookingLoadMyRequested(widget.session.accessToken)),
+          onCancelAppointment: (appt) => _bookingBloc.add(BookingCancelRequested(
+            accessToken: widget.session.accessToken,
+            appointmentId: appt.appointmentId,
+          )),
+          onOpenTicket: (appt) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => QrTicketScreen(appointment: appt),
             ),
-            const SizedBox(height: Space.s16),
-            ListTile(
-              leading: const Icon(Icons.translate_outlined),
-              title: Text(s.languageLabel),
-              trailing: Text(
-                settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              onTap: () => context.read<AppSettingsCubit>().toggleLanguage(),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: Text(s.calendarLabel),
-              trailing: Text(
-                settings.calendar == CalendarPreference.gc ? 'Gregorian' : "Ge'ez",
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              onTap: () => context.read<AppSettingsCubit>().toggleCalendar(),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.brightness_6_outlined),
-              title: Text(s.themeLabel),
-              trailing: Text(
-                settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              onTap: () => context.read<AppSettingsCubit>().toggleThemeMode(),
-            ),
-            const SizedBox(height: Space.s24),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.read<AuthBloc>().add(const AuthLogoutRequested()),
-              icon: const Icon(Icons.logout_outlined),
-              label: Text(s.signOut),
-            ),
-          ],
+          ),
         );
       }
 
       return ListView(
         padding: const EdgeInsets.all(Space.s16),
         children: [
-          Text(s.appTitle, style: t.headlineSmall),
-          const SizedBox(height: Space.s4),
-          Text(
-            dateText,
-            style: t.bodyMedium?.copyWith(
-              color: c.text2,
-              fontFeatures: AppType.tabular,
-            ),
-          ),
-          const SizedBox(height: Space.s16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(Space.s16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(widget.session.user.email, style: t.titleMedium),
+                  const SizedBox(height: Space.s4),
                   Text(
-                    _selectedIndex == 0
-                        ? 'Facility & Doctor Discovery'
-                        : 'My Appointments',
-                    style: t.titleMedium,
-                  ),
-                  const SizedBox(height: Space.s8),
-                  Text(
-                    _selectedIndex == 0
-                        ? 'Verified clinics, doctors, and map pins will appear here in Phase 8.'
-                        : 'Upcoming bookings, history, and QR E-Tickets will appear here in Phase 8.',
+                    '${widget.session.user.phoneE164} · ${widget.session.user.role.displayName}',
                     style: t.bodyMedium?.copyWith(color: c.text2),
                   ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: Space.s16),
+          ListTile(
+            leading: const Icon(Icons.translate_outlined),
+            title: Text(s.languageLabel),
+            trailing: Text(
+              settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
+              style: t.bodyMedium?.copyWith(color: c.text2),
+            ),
+            onTap: () => context.read<AppSettingsCubit>().toggleLanguage(),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.event_outlined),
+            title: Text(s.calendarLabel),
+            trailing: Text(
+              settings.calendar == CalendarPreference.gc ? 'Gregorian' : "Ge'ez",
+              style: t.bodyMedium?.copyWith(color: c.text2),
+            ),
+            onTap: () => context.read<AppSettingsCubit>().toggleCalendar(),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.brightness_6_outlined),
+            title: Text(s.themeLabel),
+            trailing: Text(
+              settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
+              style: t.bodyMedium?.copyWith(color: c.text2),
+            ),
+            onTap: () => context.read<AppSettingsCubit>().toggleThemeMode(),
+          ),
+          const SizedBox(height: Space.s24),
+          OutlinedButton.icon(
+            onPressed: () =>
+                context.read<AuthBloc>().add(const AuthLogoutRequested()),
+            icon: const Icon(Icons.logout_outlined),
+            label: Text(s.signOut),
+          ),
         ],
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isExpanded = constraints.maxWidth >= 840;
-        return Scaffold(
-          appBar: AppBar(title: Text(s.appTitle)),
-          body: SafeArea(
-            child: isExpanded
-                ? Row(
-                    children: [
-                      NavigationRail(
-                        selectedIndex: _selectedIndex,
-                        onDestinationSelected: (i) =>
-                            setState(() => _selectedIndex = i),
-                        labelType: NavigationRailLabelType.all,
-                        destinations: destinations
-                            .map((d) => NavigationRailDestination(
-                                  icon: d.icon,
-                                  label: Text(d.label),
-                                ))
-                            .toList(),
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: bodyContent()),
-                    ],
-                  )
-                : bodyContent(),
-          ),
-          bottomNavigationBar: isExpanded
-              ? null
-              : SafeArea(
-                  top: false,
-                  child: NavigationBar(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: (i) =>
-                        setState(() => _selectedIndex = i),
-                    destinations: destinations,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: _discoveryBloc),
+        BlocProvider.value(value: _bookingBloc),
+      ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isExpanded = constraints.maxWidth >= 840;
+          return Scaffold(
+            appBar: AppBar(title: Text(s.appTitle)),
+            body: SafeArea(
+              child: isExpanded
+                  ? Row(
+                      children: [
+                        NavigationRail(
+                          selectedIndex: _selectedIndex,
+                          onDestinationSelected: (i) =>
+                              setState(() => _selectedIndex = i),
+                          labelType: NavigationRailLabelType.all,
+                          destinations: destinations
+                              .map((d) => NavigationRailDestination(
+                                    icon: d.icon,
+                                    label: Text(d.label),
+                                  ))
+                              .toList(),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: bodyContent()),
+                      ],
+                    )
+                  : bodyContent(),
+            ),
+            bottomNavigationBar: isExpanded
+                ? null
+                : SafeArea(
+                    top: false,
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: (i) =>
+                          setState(() => _selectedIndex = i),
+                      destinations: destinations,
+                    ),
                   ),
-                ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
