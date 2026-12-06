@@ -9,21 +9,24 @@ Thumbs.db
 # Environment & Secrets
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
 # Node.js / Backend
 backend/node_modules/
 backend/dist/
 backend/coverage/
-backend/*.log
+*.log
 
 # Flutter / Mobile
 mobile/.dart_tool/
-mobile/.flutter-plugins
-mobile/.flutter-plugins-dependencies
+mobile/.flutter-plugins*
 mobile/.packages
 mobile/build/
 mobile/.metadata
+mobile/doc/
 mobile/android/.gradle/
 mobile/android/local.properties
 mobile/android/app/debug/
@@ -33,7 +36,14 @@ mobile/ios/Pods/
 mobile/ios/.symlinks/
 mobile/ios/Flutter/Flutter.framework
 mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Flutter/ephemeral/
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Runner/GeneratedPluginRegistrant.*
+mobile/windows/flutter/ephemeral/
 mobile/coverage/
 
-# Database Volumes
+# Database Volumes & Local DBs
 pgdata/
+*.db
+*.sqlite
+*.sqlite3
