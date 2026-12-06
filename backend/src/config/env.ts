@@ -8,5 +8,14 @@ export const env = {
   databaseUrl:
     process.env.DATABASE_URL ||
     'postgresql://mediconnect:mediconnect_dev_password@localhost:5432/mediconnect',
+  jwtAccessSecret:
+    process.env.JWT_ACCESS_SECRET || 'dev_access_secret_change_in_production_32c',
+  jwtRefreshSecret:
+    process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_change_in_production_32c',
+  qrHmacSecret:
+    process.env.QR_HMAC_SECRET || 'dev_qr_hmac_secret_change_in_production_32c',
   otpProvider: process.env.OTP_PROVIDER || 'mock',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  brevoSenderEmail: process.env.BREVO_SENDER_EMAIL || 'noreply@mediconnect.et',
+  brevoSenderName: process.env.BREVO_SENDER_NAME || 'MediConnect Ethiopia',
 };
