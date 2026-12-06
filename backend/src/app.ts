@@ -12,6 +12,7 @@ import {
 import { AuthRepository, PostgresAuthRepository } from './repositories/auth.repository';
 import { DoctorRepository, PostgresDoctorRepository } from './repositories/doctor.repository';
 import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
+import { PostgresQrRepository, QrRepository } from './repositories/qr.repository';
 import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
@@ -19,11 +20,13 @@ import {
   createAdminFacilityRouter,
   createFacilityRouter,
 } from './routes/facility.routes';
+import { createCheckInRouter, createQrRouter } from './routes/qr.routes';
 import { AppointmentService } from './services/appointment.service';
 import { AppError, AuthService } from './services/auth.service';
 import { DoctorService } from './services/doctor.service';
 import { FacilityService } from './services/facility.service';
 import { createOtpProvider, OtpProvider } from './services/otp.service';
+import { QrService } from './services/qr.service';
 
 const openApiSpec = {
   openapi: '3.0.3',
@@ -60,6 +63,7 @@ export interface AppDependencies {
   facilityRepo?: FacilityRepository;
   doctorRepo?: DoctorRepository;
   appointmentRepo?: AppointmentRepository;
+  qrRepo?: QrRepository;
   otpProvider?: OtpProvider;
   authRateLimitMax?: number;
 }
@@ -104,6 +108,11 @@ export function createApp(deps?: AppDependencies) {
     deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
   const appointmentService = new AppointmentService(appointmentRepo);
   app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
+
+  const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
+  const qrService = new QrService(qrRepo);
+  app.use('/api/v1/qr', createQrRouter(qrService));
+  app.use('/api/v1/check-ins', createCheckInRouter(qrService));
 
   // Centralized error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
