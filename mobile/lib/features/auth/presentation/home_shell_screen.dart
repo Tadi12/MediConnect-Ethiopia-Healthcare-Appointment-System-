@@ -15,6 +15,10 @@ import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
 import '../../qr/presentation/staff_checkin_screen.dart';
+import '../../sync/data/local_cache_store.dart';
+import '../../sync/data/sync_api_client.dart';
+import '../../sync/presentation/sync_cubit.dart';
+import '../../sync/presentation/sync_status_banner.dart';
 import '../domain/auth_models.dart';
 import 'auth_bloc.dart';
 
@@ -25,12 +29,18 @@ class HomeShellScreen extends StatefulWidget {
     this.discoveryGateway,
     this.bookingGateway,
     this.checkInGateway,
+    this.syncGateway,
+    this.cacheStore,
+    this.initialSyncState,
   });
 
   final AuthSession session;
   final DiscoveryGateway? discoveryGateway;
   final BookingGateway? bookingGateway;
   final CheckInGateway? checkInGateway;
+  final SyncGateway? syncGateway;
+  final LocalCacheStore? cacheStore;
+  final SyncState? initialSyncState;
 
   @override
   State<HomeShellScreen> createState() => _HomeShellScreenState();
@@ -42,6 +52,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final BookingBloc _bookingBloc;
   late final BookingGateway _bookingApi;
   late final CheckInGateway _checkInApi;
+  late final SyncCubit _syncCubit;
 
   @override
   void initState() {
@@ -53,12 +64,18 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _bookingBloc = BookingBloc(api: _bookingApi)
       ..add(BookingLoadMyRequested(widget.session.accessToken));
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
+    _syncCubit = SyncCubit(
+      store: widget.cacheStore ?? SqliteLocalCacheStore(),
+      api: widget.syncGateway ?? SyncApiClient(),
+      initialState: widget.initialSyncState,
+    );
   }
 
   @override
   void dispose() {
     _discoveryBloc.close();
     _bookingBloc.close();
+    _syncCubit.close();
     super.dispose();
   }
 
@@ -226,10 +243,25 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       providers: [
         BlocProvider.value(value: _discoveryBloc),
         BlocProvider.value(value: _bookingBloc),
+        BlocProvider.value(value: _syncCubit),
       ],
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isExpanded = constraints.maxWidth >= 840;
+          final mainPane = Column(
+            children: [
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  child: SyncStatusBanner(
+                    onSyncNow: () =>
+                        _syncCubit.syncNow(widget.session.accessToken),
+                  ),
+                ),
+              ),
+              Expanded(child: bodyContent()),
+            ],
+          );
           return Scaffold(
             appBar: AppBar(title: Text(s.appTitle)),
             body: SafeArea(
@@ -249,10 +281,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                               .toList(),
                         ),
                         const VerticalDivider(width: 1),
-                        Expanded(child: bodyContent()),
+                        Expanded(child: mainPane),
                       ],
                     )
-                  : bodyContent(),
+                  : mainPane,
             ),
             bottomNavigationBar: isExpanded
                 ? null
