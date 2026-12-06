@@ -17,6 +17,9 @@ import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
 import 'package:mediconnect_mobile/features/qr/presentation/staff_checkin_screen.dart';
+import 'package:mediconnect_mobile/features/sync/data/local_cache_store.dart';
+import 'package:mediconnect_mobile/features/sync/data/sync_api_client.dart';
+import 'package:mediconnect_mobile/features/sync/presentation/sync_cubit.dart';
 
 class _PreviewAuthGateway implements AuthGateway {
   @override
@@ -100,6 +103,21 @@ class _PreviewCheckInGateway implements CheckInGateway {
       {};
 }
 
+class _PreviewSyncGateway implements SyncGateway {
+  @override
+  Future<SyncPullResponse> pullDelta({
+    required String accessToken,
+    String? sinceUtc,
+  }) async =>
+      const SyncPullResponse(appointments: [], serverTimeUtc: '2026-12-06T20:30:00Z');
+  @override
+  Future<List<SyncPushResultItem>> pushQueue({
+    required String accessToken,
+    required List<QueuedSyncItem> items,
+  }) async =>
+      const [];
+}
+
 Widget _wrap(Widget child, {AuthState? initialState}) {
   final bloc = AuthBloc(
     api: _PreviewAuthGateway(),
@@ -152,6 +170,32 @@ final Map<String, Widget Function()> designScreens = {
           discoveryGateway: _PreviewDiscoveryGateway(),
           bookingGateway: _PreviewBookingGateway(),
           checkInGateway: _PreviewCheckInGateway(),
+          syncGateway: _PreviewSyncGateway(),
+          cacheStore: InMemoryLocalCacheStore(),
+        ),
+      ),
+  'home_shell_offline': () => _wrap(
+        HomeShellScreen(
+          session: const AuthSession(
+            accessToken: 'preview',
+            refreshToken: 'preview',
+            user: AuthUser(
+              userId: '1',
+              phoneE164: '+251911223344',
+              email: 'abebe@example.et',
+              role: UserRole.patient,
+            ),
+          ),
+          discoveryGateway: _PreviewDiscoveryGateway(),
+          bookingGateway: _PreviewBookingGateway(),
+          checkInGateway: _PreviewCheckInGateway(),
+          syncGateway: _PreviewSyncGateway(),
+          cacheStore: InMemoryLocalCacheStore(),
+          initialSyncState: const SyncState(
+            isOnline: false,
+            pendingCount: 2,
+            conflictMessages: ['Selected slot was booked while offline.'],
+          ),
         ),
       ),
   'slot_booking': () => _wrap(
