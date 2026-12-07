@@ -35,6 +35,16 @@ class _NoopAuthGateway implements AuthGateway {
     required String email,
     required String otpCode,
   }) async {}
+
+  @override
+  Future<void> forgotPassword({required String email}) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {}
 }
 
 void main() {

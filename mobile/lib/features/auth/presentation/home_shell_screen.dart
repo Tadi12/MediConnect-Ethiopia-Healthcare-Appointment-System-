@@ -15,6 +15,8 @@ import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
+import '../../notifications/data/notification_api_client.dart';
+import '../../notifications/presentation/notifications_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
 import '../../qr/presentation/staff_checkin_screen.dart';
 import '../../reports/data/report_api_client.dart';
@@ -38,6 +40,7 @@ class HomeShellScreen extends StatefulWidget {
     this.syncGateway,
     this.reportGateway,
     this.scheduleGateway,
+    this.notificationGateway,
     this.cacheStore,
     this.initialSyncState,
   });
@@ -49,6 +52,7 @@ class HomeShellScreen extends StatefulWidget {
   final SyncGateway? syncGateway;
   final ReportGateway? reportGateway;
   final ScheduleGateway? scheduleGateway;
+  final NotificationGateway? notificationGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
 
@@ -64,6 +68,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final CheckInGateway _checkInApi;
   late final ReportGateway _reportApi;
   late final ScheduleGateway _scheduleApi;
+  late final NotificationGateway _notificationApi;
   late final SyncCubit _syncCubit;
 
   @override
@@ -78,6 +83,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
     _reportApi = widget.reportGateway ?? ReportApiClient();
     _scheduleApi = widget.scheduleGateway ?? ScheduleApiClient();
+    _notificationApi = widget.notificationGateway ?? NotificationApiClient();
     final defaultStore = (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
         : SqliteLocalCacheStore();
@@ -108,6 +114,57 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   bool get _isAdminRole =>
       widget.session.user.role == UserRole.facilityAdmin ||
       widget.session.user.role == UserRole.systemAdmin;
+
+  Future<void> _openReschedule(AppointmentItem appt) async {
+    final tomorrow =
+        toEatTime(DateTime.now().toUtc()).add(const Duration(days: 1));
+    final dateYmd =
+        '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
+
+    List<TimeSlotItem> slots = const [];
+    try {
+      slots = await _bookingApi.getDoctorSlots(
+        accessToken: widget.session.accessToken,
+        doctorId: appt.doctorId,
+        dateYmd: dateYmd,
+      );
+    } catch (_) {}
+
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SlotBookingScreen(
+          facility: FacilitySummary(
+            facilityId: appt.facilityId,
+            name: 'Reschedule appointment',
+            facilityType: '',
+            city: '',
+            address: appt.referenceCode,
+            approvalPolicy: 'AUTO_CONFIRM',
+            averageRating: 0,
+          ),
+          doctor: DoctorSummary(
+            doctorId: appt.doctorId,
+            facilityId: appt.facilityId,
+            fullName: 'Select new time slot',
+            consultationFeeEtb: 0,
+            spokenLanguages: '',
+          ),
+          slots: slots,
+          onConfirmBooking: (slot, _) async {
+            await _bookingApi.rescheduleAppointment(
+              accessToken: widget.session.accessToken,
+              appointmentId: appt.appointmentId,
+              newSlotId: slot.slotId,
+            );
+            if (!mounted) return;
+            _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+            Navigator.of(context).pop();
+          },
+        ),
+      ),
+    );
+  }
 
   Future<void> _openSlotBooking(
     FacilitySummary facility,
@@ -214,6 +271,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           onCancelAppointment: (appt) => _bookingBloc.add(BookingCancelRequested(
             accessToken: widget.session.accessToken,
             appointmentId: appt.appointmentId,
+          )),
+          onRescheduleAppointment: _openReschedule,
+          onSubmitReview: (appt, rating, comment) =>
+              _bookingBloc.add(BookingReviewRequested(
+            accessToken: widget.session.accessToken,
+            appointmentId: appt.appointmentId,
+            rating: rating,
+            comment: comment,
           )),
           onOpenTicket: (appt) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -329,7 +394,23 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             ],
           );
           return Scaffold(
-            appBar: AppBar(title: Text(s.appTitle)),
+            appBar: AppBar(
+              title: Text(s.appTitle),
+              actions: [
+                IconButton(
+                  tooltip: 'Notifications',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => NotificationsScreen(
+                        accessToken: widget.session.accessToken,
+                        api: _notificationApi,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.notifications_outlined),
+                ),
+              ],
+            ),
             body: SafeArea(
               child: isExpanded
                   ? Row(

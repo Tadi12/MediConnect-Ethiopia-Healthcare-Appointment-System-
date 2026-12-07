@@ -103,6 +103,22 @@ class _FakeBookingApi implements BookingGateway {
     String? rejectionReason,
   }) async =>
       throw UnimplementedError();
+
+  @override
+  Future<AppointmentItem> rescheduleAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String newSlotId,
+  }) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> submitReview({
+    required String accessToken,
+    required String appointmentId,
+    required int rating,
+    String? comment,
+  }) async {}
 }
 
 void main() {

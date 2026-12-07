@@ -33,6 +33,14 @@ abstract class AuthGateway {
     required String accessToken,
     required String refreshToken,
   });
+
+  Future<void> forgotPassword({required String email});
+
+  Future<void> resetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  });
 }
 
 class AuthApiClient implements AuthGateway {
@@ -124,5 +132,23 @@ class AuthApiClient implements AuthGateway {
       {'refreshToken': refreshToken},
       bearerToken: accessToken,
     );
+  }
+
+  @override
+  Future<void> forgotPassword({required String email}) async {
+    await _post('/auth/forgot-password', {'email': email});
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    await _post('/auth/reset-password', {
+      'email': email,
+      'otpCode': otpCode,
+      'newPassword': newPassword,
+    });
   }
 }

@@ -5,6 +5,7 @@ import 'core/storage/secure_token_storage.dart';
 import 'design/theme.dart';
 import 'features/auth/data/auth_api_client.dart';
 import 'features/auth/presentation/auth_bloc.dart';
+import 'features/auth/presentation/forgot_password_screen.dart';
 import 'features/auth/presentation/home_shell_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/otp_verify_screen.dart';
@@ -61,6 +62,7 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   bool _showRegister = false;
+  bool _showForgotPassword = false;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +77,12 @@ class _AuthGateState extends State<_AuthGate> {
             feedback: state.feedback,
           );
         }
+        if (_showForgotPassword) {
+          return ForgotPasswordScreen(
+            api: context.read<AuthBloc>().api,
+            onDone: () => setState(() => _showForgotPassword = false),
+          );
+        }
         if (_showRegister) {
           return RegisterScreen(
             onBackToLogin: () => setState(() => _showRegister = false),
@@ -82,6 +90,7 @@ class _AuthGateState extends State<_AuthGate> {
         }
         return LoginScreen(
           onCreateAccount: () => setState(() => _showRegister = true),
+          onForgotPassword: () => setState(() => _showForgotPassword = true),
         );
       },
     );

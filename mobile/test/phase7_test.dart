@@ -59,6 +59,16 @@ class _FakeAuthGateway implements AuthGateway {
   }) async {
     loggedOut = true;
   }
+
+  @override
+  Future<void> forgotPassword({required String email}) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {}
 }
 
 void main() {

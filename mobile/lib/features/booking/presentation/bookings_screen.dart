@@ -12,11 +12,16 @@ class BookingsScreen extends StatelessWidget {
     required this.onOpenTicket,
     required this.onCancelAppointment,
     required this.onRefresh,
+    this.onRescheduleAppointment,
+    this.onSubmitReview,
   });
 
   final void Function(AppointmentItem appointment) onOpenTicket;
   final void Function(AppointmentItem appointment) onCancelAppointment;
   final VoidCallback onRefresh;
+  final void Function(AppointmentItem appointment)? onRescheduleAppointment;
+  final void Function(AppointmentItem appointment, int rating, String comment)?
+      onSubmitReview;
 
   Color _dotColor(AppColors c, String status) {
     switch (status) {
@@ -30,6 +35,88 @@ class BookingsScreen extends StatelessWidget {
       default:
         return c.danger;
     }
+  }
+
+  void _openReviewSheet(BuildContext context, AppointmentItem appt) {
+    int selectedRating = 5;
+    final commentController = TextEditingController();
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final t = Theme.of(ctx).textTheme;
+          final c = ctx.colors;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              Space.s16,
+              0,
+              Space.s16,
+              Space.s16 +
+                  MediaQuery.viewPaddingOf(ctx).bottom +
+                  MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Rate your visit', style: t.titleLarge),
+                  const SizedBox(height: Space.s8),
+                  Text(
+                    appt.referenceCode,
+                    style: t.bodyMedium?.copyWith(
+                      color: c.text2,
+                      fontFeatures: AppType.tabular,
+                    ),
+                  ),
+                  const SizedBox(height: Space.s16),
+                  Wrap(
+                    spacing: Space.s4,
+                    children: List.generate(5, (i) {
+                      final star = i + 1;
+                      return IconButton(
+                        tooltip: '$star stars',
+                        onPressed: () =>
+                            setSheetState(() => selectedRating = star),
+                        icon: Icon(
+                          star <= selectedRating
+                              ? Icons.star_outlined
+                              : Icons.star_outline,
+                          color: star <= selectedRating ? c.brand : c.text3,
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: commentController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Comments (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: Space.s16),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      onSubmitReview?.call(
+                        appt,
+                        selectedRating,
+                        commentController.text.trim(),
+                      );
+                    },
+                    child: const Text('Submit review'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -95,22 +182,25 @@ class BookingsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: Space.s12,
+                              runSpacing: Space.s4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: _dotColor(c, appt.status),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: Space.s8),
-                                Expanded(
-                                  child: Text(
-                                    appt.status,
-                                    style: t.titleSmall,
-                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: _dotColor(c, appt.status),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: Space.s8),
+                                    Text(appt.status, style: t.titleSmall),
+                                  ],
                                 ),
                                 Text(
                                   appt.referenceCode,
@@ -148,11 +238,26 @@ class BookingsScreen extends StatelessWidget {
                                       isAm ? 'QR ቲኬት' : 'View QR ticket',
                                     ),
                                   ),
+                                if (appt.status == 'Confirmed' &&
+                                    onRescheduleAppointment != null)
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        onRescheduleAppointment!(appt),
+                                    child: Text(isAm ? 'ቀይር' : 'Reschedule'),
+                                  ),
                                 if (appt.status == 'Pending' ||
                                     appt.status == 'Confirmed')
                                   OutlinedButton(
                                     onPressed: () => onCancelAppointment(appt),
                                     child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
+                                  ),
+                                if (appt.status == 'Completed' &&
+                                    onSubmitReview != null)
+                                  FilledButton.icon(
+                                    onPressed: () =>
+                                        _openReviewSheet(context, appt),
+                                    icon: const Icon(Icons.rate_review_outlined),
+                                    label: const Text('Leave review'),
                                   ),
                               ],
                             ),

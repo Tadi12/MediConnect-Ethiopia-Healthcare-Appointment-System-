@@ -25,7 +25,9 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final _searchController = TextEditingController();
+  final Set<String> _bookmarkedIds = {};
   bool _showMap = false;
+  bool _savedOnly = false;
 
   @override
   void dispose() {
@@ -53,6 +55,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   child: Text(
                     isAm ? 'የተረጋገጡ የጤና ተቋማት' : 'Verified healthcare facilities',
                     style: t.headlineSmall,
+                  ),
+                ),
+                IconButton(
+                  tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
+                  onPressed: () => setState(() => _savedOnly = !_savedOnly),
+                  icon: Icon(
+                    _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
                   ),
                 ),
                 IconButton(
@@ -191,7 +200,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   ),
                 )
               else
-                ...state.facilities.map(
+                ...(_savedOnly
+                        ? state.facilities
+                            .where((f) => _bookmarkedIds.contains(f.facilityId))
+                        : state.facilities)
+                    .map(
                   (fac) => Padding(
                     padding: const EdgeInsets.only(bottom: Space.s12),
                     child: Card(
@@ -217,6 +230,26 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                     child: Text(
                                       fac.name,
                                       style: t.titleMedium,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: _bookmarkedIds
+                                            .contains(fac.facilityId)
+                                        ? 'Remove bookmark'
+                                        : 'Save bookmark',
+                                    onPressed: () => setState(() {
+                                      if (_bookmarkedIds
+                                          .contains(fac.facilityId)) {
+                                        _bookmarkedIds.remove(fac.facilityId);
+                                      } else {
+                                        _bookmarkedIds.add(fac.facilityId);
+                                      }
+                                    }),
+                                    icon: Icon(
+                                      _bookmarkedIds.contains(fac.facilityId)
+                                          ? Icons.bookmark
+                                          : Icons.bookmark_outline,
+                                      size: 20,
                                     ),
                                   ),
                                 ],

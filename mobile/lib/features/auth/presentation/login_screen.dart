@@ -9,9 +9,11 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.onCreateAccount,
+    this.onForgotPassword,
   });
 
   final VoidCallback onCreateAccount;
+  final VoidCallback? onForgotPassword;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -152,6 +154,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: isLoading ? null : widget.onCreateAccount,
                           child: Text(s.noAccount),
                         ),
+                        if (widget.onForgotPassword != null) ...[
+                          const SizedBox(height: Space.s8),
+                          TextButton(
+                            onPressed: isLoading ? null : widget.onForgotPassword,
+                            child: Text(s.forgotPassword),
+                          ),
+                        ],
                       ],
                     ),
                   ),

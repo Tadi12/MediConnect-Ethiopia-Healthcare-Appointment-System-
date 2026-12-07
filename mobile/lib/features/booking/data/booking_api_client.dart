@@ -38,6 +38,19 @@ abstract class BookingGateway {
     required String status,
     String? rejectionReason,
   });
+
+  Future<AppointmentItem> rescheduleAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String newSlotId,
+  });
+
+  Future<void> submitReview({
+    required String accessToken,
+    required String appointmentId,
+    required int rating,
+    String? comment,
+  });
 }
 
 class BookingApiClient implements BookingGateway {
@@ -174,5 +187,50 @@ class BookingApiClient implements BookingGateway {
       throw Exception((data['error'] as String?) ?? 'Could not update status.');
     }
     return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<AppointmentItem> rescheduleAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String newSlotId,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/reschedule'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({'newSlotId': newSlotId}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not reschedule.');
+    }
+    return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<void> submitReview({
+    required String accessToken,
+    required String appointmentId,
+    required int rating,
+    String? comment,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/reviews'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception((data['error'] as String?) ?? 'Could not submit review.');
+    }
   }
 }

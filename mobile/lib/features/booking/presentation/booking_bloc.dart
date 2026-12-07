@@ -27,6 +27,21 @@ class BookingCancelRequested extends BookingEvent {
   List<Object?> get props => [accessToken, appointmentId];
 }
 
+class BookingReviewRequested extends BookingEvent {
+  const BookingReviewRequested({
+    required this.accessToken,
+    required this.appointmentId,
+    required this.rating,
+    this.comment,
+  });
+  final String accessToken;
+  final String appointmentId;
+  final int rating;
+  final String? comment;
+  @override
+  List<Object?> get props => [accessToken, appointmentId, rating, comment];
+}
+
 abstract class BookingState extends Equatable {
   const BookingState();
   @override
@@ -56,6 +71,7 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
   BookingBloc({required this.api}) : super(const BookingLoading()) {
     on<BookingLoadMyRequested>(_onLoadMy);
     on<BookingCancelRequested>(_onCancel);
+    on<BookingReviewRequested>(_onReview);
   }
 
   final BookingGateway api;
@@ -92,6 +108,27 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
           .map((a) => a.appointmentId == updated.appointmentId ? updated : a)
           .toList();
       emit(BookingLoaded(next, feedback: 'Appointment cancelled.'));
+    } catch (e) {
+      emit(BookingLoaded(existing, feedback: e.toString()));
+    }
+  }
+
+  Future<void> _onReview(
+    BookingReviewRequested event,
+    Emitter<BookingState> emit,
+  ) async {
+    final current = state;
+    final existing = current is BookingLoaded
+        ? current.appointments
+        : <AppointmentItem>[];
+    try {
+      await api.submitReview(
+        accessToken: event.accessToken,
+        appointmentId: event.appointmentId,
+        rating: event.rating,
+        comment: event.comment,
+      );
+      emit(BookingLoaded(existing, feedback: 'Thank you for your review.'));
     } catch (e) {
       emit(BookingLoaded(existing, feedback: e.toString()));
     }

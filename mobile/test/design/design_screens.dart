@@ -5,6 +5,7 @@ import 'package:mediconnect_mobile/core/storage/secure_token_storage.dart';
 import 'package:mediconnect_mobile/features/auth/data/auth_api_client.dart';
 import 'package:mediconnect_mobile/features/auth/domain/auth_models.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/auth_bloc.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/forgot_password_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/home_shell_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/login_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/otp_verify_screen.dart';
@@ -16,6 +17,8 @@ import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_sc
 import 'package:mediconnect_mobile/features/booking/presentation/staff_approvals_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.dart';
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
+import 'package:mediconnect_mobile/features/notifications/data/notification_api_client.dart';
+import 'package:mediconnect_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
 import 'package:mediconnect_mobile/features/qr/presentation/staff_checkin_screen.dart';
 import 'package:mediconnect_mobile/features/reports/data/report_api_client.dart';
@@ -43,6 +46,14 @@ class _PreviewAuthGateway implements AuthGateway {
   Future<void> resendOtp({required String email}) async {}
   @override
   Future<void> verifyOtp({required String email, required String otpCode}) async {}
+  @override
+  Future<void> forgotPassword({required String email}) async {}
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {}
 }
 
 class _PreviewDiscoveryGateway implements DiscoveryGateway {
@@ -102,6 +113,33 @@ class _PreviewBookingGateway implements BookingGateway {
     String? rejectionReason,
   }) async =>
       throw UnimplementedError();
+  @override
+  Future<AppointmentItem> rescheduleAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String newSlotId,
+  }) async =>
+      throw UnimplementedError();
+  @override
+  Future<void> submitReview({
+    required String accessToken,
+    required String appointmentId,
+    required int rating,
+    String? comment,
+  }) async {}
+}
+
+class _PreviewNotificationGateway implements NotificationGateway {
+  @override
+  Future<List<NotificationItem>> listNotifications({
+    required String accessToken,
+  }) async =>
+      const [];
+  @override
+  Future<void> markRead({
+    required String accessToken,
+    required String notificationId,
+  }) async {}
 }
 
 class _PreviewCheckInGateway implements CheckInGateway {
@@ -375,6 +413,29 @@ final Map<String, Widget Function()> designScreens = {
               api: _PreviewScheduleGateway(),
             ),
           ),
+        ),
+      ),
+  'forgot_password': () => _wrap(
+        ForgotPasswordScreen(
+          api: _PreviewAuthGateway(),
+          onDone: () {},
+        ),
+      ),
+  'notifications_inbox': () => _wrap(
+        NotificationsScreen(
+          accessToken: 'preview',
+          api: _PreviewNotificationGateway(),
+          initialItems: const [
+            NotificationItem(
+              notificationId: 'n1',
+              titleEn: 'Appointment confirmed',
+              titleAm: 'ቀጠሮ ተረጋግጧል',
+              bodyEn: 'Your visit at Black Lion Specialized Hospital is confirmed.',
+              bodyAm: 'ቀጠሮዎ ተረጋግጧል።',
+              isRead: false,
+              createdAt: '2026-12-07T09:00:00Z',
+            ),
+          ],
         ),
       ),
 };
