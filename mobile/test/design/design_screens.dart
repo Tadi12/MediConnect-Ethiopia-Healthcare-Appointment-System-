@@ -13,6 +13,7 @@ import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart
 import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/qr_ticket_screen.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_screen.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/staff_approvals_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.dart';
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
@@ -86,6 +87,17 @@ class _PreviewBookingGateway implements BookingGateway {
   @override
   Future<List<AppointmentItem>> getMyAppointments({required String accessToken}) async =>
       const [];
+  @override
+  Future<List<AppointmentItem>> getStaffQueue({required String accessToken}) async =>
+      const [];
+  @override
+  Future<AppointmentItem> updateStatus({
+    required String accessToken,
+    required String appointmentId,
+    required String status,
+    String? rejectionReason,
+  }) async =>
+      throw UnimplementedError();
 }
 
 class _PreviewCheckInGateway implements CheckInGateway {
@@ -254,6 +266,38 @@ final Map<String, Widget Function()> designScreens = {
             child: StaffCheckInScreen(
               accessToken: 'preview',
               api: _PreviewCheckInGateway(),
+            ),
+          ),
+        ),
+      ),
+  'staff_approvals': () => _wrap(
+        Scaffold(
+          body: SafeArea(
+            child: StaffApprovalsScreen(
+              accessToken: 'preview',
+              api: _PreviewBookingGateway(),
+              initialItems: const [
+                AppointmentItem(
+                  appointmentId: 'a1',
+                  referenceCode: 'MC-11112222',
+                  doctorId: 'd1',
+                  facilityId: 'f1',
+                  appointmentDate: '2026-12-08',
+                  startTime: '09:00',
+                  endTime: '09:30',
+                  status: 'Pending',
+                ),
+                AppointmentItem(
+                  appointmentId: 'a2',
+                  referenceCode: 'MC-33334444',
+                  doctorId: 'd1',
+                  facilityId: 'f1',
+                  appointmentDate: '2026-12-08',
+                  startTime: '09:30',
+                  endTime: '10:00',
+                  status: 'Checked-In',
+                ),
+              ],
             ),
           ),
         ),

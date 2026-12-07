@@ -231,6 +231,17 @@ class InMemoryDoctorRepository implements DoctorRepository {
   async listBookedSlotStartsUtc(): Promise<string[]> {
     return this.bookedTimes;
   }
+
+  async ensureSlotsForDate(
+    _doctorId: string,
+    slots: { scheduleId: string; slotStartUtc: string; slotEndUtc: string }[]
+  ) {
+    const map = new Map<string, { slotId: string; status: string }>();
+    for (const s of slots) {
+      map.set(s.slotStartUtc, { slotId: crypto.randomUUID(), status: 'AVAILABLE' });
+    }
+    return map;
+  }
 }
 
 describe('Slot Generation Engine', () => {

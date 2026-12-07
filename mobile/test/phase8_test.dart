@@ -90,6 +90,19 @@ class _FakeBookingApi implements BookingGateway {
           qrTokenHash: 'hmac_abc',
         ),
       ];
+
+  @override
+  Future<List<AppointmentItem>> getStaffQueue({required String accessToken}) async =>
+      const [];
+
+  @override
+  Future<AppointmentItem> updateStatus({
+    required String accessToken,
+    required String appointmentId,
+    required String status,
+    String? rejectionReason,
+  }) async =>
+      throw UnimplementedError();
 }
 
 void main() {

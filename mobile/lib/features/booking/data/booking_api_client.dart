@@ -27,6 +27,17 @@ abstract class BookingGateway {
     required String accessToken,
     required String appointmentId,
   });
+
+  Future<List<AppointmentItem>> getStaffQueue({
+    required String accessToken,
+  });
+
+  Future<AppointmentItem> updateStatus({
+    required String accessToken,
+    required String appointmentId,
+    required String status,
+    String? rejectionReason,
+  });
 }
 
 class BookingApiClient implements BookingGateway {
@@ -118,6 +129,49 @@ class BookingApiClient implements BookingGateway {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception((data['error'] as String?) ?? 'Could not cancel booking.');
+    }
+    return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<List<AppointmentItem>> getStaffQueue({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/appointments/staff-queue'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Could not load staff queue.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(AppointmentItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem> updateStatus({
+    required String accessToken,
+    required String appointmentId,
+    required String status,
+    String? rejectionReason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/status'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'status': status,
+        if (rejectionReason != null && rejectionReason.isNotEmpty)
+          'rejectionReason': rejectionReason,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not update status.');
     }
     return AppointmentItem.fromJson(data);
   }

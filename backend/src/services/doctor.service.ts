@@ -99,7 +99,7 @@ export class DoctorService {
       await this.repo.listBookedSlotStartsUtc(doctorId, dateYmd)
     );
 
-    const slots = schedules.flatMap((s) =>
+    const generated = schedules.flatMap((s) =>
       generateSlotsForDate({
         date: dateYmd,
         startTime: s.startTime,
@@ -108,14 +108,31 @@ export class DoctorService {
         breakEnd: s.breakEnd,
         slotDurationMin: s.slotDurationMin,
         exception,
-      })
+      }).map((slot) => ({ ...slot, scheduleId: s.scheduleId }))
     );
 
-    return slots.map((slot) => ({
-      ...slot,
-      status: bookedStartTimesEat.has(slot.startTimeEat)
-        ? 'BOOKED'
-        : 'AVAILABLE',
-    }));
+    const persistedMap = await this.repo.ensureSlotsForDate(
+      doctorId,
+      generated.map((s) => ({
+        scheduleId: s.scheduleId,
+        slotStartUtc: s.slotStartUtc,
+        slotEndUtc: s.slotEndUtc,
+      }))
+    );
+
+    return generated.map((slot) => {
+      const persisted = persistedMap.get(slot.slotStartUtc);
+      const isBooked =
+        bookedStartTimesEat.has(slot.startTimeEat) ||
+        (persisted && persisted.status !== 'AVAILABLE');
+      return {
+        slotId: persisted?.slotId ?? slot.slotStartUtc,
+        slotStartUtc: slot.slotStartUtc,
+        slotEndUtc: slot.slotEndUtc,
+        startTimeEat: slot.startTimeEat,
+        endTimeEat: slot.endTimeEat,
+        status: isBooked ? 'BOOKED' : 'AVAILABLE',
+      };
+    });
   }
 }

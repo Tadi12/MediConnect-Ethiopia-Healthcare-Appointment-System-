@@ -1,4 +1,8 @@
+import crypto from 'node:crypto';
 import { Pool } from 'pg';
+import { QrPayload, signQrPayload } from '../utils/qr';
+
+export type SignedQrPayload = QrPayload & { hmac: string };
 
 export type AppointmentStatus =
   | 'Pending'
@@ -29,6 +33,7 @@ export interface AppointmentRecord {
   rejectionReason: string | null;
   status: AppointmentStatus;
   qrTokenHash: string | null;
+  qrPayload?: SignedQrPayload | null;
   createdAt: Date;
 }
 
@@ -64,6 +69,10 @@ export interface AppointmentRepository {
     page: number;
     limit: number;
   }): Promise<{ items: AppointmentRecord[]; total: number }>;
+  listStaffQueue?(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
+  }): Promise<AppointmentRecord[]>;
   bookAtomically(
     input: BookAppointmentInput,
     resolveOutcome: (ctx: {
@@ -181,16 +190,54 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const offset = (input.page - 1) * input.limit;
     params.push(input.limit, offset);
     const rowsRes = await this.pool.query(
-      `SELECT a.* FROM appointments a ${joinTable}
+      `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at
+       FROM appointments a ${joinTable}
+       LEFT JOIN qr_verification_records q
+         ON q.appointment_id = a.appointment_id AND q.status = 'ACTIVE'
        WHERE ${where}
        ORDER BY a.appointment_date DESC, a.start_time DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
     return {
-      items: rowsRes.rows.map((r) => this.mapAppointment(r)),
+      items: rowsRes.rows.map((r) => {
+        const appt = this.mapAppointment(r);
+        if (r.qr_hmac && r.qr_expires_at) {
+          appt.qrPayload = {
+            appointmentId: appt.appointmentId,
+            referenceCode: appt.referenceCode,
+            patientId: appt.patientId,
+            facilityId: appt.facilityId,
+            exp: Math.floor(new Date(String(r.qr_expires_at)).getTime() / 1000),
+            hmac: String(r.qr_hmac),
+          };
+        }
+        return appt;
+      }),
       total,
     };
+  }
+
+  async listStaffQueue(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
+  }): Promise<AppointmentRecord[]> {
+    const res =
+      input.role === 'DOCTOR'
+        ? await this.pool.query(
+            `SELECT a.* FROM appointments a
+             JOIN doctors d ON d.doctor_id = a.doctor_id
+             WHERE d.user_id = $1 AND a.status IN ('Pending', 'Checked-In')
+             ORDER BY a.appointment_date ASC, a.start_time ASC`,
+            [input.userId]
+          )
+        : await this.pool.query(
+            `SELECT a.* FROM appointments a
+             WHERE a.status IN ('Pending', 'Checked-In')
+             ORDER BY a.appointment_date ASC, a.start_time ASC
+             LIMIT 50`
+          );
+    return res.rows.map((r) => this.mapAppointment(r));
   }
 
   async bookAtomically(
@@ -267,14 +314,33 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         .toISOString()
         .slice(11, 16);
 
+      const appointmentId = crypto.randomUUID();
+      let signedPayload: SignedQrPayload | null = null;
+      let qrTokenHash = outcome.qrTokenHash;
+
+      if (outcome.status === 'Confirmed') {
+        const exp = Math.floor(slotEndUtc.getTime() / 1000) + 24 * 3600;
+        const payload = {
+          appointmentId,
+          referenceCode: outcome.referenceCode,
+          patientId: input.patientId,
+          facilityId: input.facilityId,
+          exp,
+        };
+        const signed = signQrPayload(payload);
+        qrTokenHash = signed.tokenHash;
+        signedPayload = { ...payload, hmac: signed.hmac };
+      }
+
       const apptRes = await client.query(
         `INSERT INTO appointments (
-          patient_id, doctor_id, facility_id, slot_id, reference_code,
+          appointment_id, patient_id, doctor_id, facility_id, slot_id, reference_code,
           idempotency_key, appointment_date, start_time, end_time,
           visit_type, reason_for_visit, status, qr_token_hash
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING *`,
         [
+          appointmentId,
           input.patientId,
           input.doctorId,
           input.facilityId,
@@ -287,13 +353,28 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           input.visitType,
           input.reasonForVisit || null,
           outcome.status,
-          outcome.qrTokenHash,
+          qrTokenHash,
         ]
       );
 
+      if (signedPayload && qrTokenHash) {
+        await client.query(
+          `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            appointmentId,
+            qrTokenHash,
+            signedPayload.hmac,
+            new Date(signedPayload.exp * 1000),
+          ]
+        );
+      }
+
       await client.query('COMMIT');
+      const created = this.mapAppointment(apptRes.rows[0]);
+      created.qrPayload = signedPayload;
       return {
-        appointment: this.mapAppointment(apptRes.rows[0]),
+        appointment: created,
         deduplicated: false,
       };
     } catch (err) {
@@ -341,11 +422,35 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           `UPDATE appointment_slots SET status = 'AVAILABLE', version = version + 1 WHERE slot_id = $1`,
           [appt.slotId]
         );
+        await client.query(
+          `UPDATE qr_verification_records SET status = 'REVOKED' WHERE appointment_id = $1 AND status = 'ACTIVE'`,
+          [appt.appointmentId]
+        );
       } else if (input.status === 'Confirmed') {
         await client.query(
           `UPDATE appointment_slots SET status = 'BOOKED', version = version + 1 WHERE slot_id = $1`,
           [appt.slotId]
         );
+        const exp = Math.floor(Date.now() / 1000) + 48 * 3600;
+        const payload = {
+          appointmentId: appt.appointmentId,
+          referenceCode: appt.referenceCode,
+          patientId: appt.patientId,
+          facilityId: appt.facilityId,
+          exp,
+        };
+        const signed = signQrPayload(payload);
+        await client.query(
+          `UPDATE appointments SET qr_token_hash = $2 WHERE appointment_id = $1`,
+          [appt.appointmentId, signed.tokenHash]
+        );
+        await client.query(
+          `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
+           VALUES ($1, $2, $3, $4)`,
+          [appt.appointmentId, signed.tokenHash, signed.hmac, new Date(exp * 1000)]
+        );
+        appt.qrTokenHash = signed.tokenHash;
+        appt.qrPayload = { ...payload, hmac: signed.hmac };
       }
 
       await client.query(

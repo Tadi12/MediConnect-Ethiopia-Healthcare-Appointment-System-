@@ -77,6 +77,14 @@ export class AppointmentService {
     return this.repo.listMyAppointments(input);
   }
 
+  async listStaffQueue(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
+  }) {
+    if (!this.repo.listStaffQueue) return [];
+    return this.repo.listStaffQueue(input);
+  }
+
   async updateStatus(input: {
     appointmentId: string;
     nextStatus: 'Confirmed' | 'Rejected' | 'Completed' | 'Missed';

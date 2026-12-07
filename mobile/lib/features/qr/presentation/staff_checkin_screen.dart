@@ -21,6 +21,7 @@ class StaffCheckInScreen extends StatefulWidget {
 
 class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   final _manualIdController = TextEditingController();
+  final _qrPasteController = TextEditingController();
   bool _scanning = false;
   bool _busy = false;
   String? _verifiedAppointmentId;
@@ -31,6 +32,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   @override
   void dispose() {
     _manualIdController.dispose();
+    _qrPasteController.dispose();
     super.dispose();
   }
 
@@ -146,12 +148,31 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   ),
                 ),
               )
-            else
+            else ...[
               FilledButton.icon(
                 onPressed: _busy ? null : () => setState(() => _scanning = true),
                 icon: const Icon(Icons.qr_code_scanner_outlined),
                 label: const Text('Scan QR ticket'),
               ),
+              const SizedBox(height: Space.s12),
+              TextField(
+                controller: _qrPasteController,
+                decoration: const InputDecoration(
+                  labelText: 'Or paste QR payload JSON',
+                  prefixIcon: Icon(Icons.qr_code_outlined),
+                ),
+              ),
+              const SizedBox(height: Space.s8),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () {
+                        final raw = _qrPasteController.text.trim();
+                        if (raw.isNotEmpty) _handleQrRaw(raw);
+                      },
+                child: const Text('Verify pasted QR'),
+              ),
+            ],
             if (_verifiedAppointmentId != null) ...[
               const SizedBox(height: Space.s16),
               Card(

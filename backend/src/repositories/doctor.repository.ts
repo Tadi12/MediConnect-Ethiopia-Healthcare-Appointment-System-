@@ -76,6 +76,10 @@ export interface DoctorRepository {
     date: string
   ): Promise<ScheduleExceptionRecord | null>;
   listBookedSlotStartsUtc(doctorId: string, date: string): Promise<string[]>;
+  ensureSlotsForDate(
+    doctorId: string,
+    slots: { scheduleId: string; slotStartUtc: string; slotEndUtc: string }[]
+  ): Promise<Map<string, { slotId: string; status: string }>>;
 }
 
 export class PostgresDoctorRepository implements DoctorRepository {
@@ -291,5 +295,42 @@ export class PostgresDoctorRepository implements DoctorRepository {
       [doctorId, date]
     );
     return res.rows.map((r) => r.start_time.slice(0, 5));
+  }
+
+  async ensureSlotsForDate(
+    doctorId: string,
+    slots: { scheduleId: string; slotStartUtc: string; slotEndUtc: string }[]
+  ): Promise<Map<string, { slotId: string; status: string }>> {
+    const map = new Map<string, { slotId: string; status: string }>();
+    if (slots.length === 0) return map;
+
+    for (const s of slots) {
+      await this.pool.query(
+        `INSERT INTO appointment_slots (schedule_id, doctor_id, slot_start_utc, slot_end_utc)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (doctor_id, slot_start_utc) DO NOTHING`,
+        [s.scheduleId, doctorId, s.slotStartUtc, s.slotEndUtc]
+      );
+    }
+
+    const starts = slots.map((s) => s.slotStartUtc);
+    const res = await this.pool.query<{
+      slot_id: string;
+      slot_start_utc: Date;
+      status: string;
+    }>(
+      `SELECT slot_id, slot_start_utc, status
+       FROM appointment_slots
+       WHERE doctor_id = $1 AND slot_start_utc = ANY($2::timestamptz[])`,
+      [doctorId, starts]
+    );
+
+    for (const row of res.rows) {
+      map.set(new Date(row.slot_start_utc).toISOString(), {
+        slotId: String(row.slot_id),
+        status: String(row.status),
+      });
+    }
+    return map;
   }
 }

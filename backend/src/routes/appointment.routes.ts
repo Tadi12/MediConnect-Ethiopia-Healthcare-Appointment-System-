@@ -97,6 +97,23 @@ export function createAppointmentRouter(
     }
   );
 
+  router.get(
+    '/staff-queue',
+    requireAuth,
+    requireRole('DOCTOR', 'FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const items = await appointmentService.listStaffQueue({
+          userId: req.user!.sub,
+          role: req.user!.role as 'DOCTOR' | 'FACILITY_ADMIN',
+        });
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.patch(
     '/:id/status',
     requireAuth,

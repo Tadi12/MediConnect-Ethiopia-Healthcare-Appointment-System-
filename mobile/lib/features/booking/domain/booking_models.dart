@@ -39,6 +39,7 @@ class AppointmentItem extends Equatable {
     required this.endTime,
     required this.status,
     this.qrTokenHash,
+    this.qrPayload,
     this.reasonForVisit,
   });
 
@@ -51,6 +52,7 @@ class AppointmentItem extends Equatable {
   final String endTime;
   final String status;
   final String? qrTokenHash;
+  final Map<String, dynamic>? qrPayload;
   final String? reasonForVisit;
 
   factory AppointmentItem.fromJson(Map<String, dynamic> json) {
@@ -64,6 +66,7 @@ class AppointmentItem extends Equatable {
       endTime: json['endTime'] as String,
       status: json['status'] as String,
       qrTokenHash: json['qrTokenHash'] as String?,
+      qrPayload: json['qrPayload'] as Map<String, dynamic>?,
       reasonForVisit: json['reasonForVisit'] as String?,
     );
   }
@@ -79,6 +82,7 @@ class AppointmentItem extends Equatable {
         endTime,
         status,
         qrTokenHash,
+        qrPayload,
         reasonForVisit,
       ];
 }

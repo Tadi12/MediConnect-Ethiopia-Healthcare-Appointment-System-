@@ -10,6 +10,7 @@ import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
+import '../../booking/presentation/staff_approvals_screen.dart';
 import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
@@ -88,6 +89,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       widget.session.user.role == UserRole.doctor ||
       widget.session.user.role == UserRole.facilityAdmin;
 
+  bool get _isApproverRole =>
+      widget.session.user.role == UserRole.doctor ||
+      widget.session.user.role == UserRole.facilityAdmin;
+
   Future<void> _openSlotBooking(
     FacilitySummary facility,
     DoctorSummary doctor,
@@ -142,8 +147,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
     final destinations = <NavigationDestination>[
       NavigationDestination(
-        icon: const Icon(Icons.local_hospital_outlined),
-        label: s.homeTab,
+        icon: Icon(
+          _isApproverRole
+              ? Icons.fact_check_outlined
+              : Icons.local_hospital_outlined,
+        ),
+        label: _isApproverRole ? 'Approvals' : s.homeTab,
       ),
       NavigationDestination(
         icon: Icon(
@@ -159,6 +168,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
     Widget bodyContent() {
       if (_selectedIndex == 0) {
+        if (_isApproverRole) {
+          return StaffApprovalsScreen(
+            accessToken: widget.session.accessToken,
+            api: _bookingApi,
+          );
+        }
         return DiscoveryScreen(onSelectDoctor: _openSlotBooking);
       }
       if (_selectedIndex == 1) {

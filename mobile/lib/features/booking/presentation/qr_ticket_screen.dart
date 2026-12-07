@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../design/tokens.dart';
 import '../domain/booking_models.dart';
@@ -14,12 +15,15 @@ class QrTicketScreen extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
-    final qrPayload = jsonEncode({
-      'appointmentId': appointment.appointmentId,
-      'referenceCode': appointment.referenceCode,
-      'facilityId': appointment.facilityId,
-      'hmac': appointment.qrTokenHash ?? '',
-    });
+    final qrPayload = jsonEncode(
+      appointment.qrPayload ??
+          {
+            'appointmentId': appointment.appointmentId,
+            'referenceCode': appointment.referenceCode,
+            'facilityId': appointment.facilityId,
+            'hmac': appointment.qrTokenHash ?? '',
+          },
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Appointment QR ticket')),
@@ -76,6 +80,19 @@ class QrTicketScreen extends StatelessWidget {
                         'Present this code at clinic reception for check-in.',
                         textAlign: TextAlign.center,
                         style: t.bodyMedium?.copyWith(color: c.text2),
+                      ),
+                      const SizedBox(height: Space.s12),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: qrPayload));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('QR payload copied to clipboard.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_outlined),
+                        label: const Text('Copy QR payload'),
                       ),
                     ],
                   ),
