@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -10,10 +12,12 @@ class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({
     super.key,
     required this.onSelectDoctor,
+    this.enableMapTiles = true,
   });
 
   final void Function(FacilitySummary facility, DoctorSummary doctor)
       onSelectDoctor;
+  final bool enableMapTiles;
 
   @override
   State<DiscoveryScreen> createState() => _DiscoveryScreenState();
@@ -21,6 +25,7 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final _searchController = TextEditingController();
+  bool _showMap = false;
 
   @override
   void dispose() {
@@ -42,9 +47,22 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         return ListView(
           padding: EdgeInsets.all(edge),
           children: [
-            Text(
-              isAm ? 'የተረጋገጡ የጤና ተቋማት' : 'Verified healthcare facilities',
-              style: t.headlineSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isAm ? 'የተረጋገጡ የጤና ተቋማት' : 'Verified healthcare facilities',
+                    style: t.headlineSmall,
+                  ),
+                ),
+                IconButton(
+                  tooltip: _showMap ? 'List view' : 'Map view',
+                  onPressed: () => setState(() => _showMap = !_showMap),
+                  icon: Icon(
+                    _showMap ? Icons.view_list_outlined : Icons.map_outlined,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: Space.s12),
             Row(
@@ -115,6 +133,60 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           ? 'ምንም የተረጋገጡ ተቋማት አልተገኙም።'
                           : 'No verified facilities match your search.',
                       style: t.bodyMedium?.copyWith(color: c.text2),
+                    ),
+                  ),
+                )
+              else if (_showMap)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.s12),
+                    child: AspectRatio(
+                      aspectRatio: 1.2,
+                      child: ClipRRect(
+                        borderRadius: Radii.md,
+                        child: FlutterMap(
+                          options: MapOptions(
+                            initialCenter: LatLng(
+                              state.facilities.first.latitude ?? 9.0205,
+                              state.facilities.first.longitude ?? 38.7495,
+                            ),
+                            initialZoom: 12.5,
+                          ),
+                          children: [
+                            if (widget.enableMapTiles)
+                              TileLayer(
+                                urlTemplate:
+                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName:
+                                    'et.mediconnect.mediconnect_mobile',
+                              ),
+                            MarkerLayer(
+                              markers: state.facilities
+                                  .where((f) =>
+                                      f.latitude != null && f.longitude != null)
+                                  .map(
+                                    (f) => Marker(
+                                      point: LatLng(f.latitude!, f.longitude!),
+                                      width: 48,
+                                      height: 48,
+                                      child: IconButton(
+                                        tooltip: f.name,
+                                        onPressed: () => context
+                                            .read<DiscoveryBloc>()
+                                            .add(DiscoveryDoctorsRequested(
+                                                facility: f)),
+                                        icon: Icon(
+                                          Icons.location_on_outlined,
+                                          color: c.brand,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 )

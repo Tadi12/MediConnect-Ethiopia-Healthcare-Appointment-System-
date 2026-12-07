@@ -10,6 +10,8 @@ class FacilitySummary extends Equatable {
     required this.approvalPolicy,
     required this.averageRating,
     this.subCity,
+    this.latitude,
+    this.longitude,
     this.distanceKm,
   });
 
@@ -21,6 +23,8 @@ class FacilitySummary extends Equatable {
   final String address;
   final String approvalPolicy;
   final double averageRating;
+  final double? latitude;
+  final double? longitude;
   final double? distanceKm;
 
   factory FacilitySummary.fromJson(Map<String, dynamic> json) {
@@ -33,13 +37,26 @@ class FacilitySummary extends Equatable {
       address: json['address'] as String,
       approvalPolicy: (json['approvalPolicy'] as String?) ?? 'MANUAL',
       averageRating: ((json['averageRating'] as num?) ?? 0).toDouble(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
     );
   }
 
   @override
-  List<Object?> get props =>
-      [facilityId, name, facilityType, city, subCity, address, approvalPolicy, averageRating, distanceKm];
+  List<Object?> get props => [
+        facilityId,
+        name,
+        facilityType,
+        city,
+        subCity,
+        address,
+        approvalPolicy,
+        averageRating,
+        latitude,
+        longitude,
+        distanceKm,
+      ];
 }
 
 class DoctorSummary extends Equatable {

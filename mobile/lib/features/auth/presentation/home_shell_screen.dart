@@ -17,6 +17,10 @@ import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
 import '../../qr/presentation/staff_checkin_screen.dart';
+import '../../reports/data/report_api_client.dart';
+import '../../reports/presentation/facility_reports_screen.dart';
+import '../../schedules/data/schedule_api_client.dart';
+import '../../schedules/presentation/doctor_schedule_screen.dart';
 import '../../sync/data/local_cache_store.dart';
 import '../../sync/data/sync_api_client.dart';
 import '../../sync/presentation/sync_cubit.dart';
@@ -32,6 +36,8 @@ class HomeShellScreen extends StatefulWidget {
     this.bookingGateway,
     this.checkInGateway,
     this.syncGateway,
+    this.reportGateway,
+    this.scheduleGateway,
     this.cacheStore,
     this.initialSyncState,
   });
@@ -41,6 +47,8 @@ class HomeShellScreen extends StatefulWidget {
   final BookingGateway? bookingGateway;
   final CheckInGateway? checkInGateway;
   final SyncGateway? syncGateway;
+  final ReportGateway? reportGateway;
+  final ScheduleGateway? scheduleGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
 
@@ -54,6 +62,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final BookingBloc _bookingBloc;
   late final BookingGateway _bookingApi;
   late final CheckInGateway _checkInApi;
+  late final ReportGateway _reportApi;
+  late final ScheduleGateway _scheduleApi;
   late final SyncCubit _syncCubit;
 
   @override
@@ -66,6 +76,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _bookingBloc = BookingBloc(api: _bookingApi)
       ..add(BookingLoadMyRequested(widget.session.accessToken));
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
+    _reportApi = widget.reportGateway ?? ReportApiClient();
+    _scheduleApi = widget.scheduleGateway ?? ScheduleApiClient();
     final defaultStore = (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
         : SqliteLocalCacheStore();
@@ -92,6 +104,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   bool get _isApproverRole =>
       widget.session.user.role == UserRole.doctor ||
       widget.session.user.role == UserRole.facilityAdmin;
+
+  bool get _isAdminRole =>
+      widget.session.user.role == UserRole.facilityAdmin ||
+      widget.session.user.role == UserRole.systemAdmin;
 
   Future<void> _openSlotBooking(
     FacilitySummary facility,
@@ -160,11 +176,20 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
         label: _isStaffRole ? 'Check-In' : s.bookingsTab,
       ),
+      if (_isAdminRole || _isApproverRole)
+        NavigationDestination(
+          icon: Icon(
+            _isAdminRole ? Icons.analytics_outlined : Icons.schedule_outlined,
+          ),
+          label: _isAdminRole ? 'Reports' : 'Schedule',
+        ),
       NavigationDestination(
         icon: const Icon(Icons.person_outline),
         label: s.profileTab,
       ),
     ];
+
+    final profileTabIndex = (_isAdminRole || _isApproverRole) ? 3 : 2;
 
     Widget bodyContent() {
       if (_selectedIndex == 0) {
@@ -196,6 +221,28 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             ),
           ),
         );
+      }
+      if (_selectedIndex == 2 && (_isAdminRole || _isApproverRole)) {
+        final discState = _discoveryBloc.state;
+        final firstFacilityId =
+            (discState is DiscoveryLoaded && discState.facilities.isNotEmpty)
+                ? discState.facilities.first.facilityId
+                : '00000000-0000-0000-0000-000000000000';
+        if (_isAdminRole) {
+          return FacilityReportsScreen(
+            accessToken: widget.session.accessToken,
+            facilityId: firstFacilityId,
+            api: _reportApi,
+          );
+        }
+        return DoctorScheduleScreen(
+          accessToken: widget.session.accessToken,
+          doctorId: widget.session.user.userId,
+          api: _scheduleApi,
+        );
+      }
+      if (_selectedIndex != profileTabIndex) {
+        return const SizedBox.shrink();
       }
 
       return ListView(

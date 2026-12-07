@@ -18,6 +18,10 @@ import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
 import 'package:mediconnect_mobile/features/qr/presentation/staff_checkin_screen.dart';
+import 'package:mediconnect_mobile/features/reports/data/report_api_client.dart';
+import 'package:mediconnect_mobile/features/reports/presentation/facility_reports_screen.dart';
+import 'package:mediconnect_mobile/features/schedules/data/schedule_api_client.dart';
+import 'package:mediconnect_mobile/features/schedules/presentation/doctor_schedule_screen.dart';
 import 'package:mediconnect_mobile/features/sync/data/local_cache_store.dart';
 import 'package:mediconnect_mobile/features/sync/data/sync_api_client.dart';
 import 'package:mediconnect_mobile/features/sync/presentation/sync_cubit.dart';
@@ -128,6 +132,43 @@ class _PreviewSyncGateway implements SyncGateway {
     required List<QueuedSyncItem> items,
   }) async =>
       const [];
+}
+
+class _PreviewReportGateway implements ReportGateway {
+  @override
+  Future<String> exportReport({
+    required String accessToken,
+    required String facilityId,
+    required String format,
+  }) async =>
+      'csv';
+  @override
+  Future<FacilityReportSummary> getFacilitySummary({
+    required String accessToken,
+    required String facilityId,
+  }) async =>
+      throw UnimplementedError();
+}
+
+class _PreviewScheduleGateway implements ScheduleGateway {
+  @override
+  Future<bool> addScheduleException({
+    required String accessToken,
+    required String doctorId,
+    required String exceptionDate,
+    required bool isAvailable,
+    String? reason,
+  }) async =>
+      false;
+  @override
+  Future<void> saveWeeklySchedule({
+    required String accessToken,
+    required String doctorId,
+    required int dayOfWeek,
+    required String startTime,
+    required String endTime,
+    required int slotDurationMin,
+  }) async {}
 }
 
 Widget _wrap(Widget child, {AuthState? initialState}) {
@@ -298,6 +339,40 @@ final Map<String, Widget Function()> designScreens = {
                   status: 'Checked-In',
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+  'facility_reports': () => _wrap(
+        Scaffold(
+          body: SafeArea(
+            child: FacilityReportsScreen(
+              accessToken: 'preview',
+              facilityId: 'f1',
+              api: _PreviewReportGateway(),
+              initialSummary: const FacilityReportSummary(
+                facilityId: 'f1',
+                totalBookings: 42,
+                confirmedCount: 38,
+                checkedInCount: 34,
+                completedCount: 32,
+                missedCount: 4,
+                cancelledCount: 4,
+                approvalRatePct: 90.5,
+                checkInRatePct: 89.5,
+                noShowRatePct: 10.5,
+              ),
+            ),
+          ),
+        ),
+      ),
+  'doctor_schedule': () => _wrap(
+        Scaffold(
+          body: SafeArea(
+            child: DoctorScheduleScreen(
+              accessToken: 'preview',
+              doctorId: 'd1',
+              api: _PreviewScheduleGateway(),
             ),
           ),
         ),
