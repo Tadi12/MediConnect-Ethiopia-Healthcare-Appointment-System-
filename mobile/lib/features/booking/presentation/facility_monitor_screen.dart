@@ -100,9 +100,20 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
           padding: EdgeInsets.all(edge),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text('Facility monitor', style: t.headlineSmall),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Facility monitor', style: t.headlineSmall),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        'Facility Administrator · Read-only overview',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ],
+                  ),
                 ),
                 Semantics(
                   label: 'Refresh monitor',
@@ -115,29 +126,97 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                 ),
               ],
             ),
-            Text(
-              'Read-only overview across doctors. Only the assigned doctor approves or rejects requests.',
-              style: t.bodySmall?.copyWith(color: c.text2),
+            const SizedBox(height: Space.s12),
+            Container(
+              padding: const EdgeInsets.all(Space.s12),
+              decoration: BoxDecoration(
+                color: c.surface1,
+                borderRadius: Radii.md,
+                border: Border.all(color: c.borderSubtle),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: c.brand),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: Text(
+                      'Monitoring only. Requests are approved or rejected by the assigned doctor.',
+                      style: t.bodySmall?.copyWith(color: c.text2),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: Space.s12),
             if (_counts.isNotEmpty) ...[
-              Wrap(
-                spacing: Space.s8,
-                runSpacing: Space.s8,
-                children: [
-                  _CountTile(label: 'Total', value: _counts['total'] ?? 0),
-                  _CountTile(label: 'Pending', value: _counts['pending'] ?? 0),
-                  _CountTile(
-                      label: 'Confirmed', value: _counts['confirmed'] ?? 0),
-                  _CountTile(
-                      label: 'Checked-In', value: _counts['checkedIn'] ?? 0),
-                  _CountTile(
-                      label: 'Completed', value: _counts['completed'] ?? 0),
-                  _CountTile(
-                      label: 'Cancelled', value: _counts['cancelled'] ?? 0),
-                  _CountTile(label: 'Expired', value: _counts['expired'] ?? 0),
-                  _CountTile(label: 'Missed', value: _counts['missed'] ?? 0),
-                ],
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Appointments by status',
+                              style: t.titleSmall,
+                            ),
+                          ),
+                          Text(
+                            '${_counts['total'] ?? 0} total',
+                            style: t.labelSmall?.copyWith(
+                              color: c.text3,
+                              fontFeatures: AppType.tabular,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.s12),
+                      ClipRRect(
+                        borderRadius: Radii.sm,
+                        child: LinearProgressIndicator(
+                          value: (_counts['total'] ?? 0) > 0
+                              ? (((_counts['confirmed'] ?? 0) +
+                                          (_counts['checkedIn'] ?? 0) +
+                                          (_counts['completed'] ?? 0)) /
+                                      (_counts['total'] ?? 1))
+                                  .clamp(0.0, 1.0)
+                              : 0.0,
+                          minHeight: 8,
+                          backgroundColor: c.surface2,
+                          color: c.brand,
+                        ),
+                      ),
+                      const SizedBox(height: Space.s12),
+                      Wrap(
+                        spacing: Space.s8,
+                        runSpacing: Space.s8,
+                        children: [
+                          _CountTile(
+                              label: 'Pending', value: _counts['pending'] ?? 0),
+                          _CountTile(
+                              label: 'Confirmed',
+                              value: _counts['confirmed'] ?? 0),
+                          _CountTile(
+                              label: 'Checked-In',
+                              value: _counts['checkedIn'] ?? 0),
+                          _CountTile(
+                              label: 'Completed',
+                              value: _counts['completed'] ?? 0),
+                          _CountTile(
+                              label: 'Cancelled',
+                              value: _counts['cancelled'] ?? 0),
+                          _CountTile(
+                              label: 'Expired', value: _counts['expired'] ?? 0),
+                          _CountTile(
+                              label: 'Missed', value: _counts['missed'] ?? 0),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: Space.s12),
             ],

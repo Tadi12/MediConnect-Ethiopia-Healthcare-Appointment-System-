@@ -145,6 +145,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
+        final pendingCount = state is BookingLoaded
+            ? state.appointments.where((a) => a.status == 'Pending').length
+            : 0;
         return ListView(
           padding: EdgeInsets.all(edge),
           children: [
@@ -173,6 +176,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
               child: Row(
                 children: _filters.map((f) {
                   final active = _statusFilter == f;
+                  final label = f == 'Pending' && pendingCount > 0
+                      ? '$f ($pendingCount)'
+                      : f;
                   return Padding(
                     padding: const EdgeInsets.only(right: Space.s8),
                     child: InkWell(
@@ -193,13 +199,45 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             width: active ? 1.5 : 1,
                           ),
                         ),
-                        child: Text(f, style: t.bodySmall),
+                        child: Text(
+                          label,
+                          style: t.bodySmall?.copyWith(
+                            color: active ? c.brand : c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
                       ),
                     ),
                   );
                 }).toList(),
               ),
             ),
+            if (_statusFilter == 'Pending') ...[
+              const SizedBox(height: Space.s12),
+              Container(
+                padding: const EdgeInsets.all(Space.s12),
+                decoration: BoxDecoration(
+                  color: c.surface1,
+                  borderRadius: Radii.md,
+                  border: Border.all(color: c.borderSubtle),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.schedule_outlined, size: 18, color: c.warning),
+                    const SizedBox(width: Space.s8),
+                    Expanded(
+                      child: Text(
+                        isAm
+                            ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
+                            : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: Space.s12),
             AnimatedSwitcher(
               duration: AppMotion.fast,
@@ -344,11 +382,76 @@ class _AppointmentCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.s8),
-            Text(
-              '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
-              style: t.bodyLarge?.copyWith(
-                fontFeatures: AppType.tabular,
+            if (appt.doctorName != null || appt.facilityName != null) ...[
+              Text(
+                appt.doctorName ?? 'Assigned doctor',
+                style: t.titleMedium,
               ),
+              if (appt.facilityName != null) ...[
+                const SizedBox(height: Space.s2),
+                Text(
+                  appt.facilityName!,
+                  style: t.bodySmall?.copyWith(color: c.text2),
+                ),
+              ],
+              const SizedBox(height: Space.s8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(Space.s8),
+                    decoration: BoxDecoration(
+                      color: c.bg,
+                      borderRadius: Radii.sm,
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAm ? 'ቀን' : 'Date',
+                          style: t.labelSmall?.copyWith(color: c.text3),
+                        ),
+                        const SizedBox(height: Space.s2),
+                        Text(
+                          appt.appointmentDate,
+                          style: t.bodySmall?.copyWith(
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.s8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(Space.s8),
+                    decoration: BoxDecoration(
+                      color: c.bg,
+                      borderRadius: Radii.sm,
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAm ? 'ሰዓት' : 'Time',
+                          style: t.labelSmall?.copyWith(color: c.text3),
+                        ),
+                        const SizedBox(height: Space.s2),
+                        Text(
+                          '${appt.startTime} - ${appt.endTime}',
+                          style: t.bodySmall?.copyWith(
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (appt.reasonForVisit != null) ...[
               const SizedBox(height: Space.s4),

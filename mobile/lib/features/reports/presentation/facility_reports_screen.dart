@@ -121,10 +121,12 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
         final edge = isWide ? Space.s24 : Space.s16;
         return SingleChildScrollView(
           padding: EdgeInsets.all(edge),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Column(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - edge * 2)
+                  .clamp(0.0, double.infinity),
+            ),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
@@ -271,11 +273,10 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                               )
                             : const SizedBox.shrink(),
                   ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-        );
+            );
       },
     );
   }

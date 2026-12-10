@@ -71,11 +71,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
             return SingleChildScrollView(
               padding: EdgeInsets.all(edge),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Form(
-                    key: _formKey,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - edge * 2)
+                      .clamp(0.0, double.infinity),
+                ),
+                child: Form(
+                  key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -202,8 +204,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                 ),
-              ),
-            );
+              );
           },
         ),
       ),

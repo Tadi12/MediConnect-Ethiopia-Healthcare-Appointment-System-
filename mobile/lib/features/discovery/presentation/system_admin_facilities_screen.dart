@@ -317,9 +317,20 @@ class _SystemAdminFacilitiesScreenState
           padding: EdgeInsets.all(edge),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text('Platform facilities', style: t.headlineSmall),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Platform facilities', style: t.headlineSmall),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        'System Administrator · Platform overview',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Refresh',
@@ -327,6 +338,48 @@ class _SystemAdminFacilitiesScreenState
                   icon: const Icon(Icons.refresh_outlined),
                 ),
               ],
+            ),
+            const SizedBox(height: Space.s12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s16),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(Space.s12),
+                      decoration: BoxDecoration(
+                        color: c.bg,
+                        borderRadius: Radii.md,
+                        border: Border.all(color: c.borderSubtle),
+                      ),
+                      child: Icon(
+                        Icons.apartment_outlined,
+                        size: 24,
+                        color: c.brand,
+                      ),
+                    ),
+                    const SizedBox(width: Space.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Total healthcare facilities',
+                            style: t.labelMedium?.copyWith(color: c.text2),
+                          ),
+                          const SizedBox(height: Space.s2),
+                          Text(
+                            '${_facilities.length}',
+                            style: t.headlineSmall?.copyWith(
+                              fontFeatures: AppType.tabular,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: Space.s12),
             FilledButton.icon(

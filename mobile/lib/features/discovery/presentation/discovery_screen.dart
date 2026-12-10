@@ -25,15 +25,26 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final _searchController = TextEditingController();
+  final _cityController = TextEditingController();
   final Set<String> _bookmarkedIds = {};
   FacilitySummary? _mapSelectedFacility;
   bool _showMap = false;
   bool _savedOnly = false;
+  String _typeFilter = 'All';
 
   @override
   void dispose() {
     _searchController.dispose();
+    _cityController.dispose();
     super.dispose();
+  }
+
+  void _triggerSearch() {
+    final q = [
+      _searchController.text.trim(),
+      _cityController.text.trim(),
+    ].where((s) => s.isNotEmpty).join(' ');
+    context.read<DiscoveryBloc>().add(DiscoveryLoadRequested(query: q));
   }
 
   @override
@@ -51,11 +62,24 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           padding: EdgeInsets.all(edge),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    isAm ? 'የተረጋገጡ የጤና ተቋማት' : 'Verified healthcare facilities',
-                    style: t.headlineSmall,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
+                        style: t.headlineSmall,
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        isAm
+                            ? 'ሆስፒታሎች፣ ክሊኒኮች እና የጤና ጣቢያዎች'
+                            : 'Hospitals, clinics and health centers',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
@@ -75,32 +99,81 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               ],
             ),
             const SizedBox(height: Space.s12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (q) => context
-                        .read<DiscoveryBloc>()
-                        .add(DiscoveryLoadRequested(query: q)),
-                    decoration: InputDecoration(
-                      hintText: isAm
-                          ? 'ሆስፒታል ወይም ከተማ ይፈልጉ'
-                          : 'Search hospital, clinic, or city',
-                      prefixIcon: const Icon(Icons.search_outlined),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: Space.s8),
-                IconButton(
+            TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _triggerSearch(),
+              decoration: InputDecoration(
+                hintText: isAm
+                    ? 'ሆስፒታል ወይም አገልግሎት ይፈልጉ'
+                    : 'Search hospital, clinic, or service',
+                prefixIcon: const Icon(Icons.search_outlined),
+                suffixIcon: IconButton(
                   tooltip: isAm ? 'ፈልግ' : 'Search',
-                  onPressed: () => context
-                      .read<DiscoveryBloc>()
-                      .add(DiscoveryLoadRequested(query: _searchController.text)),
+                  onPressed: _triggerSearch,
                   icon: const Icon(Icons.arrow_forward_outlined),
                 ),
-              ],
+              ),
+            ),
+            const SizedBox(height: Space.s8),
+            TextField(
+              controller: _cityController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _triggerSearch(),
+              decoration: InputDecoration(
+                hintText: isAm
+                    ? 'ከተማ ወይም ክፍለ ከተማ (ለምሳሌ አዲስ አበባ)'
+                    : 'City, sub-city, or area (e.g. Addis Ababa)',
+                prefixIcon: const Icon(Icons.location_on_outlined),
+              ),
+            ),
+            const SizedBox(height: Space.s12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in const [
+                    'All',
+                    'Hospital',
+                    'Clinic',
+                    'Top rated',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: Space.s8),
+                      child: InkWell(
+                        borderRadius: Radii.md,
+                        onTap: () => setState(() => _typeFilter = filter),
+                        child: AnimatedContainer(
+                          duration: AppMotion.fast,
+                          curve: AppMotion.ease,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s12,
+                            vertical: Space.s8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _typeFilter == filter
+                                ? c.selected
+                                : c.surface1,
+                            borderRadius: Radii.md,
+                            border: Border.all(
+                              color: _typeFilter == filter
+                                  ? c.brand
+                                  : c.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            filter,
+                            style: t.labelMedium?.copyWith(
+                              color: _typeFilter == filter
+                                  ? c.brand
+                                  : c.text2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: Space.s16),
             AnimatedSwitcher(
@@ -163,11 +236,27 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       );
     }
 
-    final visibleFacilities = _savedOnly
-        ? state.facilities
-            .where((f) => _bookmarkedIds.contains(f.facilityId))
-            .toList()
-        : state.facilities;
+    final filtered = state.facilities.where((f) {
+      if (_savedOnly && !_bookmarkedIds.contains(f.facilityId)) {
+        return false;
+      }
+      final cityFilter = _cityController.text.trim().toLowerCase();
+      if (cityFilter.isNotEmpty) {
+        final loc = '${f.city} ${f.subCity ?? ''}'.toLowerCase();
+        if (!loc.contains(cityFilter)) return false;
+      }
+      if (_typeFilter == 'Hospital') {
+        return f.facilityType.toUpperCase().contains('HOSPITAL');
+      }
+      if (_typeFilter == 'Clinic') {
+        return f.facilityType.toUpperCase().contains('CLINIC');
+      }
+      if (_typeFilter == 'Top rated') {
+        return f.averageRating >= 4.0;
+      }
+      return true;
+    }).toList();
+    final visibleFacilities = filtered;
 
     if (visibleFacilities.isEmpty) {
       return Card(
@@ -371,16 +460,15 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  isAm ? 'የተረጋገጡ ተቋማት' : 'Verified facilities',
+                  isAm
+                      ? '${visibleFacilities.length} ተቋማት ተገኝተዋል'
+                      : '${visibleFacilities.length} facilities found',
                   style: t.titleSmall,
                 ),
               ),
               Text(
-                '${visibleFacilities.length}',
-                style: t.bodySmall?.copyWith(
-                  color: c.text3,
-                  fontFeatures: AppType.tabular,
-                ),
+                isAm ? 'የተረጋገጡ' : 'Verified',
+                style: t.bodySmall?.copyWith(color: c.text3),
               ),
             ],
           ),
@@ -433,20 +521,71 @@ class _FacilityCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Space.s16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.verified_outlined,
-                    size: 20,
-                    color: c.success,
+                  Container(
+                    padding: const EdgeInsets.all(Space.s12),
+                    decoration: BoxDecoration(
+                      color: c.bg,
+                      borderRadius: Radii.md,
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: Icon(
+                      Icons.local_hospital_outlined,
+                      size: 22,
+                      color: c.brand,
+                    ),
                   ),
-                  const SizedBox(width: Space.s8),
+                  const SizedBox(width: Space.s12),
                   Expanded(
-                    child: Text(
-                      facility.name,
-                      style: t.titleMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                facility.name,
+                                style: t.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: Space.s8),
+                            const Icon(Icons.star_outline, size: 16),
+                            const SizedBox(width: Space.s2),
+                            Text(
+                              facility.averageRating.toStringAsFixed(1),
+                              style: t.labelMedium?.copyWith(
+                                fontFeatures: AppType.tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.s4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 16,
+                              color: c.text2,
+                            ),
+                            const SizedBox(width: Space.s4),
+                            Expanded(
+                              child: Text(
+                                '${facility.city}${facility.subCity != null ? ', ${facility.subCity}' : ''}',
+                                style: t.bodySmall?.copyWith(color: c.text2),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.s4),
+                        Text(
+                          '${facility.facilityType} · ${facility.approvalPolicy == 'AUTO_CONFIRM' ? 'Instant confirm' : 'Doctor review'}',
+                          style: t.labelSmall?.copyWith(color: c.text3),
+                        ),
+                      ],
                     ),
                   ),
                   Semantics(
@@ -464,38 +603,10 @@ class _FacilityCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: Space.s4),
-              Text(
-                '${facility.facilityType} · ${facility.city}${facility.subCity != null ? ', ${facility.subCity}' : ''}',
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              const SizedBox(height: Space.s8),
-              Wrap(
-                spacing: Space.s12,
-                runSpacing: Space.s4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_outline, size: 20),
-                      const SizedBox(width: Space.s4),
-                      Text(
-                        facility.averageRating.toStringAsFixed(1),
-                        style: t.bodySmall?.copyWith(
-                          color: c.text3,
-                          fontFeatures: AppType.tabular,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    facility.approvalPolicy == 'AUTO_CONFIRM'
-                        ? 'Instant confirm'
-                        : 'Staff review',
-                    style: t.bodySmall?.copyWith(color: c.text2),
-                  ),
-                ],
+              const SizedBox(height: Space.s12),
+              FilledButton(
+                onPressed: onTap,
+                child: const Text('View doctors'),
               ),
             ],
           ),

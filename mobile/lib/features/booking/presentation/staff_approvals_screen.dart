@@ -86,6 +86,82 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     }
   }
 
+  Future<void> _openRejectSheet(AppointmentItem appt) async {
+    final reasonController = TextEditingController();
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        final t = Theme.of(sheetCtx).textTheme;
+        final c = sheetCtx.colors;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            Space.s16,
+            0,
+            Space.s16,
+            Space.s16 +
+                MediaQuery.viewPaddingOf(sheetCtx).bottom +
+                MediaQuery.viewInsetsOf(sheetCtx).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Reject this request?', style: t.titleLarge),
+                const SizedBox(height: Space.s4),
+                Text(
+                  '${appt.patientName ?? appt.referenceCode} · ${appt.appointmentDate} ${appt.startTime}',
+                  style: t.bodySmall?.copyWith(
+                    color: c.text2,
+                    fontFeatures: AppType.tabular,
+                  ),
+                ),
+                const SizedBox(height: Space.s16),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Rejection reason (optional)',
+                    hintText: 'e.g. Slot unavailable, please pick another day',
+                  ),
+                ),
+                const SizedBox(height: Space.s16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(sheetCtx).pop(false),
+                        child: const Text('Keep request'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.s12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(sheetCtx).pop(true),
+                        child: const Text('Reject'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    final reason = reasonController.text.trim();
+    reasonController.dispose();
+    if (confirmed == true && mounted) {
+      await _updateStatus(
+        appt,
+        'Rejected',
+        rejectionReason: reason.isEmpty ? 'Slot unavailable' : reason,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -98,9 +174,20 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
           padding: EdgeInsets.all(edge),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text('Approvals & active visits', style: t.headlineSmall),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pending requests', style: t.headlineSmall),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        'Showing only requests assigned to you',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ],
+                  ),
                 ),
                 Semantics(
                   label: 'Refresh',
@@ -165,30 +252,64 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Wrap(
-                                            spacing: Space.s12,
-                                            runSpacing: Space.s4,
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
+                                          Row(
                                             children: [
-                                              Text(appt.status,
-                                                  style: t.titleSmall),
-                                              Text(
-                                                appt.referenceCode,
-                                                style: t.bodySmall?.copyWith(
-                                                  color: c.text3,
-                                                  fontFeatures: AppType.tabular,
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.all(Space.s8),
+                                                decoration: BoxDecoration(
+                                                  color: c.bg,
+                                                  borderRadius: Radii.md,
+                                                  border: Border.all(
+                                                    color: c.borderSubtle,
+                                                  ),
+                                                ),
+                                                child: Icon(
+                                                  Icons.person_outline,
+                                                  size: 20,
+                                                  color: c.brand,
+                                                ),
+                                              ),
+                                              const SizedBox(width: Space.s12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      appt.patientName ??
+                                                          appt.referenceCode,
+                                                      style: t.titleMedium,
+                                                    ),
+                                                    Text(
+                                                      '${appt.status} · ${appt.visitType} · ${appt.referenceCode}',
+                                                      style: t.labelSmall
+                                                          ?.copyWith(
+                                                        color: c.text3,
+                                                        fontFeatures:
+                                                            AppType.tabular,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
                                           ),
-                                          const SizedBox(height: Space.s8),
+                                          const SizedBox(height: Space.s12),
                           Text(
                             '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
                             style: t.bodyLarge?.copyWith(
                               fontFeatures: AppType.tabular,
                             ),
                           ),
+                          if (appt.reasonForVisit != null &&
+                              appt.reasonForVisit!.isNotEmpty) ...[
+                            const SizedBox(height: Space.s4),
+                            Text(
+                              'Reason: ${appt.reasonForVisit}',
+                              style: t.bodySmall?.copyWith(color: c.text2),
+                            ),
+                          ],
                           const SizedBox(height: Space.s12),
                           Wrap(
                             spacing: Space.s8,
@@ -201,11 +322,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                                   child: const Text('Approve'),
                                 ),
                                 OutlinedButton(
-                                  onPressed: () => _updateStatus(
-                                    appt,
-                                    'Rejected',
-                                    rejectionReason: 'Slot unavailable',
-                                  ),
+                                  onPressed: () => _openRejectSheet(appt),
                                   child: const Text('Reject'),
                                 ),
                               ],

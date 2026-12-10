@@ -113,10 +113,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
             return SingleChildScrollView(
               padding: EdgeInsets.all(edge),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Column(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - edge * 2)
+                      .clamp(0.0, double.infinity),
+                ),
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Align(
@@ -227,8 +229,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ],
                   ),
                 ),
-              ),
-            );
+              );
           },
         ),
       ),

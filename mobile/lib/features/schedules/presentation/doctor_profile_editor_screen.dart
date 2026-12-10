@@ -134,10 +134,12 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
             }
             return SingleChildScrollView(
               padding: EdgeInsets.all(edge),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Column(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - edge * 2)
+                      .clamp(0.0, double.infinity),
+                ),
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AnimatedSwitcher(
@@ -249,8 +251,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                     ],
                   ),
                 ),
-              ),
-            );
+              );
           },
         ),
       ),

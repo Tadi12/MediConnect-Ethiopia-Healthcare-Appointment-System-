@@ -105,17 +105,40 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
         return SingleChildScrollView(
           padding: EdgeInsets.all(edge),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - edge * 2)
+                  .clamp(0.0, double.infinity),
+            ),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Patient check-in', style: t.headlineSmall),
-                  const SizedBox(height: Space.s8),
+                  Text('Scan QR ticket', style: t.headlineSmall),
+                  const SizedBox(height: Space.s4),
                   Text(
-                    'Scan a patient QR ticket or enter an appointment ID for manual check-in.',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
+                    'Align the QR code inside the frame or enter an appointment ID.',
+                    style: t.bodySmall?.copyWith(color: c.text2),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  Container(
+                    padding: const EdgeInsets.all(Space.s12),
+                    decoration: BoxDecoration(
+                      color: c.surface1,
+                      borderRadius: Radii.md,
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.verified_user_outlined, size: 18, color: c.brand),
+                        const SizedBox(width: Space.s8),
+                        Expanded(
+                          child: Text(
+                            'Check-in only · receptionists cannot approve or reject requests',
+                            style: t.labelSmall?.copyWith(color: c.text2),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   AnimatedSwitcher(
                     duration: AppMotion.fast,
@@ -246,7 +269,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                           ),
                           const SizedBox(width: Space.s8),
                           Expanded(
-                            child: Text('Verified booking', style: t.titleMedium),
+                            child: Text('Valid appointment', style: t.titleMedium),
                           ),
                         ],
                       ),
@@ -266,7 +289,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                                   _verifiedAppointmentId!,
                                   'QR_SCAN',
                                 ),
-                        child: const Text('Confirm arrival check-in'),
+                        child: const Text('Check In Patient'),
                       ),
                     ],
                   ),
@@ -293,11 +316,10 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     },
               child: const Text('Check in manually'),
             ),
-          ],
-              ),
-            ),
+            ],
           ),
-        );
+        ),
+      );
       },
     );
   }
