@@ -1,3 +1,5 @@
+import { hashPassword } from '../utils/crypto';
+import { normalizeEthiopianPhone } from '../utils/phone';
 import {
   ApprovalPolicy,
   FacilityFilter,
@@ -58,12 +60,168 @@ export class FacilityService {
   async addDepartment(
     facilityId: string,
     name: string,
-    description?: string
+    description?: string,
+    actor?: { userId: string; role: string }
   ) {
+    if (actor?.role === 'FACILITY_ADMIN' && this.repo.findStaffFacilityId) {
+      const ownFacilityId = await this.repo.findStaffFacilityId(actor.userId);
+      if (!ownFacilityId || ownFacilityId !== facilityId) {
+        throw new AppError(
+          403,
+          'You can only manage departments for your assigned facility',
+          'FORBIDDEN_FACILITY'
+        );
+      }
+    }
     const facility = await this.repo.findFacilityById(facilityId);
     if (!facility) {
       throw new AppError(404, 'Healthcare facility not found', 'FACILITY_NOT_FOUND');
     }
     return this.repo.createDepartment({ facilityId, name, description });
+  }
+
+  async listAllForAdmin() {
+    if (!this.repo.listAllFacilities) return [];
+    return this.repo.listAllFacilities();
+  }
+
+  async getMyFacility(userId: string) {
+    if (!this.repo.findStaffFacilityId) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const facilityId = await this.repo.findStaffFacilityId(userId);
+    if (!facilityId) {
+      throw new AppError(
+        403,
+        'Account is not assigned to a healthcare facility',
+        'NO_FACILITY_ASSIGNMENT'
+      );
+    }
+    return this.getById(facilityId);
+  }
+
+  async createFacilityWithAdmin(input: {
+    name: string;
+    facilityType: string;
+    region: string;
+    city: string;
+    subCity?: string;
+    address: string;
+    latitude?: number;
+    longitude?: number;
+    phone?: string;
+    operatingHours?: string;
+    logoUrl?: string;
+    about?: string;
+    email?: string;
+    services?: string;
+    verifiedBy?: string;
+    admin?: {
+      fullName: string;
+      email: string;
+      phone: string;
+      password: string;
+    };
+  }) {
+    if (!this.repo.createFacilityWithAdmin) {
+      return this.repo.createFacility(input);
+    }
+    let adminData:
+      | {
+          fullName: string;
+          email: string;
+          phoneE164: string;
+          passwordHash: string;
+        }
+      | undefined;
+    if (input.admin) {
+      const phoneE164 = normalizeEthiopianPhone(input.admin.phone);
+      if (!phoneE164) {
+        throw new AppError(400, 'Invalid Ethiopian phone number', 'INVALID_PHONE');
+      }
+      adminData = {
+        fullName: input.admin.fullName,
+        email: input.admin.email,
+        phoneE164,
+        passwordHash: await hashPassword(input.admin.password),
+      };
+    }
+    return this.repo.createFacilityWithAdmin({
+      ...input,
+      admin: adminData,
+    });
+  }
+
+  async updateFacility(
+    facilityId: string,
+    patch: {
+      name?: string;
+      facilityType?: string;
+      region?: string;
+      city?: string;
+      subCity?: string | null;
+      address?: string;
+      phone?: string | null;
+      operatingHours?: string | null;
+      logoUrl?: string | null;
+      about?: string | null;
+      email?: string | null;
+      services?: string | null;
+    },
+    actor: { userId: string; role: string }
+  ) {
+    if (actor.role === 'FACILITY_ADMIN' && this.repo.findStaffFacilityId) {
+      const ownFacilityId = await this.repo.findStaffFacilityId(actor.userId);
+      if (!ownFacilityId || ownFacilityId !== facilityId) {
+        throw new AppError(
+          403,
+          'You can only update your assigned facility',
+          'FORBIDDEN_FACILITY'
+        );
+      }
+    }
+    if (!this.repo.updateFacility) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const updated = await this.repo.updateFacility(facilityId, patch);
+    if (!updated) {
+      throw new AppError(404, 'Healthcare facility not found', 'FACILITY_NOT_FOUND');
+    }
+    return updated;
+  }
+
+  async setFacilityActive(facilityId: string, isActive: boolean) {
+    if (!this.repo.setFacilityActive) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const updated = await this.repo.setFacilityActive(facilityId, isActive);
+    if (!updated) {
+      throw new AppError(404, 'Healthcare facility not found', 'FACILITY_NOT_FOUND');
+    }
+    return updated;
+  }
+
+  async assignFacilityAdmin(
+    facilityId: string,
+    input: { fullName: string; email: string; phone: string; password: string }
+  ) {
+    const facility = await this.repo.findFacilityById(facilityId);
+    if (!facility) {
+      throw new AppError(404, 'Healthcare facility not found', 'FACILITY_NOT_FOUND');
+    }
+    if (!this.repo.assignFacilityAdmin) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const phoneE164 = normalizeEthiopianPhone(input.phone);
+    if (!phoneE164) {
+      throw new AppError(400, 'Invalid Ethiopian phone number', 'INVALID_PHONE');
+    }
+    return this.repo.assignFacilityAdmin({
+      facilityId,
+      fullName: input.fullName,
+      email: input.email,
+      phoneE164,
+      passwordHash: await hashPassword(input.password),
+    });
   }
 }

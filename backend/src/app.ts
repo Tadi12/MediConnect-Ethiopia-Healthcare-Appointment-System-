@@ -123,16 +123,6 @@ export function createApp(deps?: AppDependencies) {
   const doctorService = new DoctorService(doctorRepo);
   app.use('/api/v1/doctors', createDoctorRouter(doctorService));
 
-  const appointmentRepo =
-    deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
-  const appointmentService = new AppointmentService(appointmentRepo);
-  app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
-
-  const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
-  const qrService = new QrService(qrRepo);
-  app.use('/api/v1/qr', createQrRouter(qrService));
-  app.use('/api/v1/check-ins', createCheckInRouter(qrService));
-
   const notificationRepo =
     deps?.notificationRepo ?? new PostgresNotificationRepository(pool);
   const pushProvider = deps?.pushProvider ?? new MockPushProvider();
@@ -141,6 +131,19 @@ export function createApp(deps?: AppDependencies) {
     pushProvider
   );
   app.use('/api/v1/notifications', createNotificationRouter(notificationService));
+
+  const appointmentRepo =
+    deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
+  const appointmentService = new AppointmentService(
+    appointmentRepo,
+    notificationService
+  );
+  app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
+
+  const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
+  const qrService = new QrService(qrRepo);
+  app.use('/api/v1/qr', createQrRouter(qrService));
+  app.use('/api/v1/check-ins', createCheckInRouter(qrService));
 
   const syncService = new SyncService(appointmentService);
   app.use('/api/v1/sync', createSyncRouter(syncService));

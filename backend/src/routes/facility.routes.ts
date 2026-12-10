@@ -32,8 +32,46 @@ const createFacilitySchema = z.object({
   longitude: z.number().min(-180).max(180).optional(),
   phone: z.string().max(20).optional(),
   operatingHours: z.string().max(150).optional(),
+  logoUrl: z.string().max(2000).optional(),
+  about: z.string().max(3000).optional(),
+  email: z.string().email().optional(),
+  services: z.string().max(2000).optional(),
   approvalPolicy: z.enum(['MANUAL', 'AUTO_CONFIRM']).optional(),
   cancelWindowHours: z.number().int().min(0).max(168).optional(),
+  admin: z
+    .object({
+      fullName: z.string().min(2).max(150),
+      email: z.string().email(),
+      phone: z.string().min(9).max(20),
+      password: z.string().min(8),
+    })
+    .optional(),
+});
+
+const updateFacilitySchema = z.object({
+  name: z.string().min(2).max(200).optional(),
+  facilityType: z.string().min(2).max(80).optional(),
+  region: z.string().min(2).max(100).optional(),
+  city: z.string().min(2).max(100).optional(),
+  subCity: z.string().max(100).nullable().optional(),
+  address: z.string().min(3).optional(),
+  phone: z.string().max(20).nullable().optional(),
+  operatingHours: z.string().max(150).nullable().optional(),
+  logoUrl: z.string().max(2000).nullable().optional(),
+  about: z.string().max(3000).nullable().optional(),
+  email: z.string().email().nullable().optional(),
+  services: z.string().max(2000).nullable().optional(),
+});
+
+const activeSchema = z.object({
+  isActive: z.boolean(),
+});
+
+const assignAdminSchema = z.object({
+  fullName: z.string().min(2).max(150),
+  email: z.string().email(),
+  phone: z.string().min(9).max(20),
+  password: z.string().min(8),
 });
 
 const verifySchema = z.object({
@@ -63,6 +101,20 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
     }
   });
 
+  router.get(
+    '/my-facility',
+    requireAuth,
+    requireRole('FACILITY_ADMIN', 'CHECK_IN_STAFF'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const result = await facilityService.getMyFacility(req.user!.sub);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await facilityService.getById(String(req.params.id));
@@ -76,11 +128,36 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
     '/',
     requireAuth,
     requireRole('FACILITY_ADMIN', 'SYSTEM_ADMIN'),
-    async (req: Request, res: Response, next: NextFunction) => {
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = createFacilitySchema.parse(req.body);
-        const created = await facilityService.submitFacility(body);
+        const created =
+          req.user!.role === 'SYSTEM_ADMIN'
+            ? await facilityService.createFacilityWithAdmin({
+                ...body,
+                verifiedBy: req.user!.sub,
+              })
+            : await facilityService.submitFacility(body);
         res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id',
+    requireAuth,
+    requireRole('FACILITY_ADMIN', 'SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = updateFacilitySchema.parse(req.body);
+        const updated = await facilityService.updateFacility(
+          String(req.params.id),
+          body,
+          { userId: req.user!.sub, role: req.user!.role }
+        );
+        res.status(200).json(updated);
       } catch (err) {
         next(err);
       }
@@ -91,13 +168,14 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
     '/:id/departments',
     requireAuth,
     requireRole('FACILITY_ADMIN', 'SYSTEM_ADMIN'),
-    async (req: Request, res: Response, next: NextFunction) => {
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = createDepartmentSchema.parse(req.body);
         const created = await facilityService.addDepartment(
           String(req.params.id),
           body.name,
-          body.description
+          body.description,
+          { userId: req.user!.sub, role: req.user!.role }
         );
         res.status(201).json(created);
       } catch (err) {
@@ -111,6 +189,56 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
 
 export function createAdminFacilityRouter(facilityService: FacilityService): Router {
   const router = Router();
+
+  router.get(
+    '/facilities',
+    requireAuth,
+    requireRole('SYSTEM_ADMIN'),
+    async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const items = await facilityService.listAllForAdmin();
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/facilities/:id/active',
+    requireAuth,
+    requireRole('SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = activeSchema.parse(req.body);
+        const updated = await facilityService.setFacilityActive(
+          String(req.params.id),
+          body.isActive
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/facilities/:id/assign-admin',
+    requireAuth,
+    requireRole('SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = assignAdminSchema.parse(req.body);
+        const created = await facilityService.assignFacilityAdmin(
+          String(req.params.id),
+          body
+        );
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.patch(
     '/facilities/:id/verify',

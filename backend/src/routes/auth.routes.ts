@@ -51,7 +51,14 @@ export function createAuthRouter(
   options?: { rateLimitMax?: number }
 ): Router {
   const router = Router();
-  const limiter = createAuthRateLimiter(options?.rateLimitMax ?? 5);
+  const envMax = Number(process.env.AUTH_RATE_LIMIT_MAX);
+  const defaultMax =
+    Number.isFinite(envMax) && envMax > 0
+      ? envMax
+      : process.env.NODE_ENV === 'production'
+        ? 5
+        : 100;
+  const limiter = createAuthRateLimiter(options?.rateLimitMax ?? defaultMax);
 
   router.post(
     '/register',

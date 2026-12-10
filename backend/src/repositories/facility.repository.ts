@@ -16,6 +16,10 @@ export interface FacilityRecord {
   longitude: number | null;
   phone: string | null;
   operatingHours: string | null;
+  logoUrl?: string | null;
+  about?: string | null;
+  email?: string | null;
+  services?: string | null;
   approvalPolicy: ApprovalPolicy;
   cancelWindowHours: number;
   verificationStatus: VerificationStatus;
@@ -63,9 +67,63 @@ export interface FacilityRepository {
     longitude?: number;
     phone?: string;
     operatingHours?: string;
+    logoUrl?: string;
+    about?: string;
+    email?: string;
+    services?: string;
     approvalPolicy?: ApprovalPolicy;
     cancelWindowHours?: number;
   }): Promise<FacilityRecord>;
+  listAllFacilities?(): Promise<FacilityRecord[]>;
+  findStaffFacilityId?(userId: string): Promise<string | null>;
+  updateFacility?(
+    facilityId: string,
+    patch: {
+      name?: string;
+      facilityType?: string;
+      region?: string;
+      city?: string;
+      subCity?: string | null;
+      address?: string;
+      phone?: string | null;
+      operatingHours?: string | null;
+      logoUrl?: string | null;
+      about?: string | null;
+      email?: string | null;
+      services?: string | null;
+    }
+  ): Promise<FacilityRecord | null>;
+  setFacilityActive?(facilityId: string, isActive: boolean): Promise<FacilityRecord | null>;
+  createFacilityWithAdmin?(input: {
+    name: string;
+    facilityType: string;
+    region: string;
+    city: string;
+    subCity?: string;
+    address: string;
+    latitude?: number;
+    longitude?: number;
+    phone?: string;
+    operatingHours?: string;
+    logoUrl?: string;
+    about?: string;
+    email?: string;
+    services?: string;
+    verifiedBy?: string;
+    admin?: {
+      fullName: string;
+      email: string;
+      phoneE164: string;
+      passwordHash: string;
+    };
+  }): Promise<FacilityRecord>;
+  assignFacilityAdmin?(input: {
+    facilityId: string;
+    fullName: string;
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+  }): Promise<{ staffId: string; userId: string; facilityId: string }>;
   updateVerificationStatus(
     facilityId: string,
     status: VerificationStatus,
@@ -112,6 +170,10 @@ export class PostgresFacilityRepository implements FacilityRepository {
       longitude: row.longitude !== null ? Number(row.longitude) : null,
       phone: row.phone ? String(row.phone) : null,
       operatingHours: row.operating_hours ? String(row.operating_hours) : null,
+      logoUrl: row.logo_url ? String(row.logo_url) : null,
+      about: row.about ? String(row.about) : null,
+      email: row.email ? String(row.email) : null,
+      services: row.services ? String(row.services) : null,
       approvalPolicy: row.approval_policy as ApprovalPolicy,
       cancelWindowHours: Number(row.cancel_window_hours),
       verificationStatus: row.verification_status as VerificationStatus,
@@ -132,7 +194,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
       params.push(`%${filter.q}%`);
       const idx = params.length;
       conditions.push(
-        `(f.name ILIKE $${idx} OR f.city ILIKE $${idx} OR f.sub_city ILIKE $${idx} OR f.region ILIKE $${idx})`
+        `(f.name ILIKE $${idx} OR f.city ILIKE $${idx} OR f.sub_city ILIKE $${idx} OR f.region ILIKE $${idx} OR COALESCE(f.services, '') ILIKE $${idx})`
       );
     }
     if (filter.facilityType) {
@@ -307,5 +369,209 @@ export class PostgresFacilityRepository implements FacilityRepository {
       description: r.description ? String(r.description) : null,
       isActive: Boolean(r.is_active),
     };
+  }
+
+  async listAllFacilities(): Promise<FacilityRecord[]> {
+    const res = await this.pool.query(
+      `SELECT * FROM healthcare_facilities
+       WHERE deleted_at IS NULL
+       ORDER BY created_at DESC`
+    );
+    return res.rows.map((r) => this.mapFacility(r));
+  }
+
+  async findStaffFacilityId(userId: string): Promise<string | null> {
+    const res = await this.pool.query<{ facility_id: string }>(
+      `SELECT facility_id FROM facility_staff
+       WHERE user_id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [userId]
+    );
+    return res.rowCount ? res.rows[0].facility_id : null;
+  }
+
+  async updateFacility(
+    facilityId: string,
+    patch: {
+      name?: string;
+      facilityType?: string;
+      region?: string;
+      city?: string;
+      subCity?: string | null;
+      address?: string;
+      phone?: string | null;
+      operatingHours?: string | null;
+      logoUrl?: string | null;
+      about?: string | null;
+      email?: string | null;
+      services?: string | null;
+    }
+  ): Promise<FacilityRecord | null> {
+    const res = await this.pool.query(
+      `UPDATE healthcare_facilities
+       SET name = COALESCE($2, name),
+           facility_type = COALESCE($3, facility_type),
+           region = COALESCE($4, region),
+           city = COALESCE($5, city),
+           sub_city = COALESCE($6, sub_city),
+           address = COALESCE($7, address),
+           phone = COALESCE($8, phone),
+           operating_hours = COALESCE($9, operating_hours),
+           logo_url = COALESCE($10, logo_url),
+           about = COALESCE($11, about),
+           email = COALESCE($12, email),
+           services = COALESCE($13, services),
+           updated_at = NOW()
+       WHERE facility_id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      [
+        facilityId,
+        patch.name ?? null,
+        patch.facilityType ?? null,
+        patch.region ?? null,
+        patch.city ?? null,
+        patch.subCity ?? null,
+        patch.address ?? null,
+        patch.phone ?? null,
+        patch.operatingHours ?? null,
+        patch.logoUrl ?? null,
+        patch.about ?? null,
+        patch.email ?? null,
+        patch.services ?? null,
+      ]
+    );
+    return res.rowCount ? this.mapFacility(res.rows[0]) : null;
+  }
+
+  async setFacilityActive(
+    facilityId: string,
+    isActive: boolean
+  ): Promise<FacilityRecord | null> {
+    const res = await this.pool.query(
+      `UPDATE healthcare_facilities
+       SET is_active = $2, updated_at = NOW()
+       WHERE facility_id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      [facilityId, isActive]
+    );
+    return res.rowCount ? this.mapFacility(res.rows[0]) : null;
+  }
+
+  async createFacilityWithAdmin(input: {
+    name: string;
+    facilityType: string;
+    region: string;
+    city: string;
+    subCity?: string;
+    address: string;
+    latitude?: number;
+    longitude?: number;
+    phone?: string;
+    operatingHours?: string;
+    logoUrl?: string;
+    about?: string;
+    email?: string;
+    services?: string;
+    verifiedBy?: string;
+    admin?: {
+      fullName: string;
+      email: string;
+      phoneE164: string;
+      passwordHash: string;
+    };
+  }): Promise<FacilityRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const facRes = await client.query(
+        `INSERT INTO healthcare_facilities (
+          verified_by, name, facility_type, region, city, sub_city, address,
+          latitude, longitude, phone, operating_hours, logo_url, about, email, services,
+          approval_policy, verification_status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'MANUAL', 'VERIFIED')
+        RETURNING *`,
+        [
+          input.verifiedBy ?? null,
+          input.name,
+          input.facilityType,
+          input.region,
+          input.city,
+          input.subCity ?? null,
+          input.address,
+          input.latitude ?? null,
+          input.longitude ?? null,
+          input.phone ?? null,
+          input.operatingHours ?? null,
+          input.logoUrl ?? null,
+          input.about ?? null,
+          input.email ?? null,
+          input.services ?? null,
+        ]
+      );
+      const facility = this.mapFacility(facRes.rows[0]);
+
+      if (input.admin) {
+        const userRes = await client.query<{ user_id: string }>(
+          `INSERT INTO users (phone_e164, email, password_hash, role, is_email_verified, is_phone_verified)
+           VALUES ($1, $2, $3, 'FACILITY_ADMIN', TRUE, TRUE)
+           RETURNING user_id`,
+          [
+            input.admin.phoneE164,
+            input.admin.email.toLowerCase(),
+            input.admin.passwordHash,
+          ]
+        );
+        await client.query(
+          `INSERT INTO facility_staff (user_id, facility_id, full_name, role)
+           VALUES ($1, $2, $3, 'FACILITY_ADMIN')`,
+          [userRes.rows[0].user_id, facility.facilityId, input.admin.fullName]
+        );
+      }
+
+      await client.query('COMMIT');
+      return facility;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async assignFacilityAdmin(input: {
+    facilityId: string;
+    fullName: string;
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+  }): Promise<{ staffId: string; userId: string; facilityId: string }> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const userRes = await client.query<{ user_id: string }>(
+        `INSERT INTO users (phone_e164, email, password_hash, role, is_email_verified, is_phone_verified)
+         VALUES ($1, $2, $3, 'FACILITY_ADMIN', TRUE, TRUE)
+         RETURNING user_id`,
+        [input.phoneE164, input.email.toLowerCase(), input.passwordHash]
+      );
+      const userId = userRes.rows[0].user_id;
+      const staffRes = await client.query<{ staff_id: string }>(
+        `INSERT INTO facility_staff (user_id, facility_id, full_name, role)
+         VALUES ($1, $2, $3, 'FACILITY_ADMIN')
+         RETURNING staff_id`,
+        [userId, input.facilityId, input.fullName]
+      );
+      await client.query('COMMIT');
+      return {
+        staffId: staffRes.rows[0].staff_id,
+        userId,
+        facilityId: input.facilityId,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

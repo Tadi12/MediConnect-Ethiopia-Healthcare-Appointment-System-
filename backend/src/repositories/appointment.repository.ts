@@ -34,6 +34,9 @@ export interface AppointmentRecord {
   status: AppointmentStatus;
   qrTokenHash: string | null;
   qrPayload?: SignedQrPayload | null;
+  doctorName?: string | null;
+  facilityName?: string | null;
+  patientName?: string | null;
   createdAt: Date;
 }
 
@@ -73,6 +76,26 @@ export interface AppointmentRepository {
     userId: string;
     role: 'DOCTOR' | 'FACILITY_ADMIN';
   }): Promise<AppointmentRecord[]>;
+  findDoctorUserIdByDoctorId?(doctorId: string): Promise<string | null>;
+  findPatientUserIdByPatientId?(patientId: string): Promise<string | null>;
+  listDoctorQueue?(input: {
+    userId: string;
+    status?: AppointmentStatus;
+    date?: string;
+    visitType?: VisitType;
+    q?: string;
+  }): Promise<AppointmentRecord[]>;
+  listFacilityMonitor?(input: {
+    adminUserId: string;
+    doctorId?: string;
+    departmentId?: string;
+    date?: string;
+    status?: AppointmentStatus;
+  }): Promise<{
+    counts: Record<string, number>;
+    items: AppointmentRecord[];
+  }>;
+  expirePendingNow?(): Promise<number>;
   bookAtomically(
     input: BookAppointmentInput,
     resolveOutcome: (ctx: {
@@ -132,6 +155,9 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
       status: row.status as AppointmentStatus,
       qrTokenHash: row.qr_token_hash ? String(row.qr_token_hash) : null,
+      doctorName: row.doctor_name ? String(row.doctor_name) : null,
+      facilityName: row.facility_name ? String(row.facility_name) : null,
+      patientName: row.patient_name ? String(row.patient_name) : null,
       createdAt: new Date(String(row.created_at)),
     };
   }
@@ -270,7 +296,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       }
 
       const slotRes = await client.query(
-        `SELECT s.*, f.approval_policy
+        `SELECT s.*, d.facility_id AS doctor_facility_id, f.approval_policy
          FROM appointment_slots s
          JOIN doctors d ON d.doctor_id = s.doctor_id
          JOIN healthcare_facilities f ON f.facility_id = d.facility_id
@@ -283,6 +309,12 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       }
 
       const slotRow = slotRes.rows[0];
+      if (
+        String(slotRow.doctor_id) !== input.doctorId ||
+        String(slotRow.doctor_facility_id) !== input.facilityId
+      ) {
+        throw new Error('DOCTOR_FACILITY_MISMATCH');
+      }
       if (slotRow.status !== 'AVAILABLE') {
         throw new Error('SLOT_UNAVAILABLE');
       }
@@ -598,5 +630,191 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       [facilityId]
     );
     return res.rowCount ? Number(res.rows[0].cancel_window_hours) : 2;
+  }
+
+  async findDoctorUserIdByDoctorId(doctorId: string): Promise<string | null> {
+    const res = await this.pool.query<{ user_id: string }>(
+      `SELECT user_id FROM doctors WHERE doctor_id = $1 LIMIT 1`,
+      [doctorId]
+    );
+    return res.rowCount ? res.rows[0].user_id : null;
+  }
+
+  async findPatientUserIdByPatientId(patientId: string): Promise<string | null> {
+    const res = await this.pool.query<{ user_id: string }>(
+      `SELECT user_id FROM patients WHERE patient_id = $1 LIMIT 1`,
+      [patientId]
+    );
+    return res.rowCount ? res.rows[0].user_id : null;
+  }
+
+  async listDoctorQueue(input: {
+    userId: string;
+    status?: AppointmentStatus;
+    date?: string;
+    visitType?: VisitType;
+    q?: string;
+  }): Promise<AppointmentRecord[]> {
+    const params: unknown[] = [input.userId];
+    const conds = [`d.user_id = $1`];
+    if (input.status) {
+      params.push(input.status);
+      conds.push(`a.status = $${params.length}`);
+    }
+    if (input.date) {
+      params.push(input.date);
+      conds.push(`a.appointment_date = $${params.length}`);
+    }
+    if (input.visitType) {
+      params.push(input.visitType);
+      conds.push(`a.visit_type = $${params.length}`);
+    }
+    if (input.q?.trim()) {
+      params.push(`%${input.q.trim()}%`);
+      conds.push(
+        `(p.full_name ILIKE $${params.length} OR a.reference_code ILIKE $${params.length})`
+      );
+    }
+    const res = await this.pool.query(
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name, p.full_name AS patient_name
+       FROM appointments a
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY a.appointment_date ASC, a.start_time ASC`,
+      params
+    );
+    return res.rows.map((r) => this.mapAppointment(r));
+  }
+
+  async listFacilityMonitor(input: {
+    adminUserId: string;
+    doctorId?: string;
+    departmentId?: string;
+    date?: string;
+    status?: AppointmentStatus;
+  }): Promise<{
+    counts: Record<string, number>;
+    items: AppointmentRecord[];
+  }> {
+    const facRes = await this.pool.query<{ facility_id: string }>(
+      `SELECT facility_id FROM facility_staff WHERE user_id = $1 AND is_active = TRUE LIMIT 1`,
+      [input.adminUserId]
+    );
+    if (!facRes.rowCount) {
+      return {
+        counts: {
+          total: 0,
+          pending: 0,
+          confirmed: 0,
+          checkedIn: 0,
+          completed: 0,
+          cancelled: 0,
+          expired: 0,
+          missed: 0,
+        },
+        items: [],
+      };
+    }
+    const facilityId = facRes.rows[0].facility_id;
+
+    const countRes = await this.pool.query<{
+      total: string;
+      pending: string;
+      confirmed: string;
+      checked_in: string;
+      completed: string;
+      cancelled: string;
+      expired: string;
+      missed: string;
+    }>(
+      `SELECT COUNT(*)::text AS total,
+              COUNT(*) FILTER (WHERE status = 'Pending')::text AS pending,
+              COUNT(*) FILTER (WHERE status = 'Confirmed')::text AS confirmed,
+              COUNT(*) FILTER (WHERE status = 'Checked-In')::text AS checked_in,
+              COUNT(*) FILTER (WHERE status = 'Completed')::text AS completed,
+              COUNT(*) FILTER (WHERE status IN ('Cancelled', 'Rejected'))::text AS cancelled,
+              COUNT(*) FILTER (WHERE status = 'Expired')::text AS expired,
+              COUNT(*) FILTER (WHERE status = 'Missed')::text AS missed
+       FROM appointments
+       WHERE facility_id = $1`,
+      [facilityId]
+    );
+
+    const params: unknown[] = [facilityId];
+    const conds = [`a.facility_id = $1`];
+    if (input.doctorId) {
+      params.push(input.doctorId);
+      conds.push(`a.doctor_id = $${params.length}`);
+    }
+    if (input.departmentId) {
+      params.push(input.departmentId);
+      conds.push(`d.department_id = $${params.length}`);
+    }
+    if (input.date) {
+      params.push(input.date);
+      conds.push(`a.appointment_date = $${params.length}`);
+    }
+    if (input.status) {
+      params.push(input.status);
+      conds.push(`a.status = $${params.length}`);
+    }
+
+    const res = await this.pool.query(
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name, p.full_name AS patient_name
+       FROM appointments a
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY a.appointment_date DESC, a.start_time DESC
+       LIMIT 100`,
+      params
+    );
+
+    const c = countRes.rows[0];
+    return {
+      counts: {
+        total: Number(c.total),
+        pending: Number(c.pending),
+        confirmed: Number(c.confirmed),
+        checkedIn: Number(c.checked_in),
+        completed: Number(c.completed),
+        cancelled: Number(c.cancelled),
+        expired: Number(c.expired),
+        missed: Number(c.missed),
+      },
+      items: res.rows.map((r) => this.mapAppointment(r)),
+    };
+  }
+
+  async expirePendingNow(): Promise<number> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query<{ appointment_id: string; slot_id: string }>(
+        `UPDATE appointments a
+         SET status = 'Expired', updated_at = NOW()
+         FROM appointment_slots s
+         WHERE a.slot_id = s.slot_id
+           AND a.status = 'Pending'
+           AND (a.created_at < NOW() - INTERVAL '24 hours' OR s.slot_start_utc <= NOW() + INTERVAL '2 hours')
+         RETURNING a.appointment_id, a.slot_id`
+      );
+      for (const row of res.rows) {
+        await client.query(
+          `UPDATE appointment_slots SET status = 'AVAILABLE', version = version + 1 WHERE slot_id = $1`,
+          [row.slot_id]
+        );
+      }
+      await client.query('COMMIT');
+      return res.rowCount ?? 0;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

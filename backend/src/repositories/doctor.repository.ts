@@ -12,6 +12,7 @@ export interface DoctorRecord {
   consultationFeeEtb: number;
   bio: string | null;
   spokenLanguages: string;
+  profilePictureUrl?: string | null;
   isActive: boolean;
 }
 
@@ -48,9 +49,72 @@ export interface DoctorFilter {
   limit: number;
 }
 
+export interface SpecializationRecord {
+  specializationId: string;
+  nameEn: string;
+  nameAm: string;
+}
+
+export interface FacilityStaffRecord {
+  userId: string;
+  facilityId: string;
+  fullName: string;
+  email: string;
+  phoneE164: string;
+  role: string;
+  isActive: boolean;
+  doctorId?: string | null;
+  specializationId?: string | null;
+  departmentId?: string | null;
+  qualification?: string | null;
+  licenseNumber?: string | null;
+}
+
 export interface DoctorRepository {
   listDoctors(filter: DoctorFilter): Promise<{ items: DoctorRecord[]; total: number }>;
   findDoctorById(doctorId: string): Promise<DoctorRecord | null>;
+  findDoctorByUserId?(userId: string): Promise<DoctorRecord | null>;
+  listSpecializations?(): Promise<SpecializationRecord[]>;
+  updateDoctorProfile?(
+    userId: string,
+    patch: {
+      fullName?: string;
+      qualification?: string | null;
+      bio?: string | null;
+      consultationFeeEtb?: number;
+      spokenLanguages?: string;
+      profilePictureUrl?: string | null;
+    }
+  ): Promise<DoctorRecord | null>;
+  createDoctorWithUser?(input: {
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+    facilityId: string;
+    departmentId?: string;
+    specializationId: string;
+    fullName: string;
+    qualification?: string;
+    licenseNumber: string;
+    consultationFeeEtb: number;
+    bio?: string;
+    spokenLanguages?: string;
+  }): Promise<DoctorRecord>;
+  setDoctorActive?(doctorId: string, isActive: boolean): Promise<DoctorRecord | null>;
+  findStaffFacilityId?(userId: string): Promise<string | null>;
+  listFacilityStaff?(facilityId: string, q?: string): Promise<FacilityStaffRecord[]>;
+  createReceptionistWithUser?(input: {
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+    facilityId: string;
+    fullName: string;
+  }): Promise<FacilityStaffRecord>;
+  setFacilityStaffActive?(
+    facilityId: string,
+    targetUserId: string,
+    isActive: boolean
+  ): Promise<boolean>;
   listSchedulesByDoctor(doctorId: string): Promise<DoctorScheduleRecord[]>;
   upsertWeeklySchedule(input: {
     doctorId: string;
@@ -98,6 +162,9 @@ export class PostgresDoctorRepository implements DoctorRepository {
       consultationFeeEtb: Number(row.consultation_fee_etb),
       bio: row.bio ? String(row.bio) : null,
       spokenLanguages: String(row.spoken_languages || 'English, Amharic'),
+      profilePictureUrl: row.profile_picture_url
+        ? String(row.profile_picture_url)
+        : null,
       isActive: Boolean(row.is_active),
     };
   }
@@ -332,5 +399,268 @@ export class PostgresDoctorRepository implements DoctorRepository {
       });
     }
     return map;
+  }
+
+  async listSpecializations(): Promise<SpecializationRecord[]> {
+    const res = await this.pool.query(
+      `SELECT specialization_id, name_en, name_am
+       FROM specializations
+       ORDER BY name_en ASC`
+    );
+    return res.rows.map((r) => ({
+      specializationId: String(r.specialization_id),
+      nameEn: String(r.name_en),
+      nameAm: String(r.name_am),
+    }));
+  }
+
+  async findDoctorByUserId(userId: string): Promise<DoctorRecord | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM doctors WHERE user_id = $1 AND deleted_at IS NULL`,
+      [userId]
+    );
+    if (res.rowCount === 0) return null;
+    return this.mapDoctor(res.rows[0]);
+  }
+
+  async updateDoctorProfile(
+    userId: string,
+    patch: {
+      fullName?: string;
+      qualification?: string | null;
+      bio?: string | null;
+      consultationFeeEtb?: number;
+      spokenLanguages?: string;
+      profilePictureUrl?: string | null;
+    }
+  ): Promise<DoctorRecord | null> {
+    const res = await this.pool.query(
+      `UPDATE doctors
+       SET full_name = COALESCE($2, full_name),
+           qualification = COALESCE($3, qualification),
+           bio = COALESCE($4, bio),
+           consultation_fee_etb = COALESCE($5, consultation_fee_etb),
+           spoken_languages = COALESCE($6, spoken_languages),
+           profile_picture_url = COALESCE($7, profile_picture_url),
+           updated_at = NOW()
+       WHERE user_id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      [
+        userId,
+        patch.fullName ?? null,
+        patch.qualification ?? null,
+        patch.bio ?? null,
+        patch.consultationFeeEtb ?? null,
+        patch.spokenLanguages ?? null,
+        patch.profilePictureUrl ?? null,
+      ]
+    );
+    if (res.rowCount === 0) return null;
+    return this.mapDoctor(res.rows[0]);
+  }
+
+  async createDoctorWithUser(input: {
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+    facilityId: string;
+    departmentId?: string;
+    specializationId: string;
+    fullName: string;
+    qualification?: string;
+    licenseNumber: string;
+    consultationFeeEtb: number;
+    bio?: string;
+    spokenLanguages?: string;
+  }): Promise<DoctorRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      let deptId = input.departmentId;
+      if (!deptId) {
+        const deptRes = await client.query<{ department_id: string }>(
+          `SELECT department_id FROM departments WHERE facility_id = $1 AND is_active = TRUE LIMIT 1`,
+          [input.facilityId]
+        );
+        if (deptRes.rowCount === 0) {
+          const createdDept = await client.query<{ department_id: string }>(
+            `INSERT INTO departments (facility_id, name, description)
+             VALUES ($1, 'General Outpatient', 'Default clinical department')
+             RETURNING department_id`,
+            [input.facilityId]
+          );
+          deptId = createdDept.rows[0].department_id;
+        } else {
+          deptId = deptRes.rows[0].department_id;
+        }
+      }
+
+      const userRes = await client.query<{ user_id: string }>(
+        `INSERT INTO users (phone_e164, email, password_hash, role, is_email_verified, is_phone_verified)
+         VALUES ($1, $2, $3, 'DOCTOR', TRUE, TRUE)
+         RETURNING user_id`,
+        [input.phoneE164, input.email.toLowerCase(), input.passwordHash]
+      );
+      const userId = userRes.rows[0].user_id;
+
+      const docRes = await client.query(
+        `INSERT INTO doctors (
+           user_id, facility_id, department_id, specialization_id,
+           full_name, qualification, license_number, consultation_fee_etb,
+           bio, spoken_languages
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *`,
+        [
+          userId,
+          input.facilityId,
+          deptId,
+          input.specializationId,
+          input.fullName,
+          input.qualification ?? null,
+          input.licenseNumber,
+          input.consultationFeeEtb,
+          input.bio ?? null,
+          input.spokenLanguages ?? 'English, Amharic',
+        ]
+      );
+
+      await client.query('COMMIT');
+      return this.mapDoctor(docRes.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async setDoctorActive(
+    doctorId: string,
+    isActive: boolean
+  ): Promise<DoctorRecord | null> {
+    const res = await this.pool.query(
+      `UPDATE doctors
+       SET is_active = $2, updated_at = NOW()
+       WHERE doctor_id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      [doctorId, isActive]
+    );
+    if (res.rowCount === 0) return null;
+    return this.mapDoctor(res.rows[0]);
+  }
+
+  async findStaffFacilityId(userId: string): Promise<string | null> {
+    const res = await this.pool.query<{ facility_id: string }>(
+      `SELECT facility_id FROM facility_staff
+       WHERE user_id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [userId]
+    );
+    return res.rowCount ? res.rows[0].facility_id : null;
+  }
+
+  async listFacilityStaff(
+    facilityId: string,
+    q?: string
+  ): Promise<FacilityStaffRecord[]> {
+    const search = q?.trim() ? `%${q.trim()}%` : null;
+    const docsRes = await this.pool.query(
+      `SELECT d.user_id, d.facility_id, d.full_name, u.email, u.phone_e164, u.role,
+              d.is_active, d.doctor_id, d.specialization_id, d.department_id,
+              d.qualification, d.license_number
+       FROM doctors d
+       JOIN users u ON u.user_id = d.user_id
+       WHERE d.facility_id = $1 AND d.deleted_at IS NULL
+         AND ($2::text IS NULL OR d.full_name ILIKE $2 OR u.email ILIKE $2)
+       ORDER BY d.full_name ASC`,
+      [facilityId, search]
+    );
+    const staffRes = await this.pool.query(
+      `SELECT fs.user_id, fs.facility_id, fs.full_name, u.email, u.phone_e164, fs.role,
+              fs.is_active
+       FROM facility_staff fs
+       JOIN users u ON u.user_id = fs.user_id
+       WHERE fs.facility_id = $1
+         AND ($2::text IS NULL OR fs.full_name ILIKE $2 OR u.email ILIKE $2)
+       ORDER BY fs.full_name ASC`,
+      [facilityId, search]
+    );
+
+    const mapRow = (r: Record<string, unknown>): FacilityStaffRecord => ({
+      userId: String(r.user_id),
+      facilityId: String(r.facility_id),
+      fullName: String(r.full_name || ''),
+      email: String(r.email),
+      phoneE164: String(r.phone_e164),
+      role: String(r.role),
+      isActive: Boolean(r.is_active),
+      doctorId: r.doctor_id ? String(r.doctor_id) : null,
+      specializationId: r.specialization_id ? String(r.specialization_id) : null,
+      departmentId: r.department_id ? String(r.department_id) : null,
+      qualification: r.qualification ? String(r.qualification) : null,
+      licenseNumber: r.license_number ? String(r.license_number) : null,
+    });
+
+    return [...docsRes.rows.map(mapRow), ...staffRes.rows.map(mapRow)];
+  }
+
+  async createReceptionistWithUser(input: {
+    email: string;
+    phoneE164: string;
+    passwordHash: string;
+    facilityId: string;
+    fullName: string;
+  }): Promise<FacilityStaffRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const userRes = await client.query<{ user_id: string }>(
+        `INSERT INTO users (phone_e164, email, password_hash, role, is_email_verified, is_phone_verified)
+         VALUES ($1, $2, $3, 'CHECK_IN_STAFF', TRUE, TRUE)
+         RETURNING user_id`,
+        [input.phoneE164, input.email.toLowerCase(), input.passwordHash]
+      );
+      const userId = userRes.rows[0].user_id;
+      await client.query(
+        `INSERT INTO facility_staff (user_id, facility_id, full_name, role)
+         VALUES ($1, $2, $3, 'CHECK_IN_STAFF')`,
+        [userId, input.facilityId, input.fullName]
+      );
+      await client.query('COMMIT');
+      return {
+        userId,
+        facilityId: input.facilityId,
+        fullName: input.fullName,
+        email: input.email.toLowerCase(),
+        phoneE164: input.phoneE164,
+        role: 'CHECK_IN_STAFF',
+        isActive: true,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async setFacilityStaffActive(
+    facilityId: string,
+    targetUserId: string,
+    isActive: boolean
+  ): Promise<boolean> {
+    const docRes = await this.pool.query(
+      `UPDATE doctors
+       SET is_active = $3, updated_at = NOW()
+       WHERE user_id = $1 AND facility_id = $2 AND deleted_at IS NULL`,
+      [targetUserId, facilityId, isActive]
+    );
+    const staffRes = await this.pool.query(
+      `UPDATE facility_staff
+       SET is_active = $3, updated_at = NOW()
+       WHERE user_id = $1 AND facility_id = $2`,
+      [targetUserId, facilityId, isActive]
+    );
+    return (docRes.rowCount ?? 0) + (staffRes.rowCount ?? 0) > 0;
   }
 }

@@ -255,8 +255,8 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     assert.equal(created.length, 1);
     assert.equal(conflicts.length, 19);
     assert.equal(repo.appointments.length, 1);
-    assert.equal(created[0].body.status, 'Confirmed');
-    assert.ok(created[0].body.qrTokenHash);
+    assert.equal(created[0].body.status, 'Pending');
+    assert.equal(created[0].body.qrTokenHash, null);
   });
 
   it('deduplicates retries with the same idempotencyKey and supports full lifecycle + review', async () => {

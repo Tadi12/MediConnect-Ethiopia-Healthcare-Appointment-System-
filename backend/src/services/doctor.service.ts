@@ -1,4 +1,6 @@
 import { DoctorFilter, DoctorRepository } from '../repositories/doctor.repository';
+import { hashPassword } from '../utils/crypto';
+import { normalizeEthiopianPhone } from '../utils/phone';
 import { generateSlotsForDate } from '../utils/slots';
 import { AppError } from './auth.service';
 
@@ -134,5 +136,203 @@ export class DoctorService {
         status: isBooked ? 'BOOKED' : 'AVAILABLE',
       };
     });
+  }
+
+  async listSpecializations() {
+    if (!this.repo.listSpecializations) return [];
+    return this.repo.listSpecializations();
+  }
+
+  async getMyProfile(userId: string) {
+    if (!this.repo.findDoctorByUserId) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const doctor = await this.repo.findDoctorByUserId(userId);
+    if (!doctor) {
+      throw new AppError(404, 'Doctor profile not found', 'DOCTOR_NOT_FOUND');
+    }
+    const schedules = await this.repo.listSchedulesByDoctor(doctor.doctorId);
+    return { ...doctor, schedules };
+  }
+
+  async updateMyProfile(
+    userId: string,
+    patch: {
+      fullName?: string;
+      qualification?: string | null;
+      bio?: string | null;
+      consultationFeeEtb?: number;
+      spokenLanguages?: string;
+      profilePictureUrl?: string | null;
+    }
+  ) {
+    if (!this.repo.updateDoctorProfile) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const updated = await this.repo.updateDoctorProfile(userId, patch);
+    if (!updated) {
+      throw new AppError(404, 'Doctor profile not found', 'DOCTOR_NOT_FOUND');
+    }
+    return updated;
+  }
+
+  async requireAdminFacilityId(adminUserId: string): Promise<string> {
+    if (!this.repo.findStaffFacilityId) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const facilityId = await this.repo.findStaffFacilityId(adminUserId);
+    if (!facilityId) {
+      throw new AppError(
+        403,
+        'Facility administrator is not assigned to any facility',
+        'NO_FACILITY_ASSIGNMENT'
+      );
+    }
+    return facilityId;
+  }
+
+  async listFacilityStaffForAdmin(adminUserId: string, q?: string) {
+    const facilityId = await this.requireAdminFacilityId(adminUserId);
+    if (!this.repo.listFacilityStaff) return [];
+    return this.repo.listFacilityStaff(facilityId, q);
+  }
+
+  async createDoctorAccount(
+    input: {
+      email: string;
+      phone: string;
+      password: string;
+      facilityId: string;
+      departmentId?: string;
+      specializationId: string;
+      fullName: string;
+      qualification?: string;
+      licenseNumber: string;
+      consultationFeeEtb: number;
+      bio?: string;
+      spokenLanguages?: string;
+    },
+    actorAdminUserId?: string
+  ) {
+    if (actorAdminUserId && this.repo.findStaffFacilityId) {
+      const adminFacilityId = await this.requireAdminFacilityId(actorAdminUserId);
+      if (input.facilityId !== adminFacilityId) {
+        throw new AppError(
+          403,
+          'Facility administrators can only create doctors in their own facility',
+          'FORBIDDEN_FACILITY'
+        );
+      }
+    }
+    if (!this.repo.createDoctorWithUser) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const phoneE164 = normalizeEthiopianPhone(input.phone);
+    if (!phoneE164) {
+      throw new AppError(400, 'Invalid Ethiopian phone number', 'INVALID_PHONE');
+    }
+    const passwordHash = await hashPassword(input.password);
+    return this.repo.createDoctorWithUser({
+      email: input.email,
+      phoneE164,
+      passwordHash,
+      facilityId: input.facilityId,
+      departmentId: input.departmentId,
+      specializationId: input.specializationId,
+      fullName: input.fullName,
+      qualification: input.qualification,
+      licenseNumber: input.licenseNumber,
+      consultationFeeEtb: input.consultationFeeEtb,
+      bio: input.bio,
+      spokenLanguages: input.spokenLanguages,
+    });
+  }
+
+  async createReceptionistAccount(
+    input: {
+      email: string;
+      phone: string;
+      password: string;
+      facilityId: string;
+      fullName: string;
+    },
+    actorAdminUserId: string
+  ) {
+    const adminFacilityId = await this.requireAdminFacilityId(actorAdminUserId);
+    if (input.facilityId !== adminFacilityId) {
+      throw new AppError(
+        403,
+        'Facility administrators can only create receptionists in their own facility',
+        'FORBIDDEN_FACILITY'
+      );
+    }
+    if (!this.repo.createReceptionistWithUser) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const phoneE164 = normalizeEthiopianPhone(input.phone);
+    if (!phoneE164) {
+      throw new AppError(400, 'Invalid Ethiopian phone number', 'INVALID_PHONE');
+    }
+    const passwordHash = await hashPassword(input.password);
+    return this.repo.createReceptionistWithUser({
+      email: input.email,
+      phoneE164,
+      passwordHash,
+      facilityId: adminFacilityId,
+      fullName: input.fullName,
+    });
+  }
+
+  async setDoctorActive(
+    doctorId: string,
+    isActive: boolean,
+    actorAdminUserId?: string
+  ) {
+    if (actorAdminUserId && this.repo.findStaffFacilityId) {
+      const adminFacilityId = await this.requireAdminFacilityId(actorAdminUserId);
+      const doc = await this.repo.findDoctorById(doctorId);
+      if (!doc) {
+        throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+      }
+      if (doc.facilityId !== adminFacilityId) {
+        throw new AppError(
+          403,
+          'Facility administrators can only manage doctors in their own facility',
+          'FORBIDDEN_FACILITY'
+        );
+      }
+    }
+    if (!this.repo.setDoctorActive) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const updated = await this.repo.setDoctorActive(doctorId, isActive);
+    if (!updated) {
+      throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+    }
+    return updated;
+  }
+
+  async setStaffActive(
+    targetUserId: string,
+    isActive: boolean,
+    actorAdminUserId: string
+  ) {
+    const adminFacilityId = await this.requireAdminFacilityId(actorAdminUserId);
+    if (!this.repo.setFacilityStaffActive) {
+      throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
+    }
+    const ok = await this.repo.setFacilityStaffActive(
+      adminFacilityId,
+      targetUserId,
+      isActive
+    );
+    if (!ok) {
+      throw new AppError(
+        403,
+        'Staff member does not belong to your facility',
+        'FORBIDDEN_FACILITY'
+      );
+    }
+    return { userId: targetUserId, isActive };
   }
 }

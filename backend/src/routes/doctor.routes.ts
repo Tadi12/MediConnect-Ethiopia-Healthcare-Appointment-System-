@@ -1,6 +1,10 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import {
+  AuthenticatedRequest,
+  requireAuth,
+  requireRole,
+} from '../middleware/auth.middleware';
 import { DoctorService } from '../services/doctor.service';
 
 const listDoctorsQuerySchema = z.object({
@@ -34,6 +38,42 @@ const slotsQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+const updateMyProfileSchema = z.object({
+  fullName: z.string().min(2).max(150).optional(),
+  qualification: z.string().max(150).nullable().optional(),
+  bio: z.string().max(2000).nullable().optional(),
+  consultationFeeEtb: z.number().nonnegative().optional(),
+  spokenLanguages: z.string().max(150).optional(),
+  profilePictureUrl: z.string().max(2000).nullable().optional(),
+});
+
+const createDoctorSchema = z.object({
+  email: z.string().email(),
+  phone: z.string().min(9).max(20),
+  password: z.string().min(8),
+  facilityId: z.string().uuid(),
+  departmentId: z.string().uuid().optional(),
+  specializationId: z.string().uuid(),
+  fullName: z.string().min(2).max(150),
+  qualification: z.string().max(150).optional(),
+  licenseNumber: z.string().min(3).max(100),
+  consultationFeeEtb: z.number().nonnegative().default(0),
+  bio: z.string().max(2000).optional(),
+  spokenLanguages: z.string().max(150).optional(),
+});
+
+const doctorStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
+const createReceptionistSchema = z.object({
+  email: z.string().email(),
+  phone: z.string().min(9).max(20),
+  password: z.string().min(8),
+  facilityId: z.string().uuid(),
+  fullName: z.string().min(2).max(150),
+});
+
 export function createDoctorRouter(doctorService: DoctorService): Router {
   const router = Router();
 
@@ -51,6 +91,142 @@ export function createDoctorRouter(doctorService: DoctorService): Router {
       next(err);
     }
   });
+
+  router.get(
+    '/specializations',
+    async (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const items = await doctorService.listSpecializations();
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/me',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const profile = await doctorService.getMyProfile(req.user!.sub);
+        res.status(200).json(profile);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/me',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = updateMyProfileSchema.parse(req.body);
+        const updated = await doctorService.updateMyProfile(
+          req.user!.sub,
+          body
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/staff',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+        const items = await doctorService.listFacilityStaffForAdmin(
+          req.user!.sub,
+          q
+        );
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = createDoctorSchema.parse(req.body);
+        const created = await doctorService.createDoctorAccount(
+          body,
+          req.user!.sub
+        );
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/receptionists',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = createReceptionistSchema.parse(req.body);
+        const created = await doctorService.createReceptionistAccount(
+          body,
+          req.user!.sub
+        );
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/staff/:userId/status',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = doctorStatusSchema.parse(req.body);
+        const updated = await doctorService.setStaffActive(
+          String(req.params.userId),
+          body.isActive,
+          req.user!.sub
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/status',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = doctorStatusSchema.parse(req.body);
+        const updated = await doctorService.setDoctorActive(
+          String(req.params.id),
+          body.isActive,
+          req.user!.sub
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {

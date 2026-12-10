@@ -120,6 +120,19 @@ export async function seedDatabase(): Promise<void> {
         );
       }
     }
+
+    // 5. Link Facility Admin & Check-In Staff to Black Lion Specialized Hospital
+    await client.query(
+      `INSERT INTO facility_staff (user_id, facility_id, full_name, role)
+       SELECT u.user_id, $1,
+         CASE WHEN u.role = 'FACILITY_ADMIN' THEN 'Black Lion Facility Admin'
+              ELSE 'Black Lion Reception Desk' END,
+         u.role
+       FROM users u
+       WHERE u.email IN ('facadmin@mediconnect.et', 'checkin@mediconnect.et')
+       ON CONFLICT (user_id) DO NOTHING`,
+      [facilityId]
+    );
   });
 }
 

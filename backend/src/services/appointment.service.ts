@@ -6,9 +6,34 @@ import {
 } from '../repositories/appointment.repository';
 import { hashSha256 } from '../utils/crypto';
 import { AppError } from './auth.service';
+import { NotificationService } from './notification.service';
 
 export class AppointmentService {
-  constructor(private readonly repo: AppointmentRepository) {}
+  constructor(
+    private readonly repo: AppointmentRepository,
+    private readonly notificationService?: NotificationService
+  ) {}
+
+  private async notifySafely(input: {
+    userId: string;
+    titleEn: string;
+    titleAm: string;
+    bodyEn: string;
+    bodyAm: string;
+  }) {
+    if (!this.notificationService) return;
+    try {
+      await this.notificationService.dispatch({
+        recipientUserId: input.userId,
+        titleEn: input.titleEn,
+        titleAm: input.titleAm,
+        bodyEn: input.bodyEn,
+        bodyAm: input.bodyAm,
+      });
+    } catch {
+      // Notification failures should not block core transactional booking state
+    }
+  }
 
   async bookAppointment(input: {
     userId: string;
@@ -22,8 +47,9 @@ export class AppointmentService {
     const patientId =
       (await this.repo.findPatientIdByUserId(input.userId)) ?? input.userId;
 
+    let result: { appointment: Awaited<ReturnType<AppointmentRepository['bookAtomically']>>['appointment']; deduplicated: boolean };
     try {
-      return await this.repo.bookAtomically(
+      result = await this.repo.bookAtomically(
         {
           patientId,
           doctorId: input.doctorId,
@@ -33,17 +59,16 @@ export class AppointmentService {
           visitType: input.visitType,
           reasonForVisit: input.reasonForVisit,
         },
-        ({ approvalPolicy }) => {
+        () => {
           const referenceCode = `MC-${crypto
             .randomBytes(4)
             .toString('hex')
             .toUpperCase()}`;
-          const isAuto = approvalPolicy === 'AUTO_CONFIRM';
           return {
-            status: isAuto ? 'Confirmed' : 'Pending',
-            slotStatus: isAuto ? 'BOOKED' : 'RESERVED',
+            status: 'Pending',
+            slotStatus: 'RESERVED',
             referenceCode,
-            qrTokenHash: isAuto ? hashSha256(`${referenceCode}:${input.slotId}`) : null,
+            qrTokenHash: null,
           };
         }
       );
@@ -51,6 +76,13 @@ export class AppointmentService {
       if (err instanceof Error) {
         if (err.message === 'SLOT_NOT_FOUND') {
           throw new AppError(404, 'Appointment slot not found', 'SLOT_NOT_FOUND');
+        }
+        if (err.message === 'DOCTOR_FACILITY_MISMATCH') {
+          throw new AppError(
+            400,
+            'Selected doctor does not belong to the selected facility',
+            'DOCTOR_FACILITY_MISMATCH'
+          );
         }
         if (err.message === 'SLOT_UNAVAILABLE') {
           throw new AppError(
@@ -65,6 +97,22 @@ export class AppointmentService {
       }
       throw err;
     }
+
+    if (!result.deduplicated && this.repo.findDoctorUserIdByDoctorId) {
+      const doctorUserId = await this.repo.findDoctorUserIdByDoctorId(
+        input.doctorId
+      );
+      if (doctorUserId) {
+        await this.notifySafely({
+          userId: doctorUserId,
+          titleEn: 'New appointment request',
+          titleAm: 'አዲስ የቀጠሮ ጥያቄ',
+          bodyEn: `Appointment ${result.appointment.referenceCode} is awaiting your approval.`,
+          bodyAm: `ቀጠሮ ${result.appointment.referenceCode} የእርስዎን ማረጋገጫ እየጠበቀ ነው።`,
+        });
+      }
+    }
+    return result;
   }
 
   async listMy(input: {
@@ -85,6 +133,36 @@ export class AppointmentService {
     return this.repo.listStaffQueue(input);
   }
 
+  async listDoctorQueue(input: {
+    userId: string;
+    status?: AppointmentStatus;
+    date?: string;
+    visitType?: VisitType;
+    q?: string;
+  }) {
+    if (this.repo.expirePendingNow) {
+      await this.repo.expirePendingNow();
+    }
+    if (!this.repo.listDoctorQueue) return [];
+    return this.repo.listDoctorQueue(input);
+  }
+
+  async listFacilityMonitor(input: {
+    adminUserId: string;
+    doctorId?: string;
+    departmentId?: string;
+    date?: string;
+    status?: AppointmentStatus;
+  }) {
+    if (this.repo.expirePendingNow) {
+      await this.repo.expirePendingNow();
+    }
+    if (!this.repo.listFacilityMonitor) {
+      return { counts: {}, items: [] };
+    }
+    return this.repo.listFacilityMonitor(input);
+  }
+
   async updateStatus(input: {
     appointmentId: string;
     nextStatus: 'Confirmed' | 'Rejected' | 'Completed' | 'Missed';
@@ -94,6 +172,19 @@ export class AppointmentService {
     const existing = await this.repo.findById(input.appointmentId);
     if (!existing) {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+
+    if (this.repo.findDoctorUserIdByDoctorId) {
+      const assignedDoctorUserId = await this.repo.findDoctorUserIdByDoctorId(
+        existing.doctorId
+      );
+      if (assignedDoctorUserId && assignedDoctorUserId !== input.actorUserId) {
+        throw new AppError(
+          403,
+          'You can only manage appointments assigned to you',
+          'FORBIDDEN_APPOINTMENT'
+        );
+      }
     }
 
     if (input.nextStatus === 'Rejected' && !input.rejectionReason?.trim()) {
@@ -125,7 +216,7 @@ export class AppointmentService {
         ? hashSha256(`${existing.referenceCode}:${existing.slotId}`)
         : null;
 
-    return this.repo.updateStatus({
+    const updated = await this.repo.updateStatus({
       appointmentId: input.appointmentId,
       status: input.nextStatus,
       rejectionReason: input.rejectionReason,
@@ -133,12 +224,51 @@ export class AppointmentService {
       qrTokenHash,
       actorUserId: input.actorUserId,
     });
+
+    if (updated && this.repo.findPatientUserIdByPatientId) {
+      const patientUserId = await this.repo.findPatientUserIdByPatientId(
+        existing.patientId
+      );
+      if (patientUserId) {
+        if (input.nextStatus === 'Confirmed') {
+          await this.notifySafely({
+            userId: patientUserId,
+            titleEn: 'Appointment confirmed',
+            titleAm: 'ቀጠሮ ተረጋግጧል',
+            bodyEn: `Your appointment ${existing.referenceCode} is confirmed. Your QR ticket is ready.`,
+            bodyAm: `ቀጠሮዎ ${existing.referenceCode} ተረጋግጧል። የQR ቲኬትዎ ዝግጁ ነው።`,
+          });
+        } else if (input.nextStatus === 'Rejected') {
+          await this.notifySafely({
+            userId: patientUserId,
+            titleEn: 'Appointment declined',
+            titleAm: 'ቀጠሮ አልተቀበለም',
+            bodyEn: `Appointment ${existing.referenceCode} was declined: ${input.rejectionReason ?? ''}`,
+            bodyAm: `ቀጠሮ ${existing.referenceCode} ተቀባይነት አላገኘም: ${input.rejectionReason ?? ''}`,
+          });
+        }
+      }
+    }
+    return updated;
   }
 
   async cancelAppointment(appointmentId: string, actorUserId: string) {
     const existing = await this.repo.findById(appointmentId);
     if (!existing) {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+
+    const actorPatientId =
+      (await this.repo.findPatientIdByUserId(actorUserId)) ?? actorUserId;
+    if (
+      existing.patientId !== actorPatientId &&
+      existing.patientId !== actorUserId
+    ) {
+      throw new AppError(
+        403,
+        'You can only cancel your own appointments',
+        'FORBIDDEN_APPOINTMENT'
+      );
     }
 
     if (!['Pending', 'Approved', 'Confirmed'].includes(existing.status)) {
@@ -181,6 +311,18 @@ export class AppointmentService {
     const existing = await this.repo.findById(appointmentId);
     if (!existing) {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+    const actorPatientId =
+      (await this.repo.findPatientIdByUserId(actorUserId)) ?? actorUserId;
+    if (
+      existing.patientId !== actorPatientId &&
+      existing.patientId !== actorUserId
+    ) {
+      throw new AppError(
+        403,
+        'You can only reschedule your own appointments',
+        'FORBIDDEN_APPOINTMENT'
+      );
     }
     if (existing.status !== 'Confirmed') {
       throw new AppError(

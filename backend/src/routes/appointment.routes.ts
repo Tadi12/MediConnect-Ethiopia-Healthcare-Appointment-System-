@@ -114,10 +114,72 @@ export function createAppointmentRouter(
     }
   );
 
+  router.get(
+    '/doctor-queue',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const items = await appointmentService.listDoctorQueue({
+          userId: req.user!.sub,
+          status:
+            typeof req.query.status === 'string' && req.query.status.length > 0
+              ? (req.query.status as never)
+              : undefined,
+          date:
+            typeof req.query.date === 'string' && req.query.date.length === 10
+              ? req.query.date
+              : undefined,
+          visitType:
+            req.query.visitType === 'INITIAL' ||
+            req.query.visitType === 'FOLLOW_UP'
+              ? req.query.visitType
+              : undefined,
+          q: typeof req.query.q === 'string' ? req.query.q : undefined,
+        });
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/facility-monitor',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const data = await appointmentService.listFacilityMonitor({
+          adminUserId: req.user!.sub,
+          doctorId:
+            typeof req.query.doctorId === 'string'
+              ? req.query.doctorId
+              : undefined,
+          departmentId:
+            typeof req.query.departmentId === 'string'
+              ? req.query.departmentId
+              : undefined,
+          date:
+            typeof req.query.date === 'string' && req.query.date.length === 10
+              ? req.query.date
+              : undefined,
+          status:
+            typeof req.query.status === 'string' && req.query.status.length > 0
+              ? (req.query.status as never)
+              : undefined,
+        });
+        res.status(200).json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.patch(
     '/:id/status',
     requireAuth,
-    requireRole('DOCTOR', 'FACILITY_ADMIN'),
+    requireRole('DOCTOR'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = statusUpdateSchema.parse(req.body);
