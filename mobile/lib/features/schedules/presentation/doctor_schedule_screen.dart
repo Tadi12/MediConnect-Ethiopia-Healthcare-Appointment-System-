@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../data/doctor_management_api_client.dart';
 import '../data/schedule_api_client.dart';
 
 class DoctorScheduleScreen extends StatefulWidget {
@@ -9,11 +10,13 @@ class DoctorScheduleScreen extends StatefulWidget {
     required this.accessToken,
     required this.doctorId,
     required this.api,
+    this.managementApi,
   });
 
   final String accessToken;
   final String doctorId;
   final ScheduleGateway api;
+  final DoctorManagementGateway? managementApi;
 
   @override
   State<DoctorScheduleScreen> createState() => _DoctorScheduleScreenState();
@@ -27,8 +30,31 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   final _exceptionDateController = TextEditingController(text: '2026-12-15');
   final _reasonController = TextEditingController();
   bool _busy = false;
+  String? _resolvedDoctorId;
+  List<DoctorScheduleBlock> _existingBlocks = const [];
   String? _feedback;
   bool _feedbackSuccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvedDoctorId = widget.doctorId;
+    if (widget.managementApi != null) {
+      _loadDoctorProfile();
+    }
+  }
+
+  Future<void> _loadDoctorProfile() async {
+    try {
+      final profile = await widget.managementApi!
+          .getMyProfile(accessToken: widget.accessToken);
+      if (!mounted) return;
+      setState(() {
+        _resolvedDoctorId = profile.doctorId;
+        _existingBlocks = profile.schedules;
+      });
+    } catch (_) {}
+  }
 
   static const _dayNames = [
     'Sunday',
@@ -57,7 +83,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     try {
       await widget.api.saveWeeklySchedule(
         accessToken: widget.accessToken,
-        doctorId: widget.doctorId,
+        doctorId: _resolvedDoctorId ?? widget.doctorId,
         dayOfWeek: _dayOfWeek,
         startTime: _startController.text.trim(),
         endTime: _endController.text.trim(),
@@ -68,6 +94,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         _feedback = 'Weekly schedule saved for ${_dayNames[_dayOfWeek]}.';
         _feedbackSuccess = true;
       });
+      if (widget.managementApi != null) {
+        _loadDoctorProfile();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -87,7 +116,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     try {
       final triage = await widget.api.addScheduleException(
         accessToken: widget.accessToken,
-        doctorId: widget.doctorId,
+        doctorId: _resolvedDoctorId ?? widget.doctorId,
         exceptionDate: _exceptionDateController.text.trim(),
         isAvailable: false,
         reason: _reasonController.text.trim(),
@@ -128,6 +157,31 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text('Schedule & leave exceptions', style: t.headlineSmall),
+                  if (_existingBlocks.isNotEmpty) ...[
+                    const SizedBox(height: Space.s12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(Space.s16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Saved weekly free slots', style: t.titleSmall),
+                            const SizedBox(height: Space.s8),
+                            for (final block in _existingBlocks)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: Space.s4),
+                                child: Text(
+                                  '${_dayNames[block.dayOfWeek]}: ${block.startTime} - ${block.endTime} (${block.slotDurationMin} min)',
+                                  style: t.bodyMedium?.copyWith(
+                                    fontFeatures: AppType.tabular,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   AnimatedSwitcher(
                     duration: AppMotion.fast,
                     switchInCurve: AppMotion.ease,

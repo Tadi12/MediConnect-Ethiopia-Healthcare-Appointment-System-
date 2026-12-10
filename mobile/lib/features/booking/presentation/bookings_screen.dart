@@ -6,7 +6,7 @@ import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/booking_models.dart';
 import 'booking_bloc.dart';
 
-class BookingsScreen extends StatelessWidget {
+class BookingsScreen extends StatefulWidget {
   const BookingsScreen({
     super.key,
     required this.onOpenTicket,
@@ -22,6 +22,22 @@ class BookingsScreen extends StatelessWidget {
   final void Function(AppointmentItem appointment)? onRescheduleAppointment;
   final void Function(AppointmentItem appointment, int rating, String comment)?
       onSubmitReview;
+
+  @override
+  State<BookingsScreen> createState() => _BookingsScreenState();
+}
+
+class _BookingsScreenState extends State<BookingsScreen> {
+  String _statusFilter = 'All';
+  static const _filters = [
+    'All',
+    'Pending',
+    'Confirmed',
+    'Completed',
+    'Cancelled',
+    'Expired',
+    'Missed',
+  ];
 
   Color _dotColor(AppColors c, String status) {
     switch (status) {
@@ -102,7 +118,7 @@ class BookingsScreen extends StatelessWidget {
                   FilledButton(
                     onPressed: () {
                       Navigator.of(ctx).pop();
-                      onSubmitReview?.call(
+                      widget.onSubmitReview?.call(
                         appt,
                         selectedRating,
                         commentController.text.trim(),
@@ -145,11 +161,44 @@ class BookingsScreen extends StatelessWidget {
                   button: true,
                   child: IconButton(
                     tooltip: isAm ? 'አድስ' : 'Refresh',
-                    onPressed: onRefresh,
+                    onPressed: widget.onRefresh,
                     icon: const Icon(Icons.refresh_outlined),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: Space.s8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _filters.map((f) {
+                  final active = _statusFilter == f;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: Space.s8),
+                    child: InkWell(
+                      borderRadius: Radii.md,
+                      onTap: () => setState(() => _statusFilter = f),
+                      child: AnimatedContainer(
+                        duration: AppMotion.fast,
+                        curve: AppMotion.ease,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s12,
+                          vertical: Space.s8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active ? c.selected : c.surface1,
+                          borderRadius: Radii.md,
+                          border: Border.all(
+                            color: active ? c.brand : c.borderSubtle,
+                            width: active ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Text(f, style: t.bodySmall),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
             const SizedBox(height: Space.s12),
             AnimatedSwitcher(
@@ -188,38 +237,44 @@ class BookingsScreen extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final visible = _statusFilter == 'All'
+        ? state.appointments
+        : state.appointments
+            .where((a) => a.status == _statusFilter)
+            .toList();
+
     return Column(
-      key: ValueKey('loaded-${state.appointments.length}'),
+      key: ValueKey('loaded-${visible.length}-$_statusFilter'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (state.feedback != null) ...[
           AuthFeedbackBanner(message: state.feedback!, isSuccess: true),
           const SizedBox(height: Space.s12),
         ],
-        if (state.appointments.isEmpty)
+        if (visible.isEmpty)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(Space.s16),
               child: Text(
-                isAm ? 'እስካሁን ምንም ቀጠሮ የለም።' : 'No appointments booked yet.',
+                isAm ? 'እስካሁን ምንም ቀጠሮ የለም።' : 'No appointments in this view.',
                 style: t.bodyMedium?.copyWith(color: c.text2),
               ),
             ),
           )
         else
-          for (final appt in state.appointments)
+          for (final appt in visible)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.s12),
               child: _AppointmentCard(
                 appt: appt,
                 isAm: isAm,
                 dotColor: _dotColor(c, appt.status),
-                onOpenTicket: () => onOpenTicket(appt),
-                onCancel: () => onCancelAppointment(appt),
-                onReschedule: onRescheduleAppointment != null
-                    ? () => onRescheduleAppointment!(appt)
+                onOpenTicket: () => widget.onOpenTicket(appt),
+                onCancel: () => widget.onCancelAppointment(appt),
+                onReschedule: widget.onRescheduleAppointment != null
+                    ? () => widget.onRescheduleAppointment!(appt)
                     : null,
-                onReview: onSubmitReview != null
+                onReview: widget.onSubmitReview != null
                     ? () => _openReviewSheet(context, appt)
                     : null,
               ),

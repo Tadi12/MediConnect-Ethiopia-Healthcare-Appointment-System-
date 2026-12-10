@@ -38,6 +38,10 @@ class AppointmentItem extends Equatable {
     required this.startTime,
     required this.endTime,
     required this.status,
+    this.visitType = 'INITIAL',
+    this.doctorName,
+    this.facilityName,
+    this.patientName,
     this.qrTokenHash,
     this.qrPayload,
     this.reasonForVisit,
@@ -51,6 +55,10 @@ class AppointmentItem extends Equatable {
   final String startTime;
   final String endTime;
   final String status;
+  final String visitType;
+  final String? doctorName;
+  final String? facilityName;
+  final String? patientName;
   final String? qrTokenHash;
   final Map<String, dynamic>? qrPayload;
   final String? reasonForVisit;
@@ -65,6 +73,10 @@ class AppointmentItem extends Equatable {
       startTime: json['startTime'] as String,
       endTime: json['endTime'] as String,
       status: json['status'] as String,
+      visitType: (json['visitType'] as String?) ?? 'INITIAL',
+      doctorName: json['doctorName'] as String?,
+      facilityName: json['facilityName'] as String?,
+      patientName: json['patientName'] as String?,
       qrTokenHash: json['qrTokenHash'] as String?,
       qrPayload: json['qrPayload'] as Map<String, dynamic>?,
       reasonForVisit: json['reasonForVisit'] as String?,
@@ -81,6 +93,10 @@ class AppointmentItem extends Equatable {
         startTime,
         endTime,
         status,
+        visitType,
+        doctorName,
+        facilityName,
+        patientName,
         qrTokenHash,
         qrPayload,
         reasonForVisit,

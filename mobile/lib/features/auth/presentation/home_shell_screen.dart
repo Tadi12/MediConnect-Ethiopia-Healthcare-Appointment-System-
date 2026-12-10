@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +9,7 @@ import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
+import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
 import '../../booking/presentation/staff_approvals_screen.dart';
@@ -15,14 +17,18 @@ import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
+import '../../discovery/presentation/system_admin_facilities_screen.dart';
 import '../../notifications/data/notification_api_client.dart';
 import '../../notifications/presentation/notifications_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
 import '../../qr/presentation/staff_checkin_screen.dart';
 import '../../reports/data/report_api_client.dart';
 import '../../reports/presentation/facility_reports_screen.dart';
+import '../../schedules/data/doctor_management_api_client.dart';
 import '../../schedules/data/schedule_api_client.dart';
+import '../../schedules/presentation/doctor_profile_editor_screen.dart';
 import '../../schedules/presentation/doctor_schedule_screen.dart';
+import '../../schedules/presentation/facility_doctors_screen.dart';
 import '../../sync/data/local_cache_store.dart';
 import '../../sync/data/sync_api_client.dart';
 import '../../sync/presentation/sync_cubit.dart';
@@ -40,6 +46,7 @@ class HomeShellScreen extends StatefulWidget {
     this.syncGateway,
     this.reportGateway,
     this.scheduleGateway,
+    this.doctorManagementGateway,
     this.notificationGateway,
     this.cacheStore,
     this.initialSyncState,
@@ -52,6 +59,7 @@ class HomeShellScreen extends StatefulWidget {
   final SyncGateway? syncGateway;
   final ReportGateway? reportGateway;
   final ScheduleGateway? scheduleGateway;
+  final DoctorManagementGateway? doctorManagementGateway;
   final NotificationGateway? notificationGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
@@ -68,6 +76,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final CheckInGateway _checkInApi;
   late final ReportGateway _reportApi;
   late final ScheduleGateway _scheduleApi;
+  late final DoctorManagementGateway _doctorMgmtApi;
   late final NotificationGateway _notificationApi;
   late final SyncCubit _syncCubit;
   bool _hasUnreadNotifications = false;
@@ -84,6 +93,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
     _reportApi = widget.reportGateway ?? ReportApiClient();
     _scheduleApi = widget.scheduleGateway ?? ScheduleApiClient();
+    _doctorMgmtApi =
+        widget.doctorManagementGateway ?? DoctorManagementApiClient();
     _notificationApi = widget.notificationGateway ?? NotificationApiClient();
     final defaultStore = (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
@@ -116,19 +127,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     super.dispose();
   }
 
-  bool get _isStaffRole =>
-      widget.session.user.role == UserRole.checkInStaff ||
-      widget.session.user.role == UserRole.doctor ||
-      widget.session.user.role == UserRole.facilityAdmin;
-
-  bool get _isApproverRole =>
-      widget.session.user.role == UserRole.doctor ||
-      widget.session.user.role == UserRole.facilityAdmin;
-
-  bool get _isAdminRole =>
-      widget.session.user.role == UserRole.facilityAdmin ||
-      widget.session.user.role == UserRole.systemAdmin;
-
   Future<void> _openReschedule(AppointmentItem appt) async {
     final tomorrow =
         toEatTime(DateTime.now().toUtc()).add(const Duration(days: 1));
@@ -136,13 +134,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
 
     List<TimeSlotItem> slots = const [];
+    String? initialError;
     try {
       slots = await _bookingApi.getDoctorSlots(
         accessToken: widget.session.accessToken,
         doctorId: appt.doctorId,
         dateYmd: dateYmd,
       );
-    } catch (_) {}
+    } catch (e) {
+      initialError = e.toString().replaceFirst('Exception: ', '');
+    }
 
     if (!mounted) return;
     await Navigator.of(context).push(
@@ -165,6 +166,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             spokenLanguages: '',
           ),
           slots: slots,
+          initialDateYmd: dateYmd,
+          errorMessage: initialError,
+          onLoadSlots: (d) => _bookingApi.getDoctorSlots(
+            accessToken: widget.session.accessToken,
+            doctorId: appt.doctorId,
+            dateYmd: d,
+          ),
           onConfirmBooking: (slot, _) async {
             await _bookingApi.rescheduleAppointment(
               accessToken: widget.session.accessToken,
@@ -180,6 +188,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     );
   }
 
+  String _uuidV4() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    return '${hex(bytes[0])}${hex(bytes[1])}${hex(bytes[2])}${hex(bytes[3])}-'
+        '${hex(bytes[4])}${hex(bytes[5])}-'
+        '${hex(bytes[6])}${hex(bytes[7])}-'
+        '${hex(bytes[8])}${hex(bytes[9])}-'
+        '${hex(bytes[10])}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}${hex(bytes[14])}${hex(bytes[15])}';
+  }
+
   Future<void> _openSlotBooking(
     FacilitySummary facility,
     DoctorSummary doctor,
@@ -190,13 +211,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
 
     List<TimeSlotItem> slots = const [];
+    String? initialError;
     try {
       slots = await _bookingApi.getDoctorSlots(
         accessToken: widget.session.accessToken,
         doctorId: doctor.doctorId,
         dateYmd: dateYmd,
       );
-    } catch (_) {}
+    } catch (e) {
+      initialError = e.toString().replaceFirst('Exception: ', '');
+    }
 
     if (!mounted) return;
     await Navigator.of(context).push(
@@ -205,14 +229,20 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           facility: facility,
           doctor: doctor,
           slots: slots,
+          initialDateYmd: dateYmd,
+          errorMessage: initialError,
+          onLoadSlots: (d) => _bookingApi.getDoctorSlots(
+            accessToken: widget.session.accessToken,
+            doctorId: doctor.doctorId,
+            dateYmd: d,
+          ),
           onConfirmBooking: (slot, reason) async {
             await _bookingApi.createAppointment(
               accessToken: widget.session.accessToken,
               doctorId: doctor.doctorId,
               facilityId: facility.facilityId,
               slotId: slot.slotId,
-              idempotencyKey:
-                  '${DateTime.now().microsecondsSinceEpoch}-${slot.slotId}',
+              idempotencyKey: _uuidV4(),
               reasonForVisit: reason,
             );
             if (!mounted) return;
@@ -232,157 +262,228 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
-    final destinations = <NavigationDestination>[
-      NavigationDestination(
-        icon: Icon(
-          _isApproverRole
-              ? Icons.fact_check_outlined
-              : Icons.local_hospital_outlined,
-        ),
-        label: _isApproverRole ? 'Approvals' : s.homeTab,
-      ),
-      NavigationDestination(
-        icon: Icon(
-          _isStaffRole ? Icons.qr_code_scanner_outlined : Icons.calendar_today_outlined,
-        ),
-        label: _isStaffRole ? 'Check-In' : s.bookingsTab,
-      ),
-      if (_isAdminRole || _isApproverRole)
-        NavigationDestination(
-          icon: Icon(
-            _isAdminRole ? Icons.analytics_outlined : Icons.schedule_outlined,
+    final discState = _discoveryBloc.state;
+    final firstFacilityId =
+        (discState is DiscoveryLoaded && discState.facilities.isNotEmpty)
+            ? discState.facilities.first.facilityId
+            : '00000000-0000-0000-0000-000000000000';
+
+    Widget buildProfileTab() => ListView(
+          padding: const EdgeInsets.all(Space.s16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.session.user.email, style: t.titleMedium),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      '${widget.session.user.phoneE164} · ${widget.session.user.role.displayName}',
+                      style: t.bodyMedium?.copyWith(color: c.text2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.session.user.role == UserRole.doctor) ...[
+              const SizedBox(height: Space.s16),
+              ListTile(
+                leading: const Icon(Icons.manage_accounts_outlined),
+                title: const Text('Edit doctor profile & picture'),
+                trailing: const Icon(Icons.chevron_right_outlined),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DoctorProfileEditorScreen(
+                      accessToken: widget.session.accessToken,
+                      api: _doctorMgmtApi,
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(),
+            ],
+            const SizedBox(height: Space.s16),
+            ListTile(
+              leading: const Icon(Icons.translate_outlined),
+              title: Text(s.languageLabel),
+              trailing: Text(
+                settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+              onTap: () => context.read<AppSettingsCubit>().toggleLanguage(),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.event_outlined),
+              title: Text(s.calendarLabel),
+              trailing: Text(
+                settings.calendar == CalendarPreference.gc
+                    ? 'Gregorian'
+                    : "Ge'ez",
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+              onTap: () => context.read<AppSettingsCubit>().toggleCalendar(),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.brightness_6_outlined),
+              title: Text(s.themeLabel),
+              trailing: Text(
+                settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+              onTap: () => context.read<AppSettingsCubit>().toggleThemeMode(),
+            ),
+            const SizedBox(height: Space.s24),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  context.read<AuthBloc>().add(const AuthLogoutRequested()),
+              icon: const Icon(Icons.logout_outlined),
+              label: Text(s.signOut),
+            ),
+          ],
+        );
+
+    final role = widget.session.user.role;
+    final tabs = <({NavigationDestination nav, Widget Function() build})>[
+      if (role == UserRole.checkInStaff)
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            label: 'Check-In',
           ),
-          label: _isAdminRole ? 'Reports' : 'Schedule',
+          build: () => StaffCheckInScreen(
+                accessToken: widget.session.accessToken,
+                api: _checkInApi,
+              ),
+        )
+      else if (role == UserRole.doctor) ...[
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            label: 'Visits',
+          ),
+          build: () => StaffApprovalsScreen(
+                accessToken: widget.session.accessToken,
+                api: _bookingApi,
+              ),
         ),
-      NavigationDestination(
-        icon: const Icon(Icons.person_outline),
-        label: s.profileTab,
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.schedule_outlined),
+            label: 'Schedule',
+          ),
+          build: () => DoctorScheduleScreen(
+                accessToken: widget.session.accessToken,
+                doctorId: widget.session.user.userId,
+                api: _scheduleApi,
+                managementApi: _doctorMgmtApi,
+              ),
+        ),
+      ] else if (role == UserRole.facilityAdmin) ...[
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.monitor_heart_outlined),
+            label: 'Monitor',
+          ),
+          build: () => FacilityMonitorScreen(
+                accessToken: widget.session.accessToken,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.medical_services_outlined),
+            label: 'Staff',
+          ),
+          build: () => FacilityDoctorsScreen(
+                accessToken: widget.session.accessToken,
+                facilityId: firstFacilityId,
+                api: _doctorMgmtApi,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.analytics_outlined),
+            label: 'Reports',
+          ),
+          build: () => FacilityReportsScreen(
+                accessToken: widget.session.accessToken,
+                facilityId: firstFacilityId,
+                api: _reportApi,
+              ),
+        ),
+      ] else if (role == UserRole.systemAdmin) ...[
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.business_outlined),
+            label: 'Facilities',
+          ),
+          build: () => SystemAdminFacilitiesScreen(
+                accessToken: widget.session.accessToken,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.analytics_outlined),
+            label: 'Reports',
+          ),
+          build: () => FacilityReportsScreen(
+                accessToken: widget.session.accessToken,
+                facilityId: firstFacilityId,
+                api: _reportApi,
+              ),
+        ),
+      ] else ...[
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.local_hospital_outlined),
+            label: s.homeTab,
+          ),
+          build: () => DiscoveryScreen(onSelectDoctor: _openSlotBooking),
+        ),
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.calendar_today_outlined),
+            label: s.bookingsTab,
+          ),
+          build: () => BookingsScreen(
+                onRefresh: () => _bookingBloc
+                    .add(BookingLoadMyRequested(widget.session.accessToken)),
+                onCancelAppointment: (appt) =>
+                    _bookingBloc.add(BookingCancelRequested(
+                  accessToken: widget.session.accessToken,
+                  appointmentId: appt.appointmentId,
+                )),
+                onRescheduleAppointment: _openReschedule,
+                onSubmitReview: (appt, rating, comment) =>
+                    _bookingBloc.add(BookingReviewRequested(
+                  accessToken: widget.session.accessToken,
+                  appointmentId: appt.appointmentId,
+                  rating: rating,
+                  comment: comment,
+                )),
+                onOpenTicket: (appt) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => QrTicketScreen(appointment: appt),
+                  ),
+                ),
+              ),
+        ),
+      ],
+      (
+        nav: NavigationDestination(
+          icon: const Icon(Icons.person_outline),
+          label: s.profileTab,
+        ),
+        build: buildProfileTab,
       ),
     ];
 
-    final profileTabIndex = (_isAdminRole || _isApproverRole) ? 3 : 2;
-
-    Widget bodyContent() {
-      if (_selectedIndex == 0) {
-        if (_isApproverRole) {
-          return StaffApprovalsScreen(
-            accessToken: widget.session.accessToken,
-            api: _bookingApi,
-          );
-        }
-        return DiscoveryScreen(onSelectDoctor: _openSlotBooking);
-      }
-      if (_selectedIndex == 1) {
-        if (_isStaffRole) {
-          return StaffCheckInScreen(
-            accessToken: widget.session.accessToken,
-            api: _checkInApi,
-          );
-        }
-        return BookingsScreen(
-          onRefresh: () => _bookingBloc
-              .add(BookingLoadMyRequested(widget.session.accessToken)),
-          onCancelAppointment: (appt) => _bookingBloc.add(BookingCancelRequested(
-            accessToken: widget.session.accessToken,
-            appointmentId: appt.appointmentId,
-          )),
-          onRescheduleAppointment: _openReschedule,
-          onSubmitReview: (appt, rating, comment) =>
-              _bookingBloc.add(BookingReviewRequested(
-            accessToken: widget.session.accessToken,
-            appointmentId: appt.appointmentId,
-            rating: rating,
-            comment: comment,
-          )),
-          onOpenTicket: (appt) => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => QrTicketScreen(appointment: appt),
-            ),
-          ),
-        );
-      }
-      if (_selectedIndex == 2 && (_isAdminRole || _isApproverRole)) {
-        final discState = _discoveryBloc.state;
-        final firstFacilityId =
-            (discState is DiscoveryLoaded && discState.facilities.isNotEmpty)
-                ? discState.facilities.first.facilityId
-                : '00000000-0000-0000-0000-000000000000';
-        if (_isAdminRole) {
-          return FacilityReportsScreen(
-            accessToken: widget.session.accessToken,
-            facilityId: firstFacilityId,
-            api: _reportApi,
-          );
-        }
-        return DoctorScheduleScreen(
-          accessToken: widget.session.accessToken,
-          doctorId: widget.session.user.userId,
-          api: _scheduleApi,
-        );
-      }
-      if (_selectedIndex != profileTabIndex) {
-        return const SizedBox.shrink();
-      }
-
-      return ListView(
-        padding: const EdgeInsets.all(Space.s16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(widget.session.user.email, style: t.titleMedium),
-                  const SizedBox(height: Space.s4),
-                  Text(
-                    '${widget.session.user.phoneE164} · ${widget.session.user.role.displayName}',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Space.s16),
-          ListTile(
-            leading: const Icon(Icons.translate_outlined),
-            title: Text(s.languageLabel),
-            trailing: Text(
-              settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-              style: t.bodyMedium?.copyWith(color: c.text2),
-            ),
-            onTap: () => context.read<AppSettingsCubit>().toggleLanguage(),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.event_outlined),
-            title: Text(s.calendarLabel),
-            trailing: Text(
-              settings.calendar == CalendarPreference.gc ? 'Gregorian' : "Ge'ez",
-              style: t.bodyMedium?.copyWith(color: c.text2),
-            ),
-            onTap: () => context.read<AppSettingsCubit>().toggleCalendar(),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.brightness_6_outlined),
-            title: Text(s.themeLabel),
-            trailing: Text(
-              settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
-              style: t.bodyMedium?.copyWith(color: c.text2),
-            ),
-            onTap: () => context.read<AppSettingsCubit>().toggleThemeMode(),
-          ),
-          const SizedBox(height: Space.s24),
-          OutlinedButton.icon(
-            onPressed: () =>
-                context.read<AuthBloc>().add(const AuthLogoutRequested()),
-            icon: const Icon(Icons.logout_outlined),
-            label: Text(s.signOut),
-          ),
-        ],
-      );
-    }
+    final activeIndex = _selectedIndex.clamp(0, tabs.length - 1);
+    final destinations = tabs.map((e) => e.nav).toList();
+    Widget bodyContent() => tabs[activeIndex].build();
 
     return MultiBlocProvider(
       providers: [
@@ -410,7 +511,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   switchInCurve: AppMotion.ease,
                   switchOutCurve: AppMotion.ease,
                   child: KeyedSubtree(
-                    key: ValueKey(_selectedIndex),
+                    key: ValueKey(activeIndex),
                     child: bodyContent(),
                   ),
                 ),
@@ -467,7 +568,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   ? Row(
                       children: [
                         NavigationRail(
-                          selectedIndex: _selectedIndex,
+                          selectedIndex: activeIndex,
                           onDestinationSelected: (i) =>
                               setState(() => _selectedIndex = i),
                           labelType: NavigationRailLabelType.all,
@@ -489,7 +590,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 : SafeArea(
                     top: false,
                     child: NavigationBar(
-                      selectedIndex: _selectedIndex,
+                      selectedIndex: activeIndex,
                       onDestinationSelected: (i) =>
                           setState(() => _selectedIndex = i),
                       destinations: destinations,
