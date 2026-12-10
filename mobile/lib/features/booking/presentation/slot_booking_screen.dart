@@ -75,6 +75,14 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(widget.doctor.fullName, style: t.titleMedium),
+                              if (widget.doctor.qualification != null &&
+                                  widget.doctor.qualification!.isNotEmpty) ...[
+                                const SizedBox(height: Space.s2),
+                                Text(
+                                  widget.doctor.qualification!,
+                                  style: t.bodySmall?.copyWith(color: c.text2),
+                                ),
+                              ],
                               const SizedBox(height: Space.s4),
                               Text(
                                 widget.facility.name,

@@ -145,16 +145,44 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  AspectRatio(
-                                    aspectRatio: 1.4,
-                                    child: ClipRRect(
-                                      borderRadius: Radii.sm,
-                                      child: MobileScanner(
-                                        onDetect: (capture) {
-                                          final code = capture
-                                              .barcodes.firstOrNull?.rawValue;
-                                          if (code != null) _handleQrRaw(code);
-                                        },
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.qr_code_scanner_outlined,
+                                        size: 20,
+                                        color: c.brand,
+                                      ),
+                                      const SizedBox(width: Space.s8),
+                                      Expanded(
+                                        child: Text(
+                                          'Point camera at patient QR ticket',
+                                          style: t.titleSmall,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: Space.s12),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: Radii.md,
+                                      border: Border.all(
+                                        color: c.brand,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: AspectRatio(
+                                      aspectRatio: 1.4,
+                                      child: ClipRRect(
+                                        borderRadius: Radii.sm,
+                                        child: MobileScanner(
+                                          onDetect: (capture) {
+                                            final code = capture
+                                                .barcodes.firstOrNull?.rawValue;
+                                            if (code != null) {
+                                              _handleQrRaw(code);
+                                            }
+                                          },
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -209,7 +237,19 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Verified booking', style: t.titleMedium),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.verified_outlined,
+                            size: 20,
+                            color: c.success,
+                          ),
+                          const SizedBox(width: Space.s8),
+                          Expanded(
+                            child: Text('Verified booking', style: t.titleMedium),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: Space.s4),
                       Text(
                         _verifiedSummary ?? _verifiedAppointmentId!,

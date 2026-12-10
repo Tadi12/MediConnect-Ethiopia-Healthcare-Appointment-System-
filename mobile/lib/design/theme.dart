@@ -5,11 +5,13 @@ abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
   static final dark = _build(AppColors.dark, Brightness.dark);
 
-  static const String? _family = null;
+  static const String _family = 'Inter';
+  static const String _headlineFamily = 'Manrope';
 
   static TextTheme _text(AppColors c) {
-    TextStyle s(double size, double lh, FontWeight w) => TextStyle(
-          fontFamily: _family,
+    TextStyle s(double size, double lh, FontWeight w, [String family = _family]) =>
+        TextStyle(
+          fontFamily: family,
           fontSize: size,
           height: lh / size,
           fontWeight: w,
@@ -17,9 +19,9 @@ abstract final class AppTheme {
           color: c.text1,
         );
     return TextTheme(
-      displaySmall: s(32, 40, FontWeight.w500),
-      headlineSmall: s(24, 32, FontWeight.w500),
-      titleLarge: s(20, 28, FontWeight.w500),
+      displaySmall: s(32, 40, FontWeight.w500, _headlineFamily),
+      headlineSmall: s(24, 32, FontWeight.w500, _headlineFamily),
+      titleLarge: s(20, 28, FontWeight.w500, _headlineFamily),
       titleMedium: s(18, 24, FontWeight.w500),
       titleSmall: s(15, 20, FontWeight.w500),
       bodyLarge: s(16, 24, FontWeight.w400),

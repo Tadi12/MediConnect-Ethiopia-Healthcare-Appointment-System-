@@ -26,6 +26,7 @@ class DiscoveryScreen extends StatefulWidget {
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final _searchController = TextEditingController();
   final Set<String> _bookmarkedIds = {};
+  FacilitySummary? _mapSelectedFacility;
   bool _showMap = false;
   bool _savedOnly = false;
 
@@ -187,61 +188,176 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       );
     }
     if (_showMap) {
-      return Card(
+      final selectedMapFac = _mapSelectedFacility ?? visibleFacilities.first;
+      final isSelectedBookmarked =
+          _bookmarkedIds.contains(selectedMapFac.facilityId);
+      return Column(
         key: const ValueKey('map'),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.s12),
-          child: AspectRatio(
-            aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
-            child: ClipRRect(
-              borderRadius: Radii.md,
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: LatLng(
-                    visibleFacilities.first.latitude ?? 9.0205,
-                    visibleFacilities.first.longitude ?? 38.7495,
-                  ),
-                  initialZoom: 12.5,
-                ),
-                children: [
-                  if (widget.enableMapTiles)
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName:
-                          'et.mediconnect.mediconnect_mobile',
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s12),
+              child: AspectRatio(
+                aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
+                child: ClipRRect(
+                  borderRadius: Radii.md,
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: LatLng(
+                        selectedMapFac.latitude ?? 9.0205,
+                        selectedMapFac.longitude ?? 38.7495,
+                      ),
+                      initialZoom: 12.5,
                     ),
-                  MarkerLayer(
-                    markers: visibleFacilities
-                        .where((f) => f.latitude != null && f.longitude != null)
-                        .map(
-                          (f) => Marker(
-                            point: LatLng(f.latitude!, f.longitude!),
-                            width: 48,
-                            height: 48,
-                            child: Semantics(
-                              label: f.name,
-                              button: true,
-                              child: IconButton(
-                                tooltip: f.name,
-                                onPressed: () => context
-                                    .read<DiscoveryBloc>()
-                                    .add(DiscoveryDoctorsRequested(facility: f)),
-                                icon: Icon(
-                                  Icons.location_on_outlined,
-                                  color: c.brand,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    children: [
+                      if (widget.enableMapTiles)
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName:
+                              'et.mediconnect.mediconnect_mobile',
+                        ),
+                      MarkerLayer(
+                        markers: visibleFacilities
+                            .where((f) =>
+                                f.latitude != null && f.longitude != null)
+                            .map(
+                              (f) {
+                                final active = f.facilityId ==
+                                    selectedMapFac.facilityId;
+                                return Marker(
+                                  point: LatLng(f.latitude!, f.longitude!),
+                                  width: 48,
+                                  height: 48,
+                                  child: Semantics(
+                                    label: f.name,
+                                    button: true,
+                                    selected: active,
+                                    child: IconButton(
+                                      tooltip: f.name,
+                                      onPressed: () => setState(
+                                        () => _mapSelectedFacility = f,
+                                      ),
+                                      icon: Icon(
+                                        active
+                                            ? Icons.location_on
+                                            : Icons.location_on_outlined,
+                                        color: active ? c.brand : c.text1,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            )
+                            .toList(),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: Space.s12),
+          AnimatedSwitcher(
+            duration: AppMotion.fast,
+            switchInCurve: AppMotion.ease,
+            switchOutCurve: AppMotion.ease,
+            child: Card(
+              key: ValueKey('map-preview-${selectedMapFac.facilityId}'),
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.verified_outlined,
+                          size: 20,
+                          color: c.brand,
+                        ),
+                        const SizedBox(width: Space.s8),
+                        Expanded(
+                          child: Text(
+                            selectedMapFac.name,
+                            style: t.titleMedium,
+                          ),
+                        ),
+                        Semantics(
+                          label: isSelectedBookmarked
+                              ? 'Remove bookmark'
+                              : 'Save bookmark',
+                          button: true,
+                          child: IconButton(
+                            tooltip: isSelectedBookmarked
+                                ? 'Remove bookmark'
+                                : 'Save bookmark',
+                            onPressed: () => setState(() {
+                              if (isSelectedBookmarked) {
+                                _bookmarkedIds
+                                    .remove(selectedMapFac.facilityId);
+                              } else {
+                                _bookmarkedIds.add(selectedMapFac.facilityId);
+                              }
+                            }),
+                            icon: Icon(
+                              isSelectedBookmarked
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_outline,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      '${selectedMapFac.facilityType} · ${selectedMapFac.city}${selectedMapFac.subCity != null ? ', ${selectedMapFac.subCity}' : ''}',
+                      style: t.bodyMedium?.copyWith(color: c.text2),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Wrap(
+                      spacing: Space.s12,
+                      runSpacing: Space.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_outline, size: 20),
+                            const SizedBox(width: Space.s4),
+                            Text(
+                              selectedMapFac.averageRating.toStringAsFixed(1),
+                              style: t.bodySmall?.copyWith(
+                                color: c.text3,
+                                fontFeatures: AppType.tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          selectedMapFac.approvalPolicy == 'AUTO_CONFIRM'
+                              ? 'Instant confirm'
+                              : 'Staff review',
+                          style: t.bodySmall?.copyWith(color: c.text2),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s12),
+                    FilledButton(
+                      onPressed: () => context
+                          .read<DiscoveryBloc>()
+                          .add(DiscoveryDoctorsRequested(
+                              facility: selectedMapFac)),
+                      child: Text(isAm ? 'ዶክተሮችን ይመልከቱ' : 'View doctors'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -249,6 +365,26 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       key: ValueKey('list-${_savedOnly ? "saved" : "all"}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.s12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isAm ? 'የተረጋገጡ ተቋማት' : 'Verified facilities',
+                  style: t.titleSmall,
+                ),
+              ),
+              Text(
+                '${visibleFacilities.length}',
+                style: t.bodySmall?.copyWith(
+                  color: c.text3,
+                  fontFeatures: AppType.tabular,
+                ),
+              ),
+            ],
+          ),
+        ),
         for (final fac in visibleFacilities)
           Padding(
             padding: const EdgeInsets.only(bottom: Space.s12),

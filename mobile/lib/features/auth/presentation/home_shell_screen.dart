@@ -70,6 +70,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final ScheduleGateway _scheduleApi;
   late final NotificationGateway _notificationApi;
   late final SyncCubit _syncCubit;
+  bool _hasUnreadNotifications = false;
 
   @override
   void initState() {
@@ -92,6 +93,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       api: widget.syncGateway ?? SyncApiClient(),
       initialState: widget.initialSyncState,
     );
+    _refreshUnreadNotifications();
+  }
+
+  Future<void> _refreshUnreadNotifications() async {
+    try {
+      final items = await _notificationApi.listNotifications(
+        accessToken: widget.session.accessToken,
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasUnreadNotifications = items.any((n) => !n.isRead);
+      });
+    } catch (_) {}
   }
 
   @override
@@ -408,19 +422,42 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               title: Text(s.appTitle),
               actions: [
                 Semantics(
-                  label: 'Notifications',
+                  label: _hasUnreadNotifications
+                      ? 'Notifications, unread'
+                      : 'Notifications',
                   button: true,
                   child: IconButton(
                     tooltip: 'Notifications',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => NotificationsScreen(
-                          accessToken: widget.session.accessToken,
-                          api: _notificationApi,
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => NotificationsScreen(
+                            accessToken: widget.session.accessToken,
+                            api: _notificationApi,
+                          ),
                         ),
-                      ),
+                      );
+                      _refreshUnreadNotifications();
+                    },
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.notifications_outlined),
+                        if (_hasUnreadNotifications)
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: c.brand,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    icon: const Icon(Icons.notifications_outlined),
                   ),
                 ),
               ],
