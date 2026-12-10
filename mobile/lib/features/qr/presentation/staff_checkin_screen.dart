@@ -103,76 +103,104 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return ListView(
+        return SingleChildScrollView(
           padding: EdgeInsets.all(edge),
-          children: [
-            Text('Patient check-in', style: t.headlineSmall),
-            const SizedBox(height: Space.s8),
-            Text(
-              'Scan a patient QR ticket or enter an appointment ID for manual check-in.',
-              style: t.bodyMedium?.copyWith(color: c.text2),
-            ),
-            if (_feedback != null) ...[
-              const SizedBox(height: Space.s16),
-              AuthFeedbackBanner(
-                message: _feedback!,
-                isSuccess: _feedbackSuccess,
-              ),
-            ],
-            const SizedBox(height: Space.s20),
-            if (_scanning)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AspectRatio(
-                        aspectRatio: 1.4,
-                        child: ClipRRect(
-                          borderRadius: Radii.sm,
-                          child: MobileScanner(
-                            onDetect: (capture) {
-                              final code = capture.barcodes.firstOrNull?.rawValue;
-                              if (code != null) _handleQrRaw(code);
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      OutlinedButton(
-                        onPressed: () => setState(() => _scanning = false),
-                        child: const Text('Close camera'),
-                      ),
-                    ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Patient check-in', style: t.headlineSmall),
+                  const SizedBox(height: Space.s8),
+                  Text(
+                    'Scan a patient QR ticket or enter an appointment ID for manual check-in.',
+                    style: t.bodyMedium?.copyWith(color: c.text2),
                   ),
-                ),
-              )
-            else ...[
-              FilledButton.icon(
-                onPressed: _busy ? null : () => setState(() => _scanning = true),
-                icon: const Icon(Icons.qr_code_scanner_outlined),
-                label: const Text('Scan QR ticket'),
-              ),
-              const SizedBox(height: Space.s12),
-              TextField(
-                controller: _qrPasteController,
-                decoration: const InputDecoration(
-                  labelText: 'Or paste QR payload JSON',
-                  prefixIcon: Icon(Icons.qr_code_outlined),
-                ),
-              ),
-              const SizedBox(height: Space.s8),
-              OutlinedButton(
-                onPressed: _busy
-                    ? null
-                    : () {
-                        final raw = _qrPasteController.text.trim();
-                        if (raw.isNotEmpty) _handleQrRaw(raw);
-                      },
-                child: const Text('Verify pasted QR'),
-              ),
-            ],
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    child: _feedback != null
+                        ? Padding(
+                            key: ValueKey(_feedback),
+                            padding: const EdgeInsets.only(top: Space.s16),
+                            child: AuthFeedbackBanner(
+                              message: _feedback!,
+                              isSuccess: _feedbackSuccess,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: Space.s20),
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    child: _scanning
+                        ? Card(
+                            key: const ValueKey('scanner'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(Space.s12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AspectRatio(
+                                    aspectRatio: 1.4,
+                                    child: ClipRRect(
+                                      borderRadius: Radii.sm,
+                                      child: MobileScanner(
+                                        onDetect: (capture) {
+                                          final code = capture
+                                              .barcodes.firstOrNull?.rawValue;
+                                          if (code != null) _handleQrRaw(code);
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s12),
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        setState(() => _scanning = false),
+                                    child: const Text('Close camera'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : Column(
+                            key: const ValueKey('manual-qr'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: _busy
+                                    ? null
+                                    : () => setState(() => _scanning = true),
+                                icon: const Icon(Icons.qr_code_scanner_outlined),
+                                label: const Text('Scan QR ticket'),
+                              ),
+                              const SizedBox(height: Space.s12),
+                              TextField(
+                                controller: _qrPasteController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Or paste QR payload JSON',
+                                  prefixIcon: Icon(Icons.qr_code_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: Space.s8),
+                              OutlinedButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () {
+                                        final raw =
+                                            _qrPasteController.text.trim();
+                                        if (raw.isNotEmpty) _handleQrRaw(raw);
+                                      },
+                                child: const Text('Verify pasted QR'),
+                              ),
+                            ],
+                          ),
+                  ),
             if (_verifiedAppointmentId != null) ...[
               const SizedBox(height: Space.s16),
               Card(
@@ -226,6 +254,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
               child: const Text('Check in manually'),
             ),
           ],
+              ),
+            ),
+          ),
         );
       },
     );

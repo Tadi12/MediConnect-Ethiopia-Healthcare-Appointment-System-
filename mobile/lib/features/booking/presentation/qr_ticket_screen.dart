@@ -54,24 +54,32 @@ class QrTicketScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: Space.s24),
-                      Container(
-                        padding: const EdgeInsets.all(Space.s16),
-                        decoration: BoxDecoration(
-                          color: c.bg,
-                          borderRadius: Radii.md,
-                          border: Border.all(color: c.borderSubtle),
-                        ),
-                        child: QrImageView(
-                          data: qrPayload,
-                          version: QrVersions.auto,
-                          size: 200,
-                          eyeStyle: QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: c.text1,
-                          ),
-                          dataModuleStyle: QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: c.text1,
+                      Semantics(
+                        label:
+                            'Appointment QR code for ${appointment.referenceCode}',
+                        image: true,
+                        child: Hero(
+                          tag: 'qr-ticket-${appointment.appointmentId}',
+                          child: Container(
+                            padding: const EdgeInsets.all(Space.s16),
+                            decoration: BoxDecoration(
+                              color: c.bg,
+                              borderRadius: Radii.md,
+                              border: Border.all(color: c.borderSubtle),
+                            ),
+                            child: QrImageView(
+                              data: qrPayload,
+                              version: QrVersions.auto,
+                              size: 200,
+                              eyeStyle: QrEyeStyle(
+                                eyeShape: QrEyeShape.square,
+                                color: c.text1,
+                              ),
+                              dataModuleStyle: QrDataModuleStyle(
+                                dataModuleShape: QrDataModuleShape.square,
+                                color: c.text1,
+                              ),
+                            ),
                           ),
                         ),
                       ),

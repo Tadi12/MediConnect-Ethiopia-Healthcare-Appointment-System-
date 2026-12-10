@@ -118,35 +118,44 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           runSpacing: Space.s8,
                           children: widget.slots.map((slot) {
                             final isSelected = _selected?.slotId == slot.slotId;
-                            return InkWell(
-                              borderRadius: Radii.md,
-                              onTap: slot.isAvailable
-                                  ? () => setState(() => _selected = slot)
-                                  : null,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: Space.s16,
-                                  vertical: Space.s12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? c.selected
-                                      : (slot.isAvailable
-                                          ? c.surface1
-                                          : c.surface2),
-                                  borderRadius: Radii.md,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? c.brand
-                                        : c.borderSubtle,
-                                    width: isSelected ? 1.5 : 1,
+                            return Semantics(
+                              selected: isSelected,
+                              button: true,
+                              enabled: slot.isAvailable,
+                              label: '${slot.startTimeEat} to ${slot.endTimeEat}',
+                              child: InkWell(
+                                borderRadius: Radii.md,
+                                onTap: slot.isAvailable
+                                    ? () => setState(() => _selected = slot)
+                                    : null,
+                                child: AnimatedContainer(
+                                  duration: AppMotion.fast,
+                                  curve: AppMotion.ease,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Space.s16,
+                                    vertical: Space.s12,
                                   ),
-                                ),
-                                child: Text(
-                                  '${slot.startTimeEat} - ${slot.endTimeEat}',
-                                  style: t.bodyMedium?.copyWith(
-                                    color: slot.isAvailable ? c.text1 : c.text3,
-                                    fontFeatures: AppType.tabular,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? c.selected
+                                        : (slot.isAvailable
+                                            ? c.surface1
+                                            : c.surface2),
+                                    borderRadius: Radii.md,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? c.brand
+                                          : c.borderSubtle,
+                                      width: isSelected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${slot.startTimeEat} - ${slot.endTimeEat}',
+                                    style: t.bodyMedium?.copyWith(
+                                      color:
+                                          slot.isAvailable ? c.text1 : c.text3,
+                                      fontFeatures: AppType.tabular,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -182,7 +191,16 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       _selected!,
                       _reasonController.text.trim(),
                     ),
-            child: Text(isAm ? 'ቀጠሮ ያረጋግጡ' : 'Confirm booking'),
+            child: widget.isSubmitting
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.onBrand,
+                    ),
+                  )
+                : Text(isAm ? 'ቀጠሮ ያረጋግጡ' : 'Confirm booking'),
           ),
         ),
       ),

@@ -102,62 +102,87 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 Expanded(
                   child: Text('Approvals & active visits', style: t.headlineSmall),
                 ),
-                IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh_outlined),
+                Semantics(
+                  label: 'Refresh',
+                  button: true,
+                  child: IconButton(
+                    tooltip: 'Refresh',
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh_outlined),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: Space.s12),
-            if (_feedback != null) ...[
-              AuthFeedbackBanner(
-                message: _feedback!,
-                isSuccess: _feedbackSuccess,
-              ),
-              const SizedBox(height: Space.s12),
-            ],
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_items.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Text(
-                    'No pending approvals or checked-in visits.',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
-                  ),
-                ),
-              )
-            else
-              ..._items.map(
-                (appt) => Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.s16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: Space.s12,
-                            runSpacing: Space.s4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(appt.status, style: t.titleSmall),
-                              Text(
-                                appt.referenceCode,
-                                style: t.bodySmall?.copyWith(
-                                  color: c.text3,
-                                  fontFeatures: AppType.tabular,
-                                ),
-                              ),
-                            ],
+            AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.ease,
+              switchOutCurve: AppMotion.ease,
+              child: _feedback != null
+                  ? Padding(
+                      key: ValueKey(_feedback),
+                      padding: const EdgeInsets.only(bottom: Space.s12),
+                      child: AuthFeedbackBanner(
+                        message: _feedback!,
+                        isSuccess: _feedbackSuccess,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.ease,
+              switchOutCurve: AppMotion.ease,
+              child: _loading
+                  ? const Padding(
+                      key: ValueKey('loading'),
+                      padding: EdgeInsets.symmetric(vertical: Space.s32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : _items.isEmpty
+                      ? Card(
+                          key: const ValueKey('empty'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(Space.s16),
+                            child: Text(
+                              'No pending approvals or checked-in visits.',
+                              style: t.bodyMedium?.copyWith(color: c.text2),
+                            ),
                           ),
-                          const SizedBox(height: Space.s8),
+                        )
+                      : Column(
+                          key: ValueKey('items-${_items.length}'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _items
+                              .map(
+                                (appt) => Padding(
+                                  padding:
+                                      const EdgeInsets.only(bottom: Space.s12),
+                                  child: Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(Space.s16),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Wrap(
+                                            spacing: Space.s12,
+                                            runSpacing: Space.s4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              Text(appt.status,
+                                                  style: t.titleSmall),
+                                              Text(
+                                                appt.referenceCode,
+                                                style: t.bodySmall?.copyWith(
+                                                  color: c.text3,
+                                                  fontFeatures: AppType.tabular,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: Space.s8),
                           Text(
                             '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
                             style: t.bodyLarge?.copyWith(
@@ -197,7 +222,10 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                     ),
                   ),
                 ),
-              ),
+                              )
+                              .toList(),
+                        ),
+            ),
           ],
         );
       },

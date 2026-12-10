@@ -390,24 +390,38 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   ),
                 ),
               ),
-              Expanded(child: bodyContent()),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.fast,
+                  switchInCurve: AppMotion.ease,
+                  switchOutCurve: AppMotion.ease,
+                  child: KeyedSubtree(
+                    key: ValueKey(_selectedIndex),
+                    child: bodyContent(),
+                  ),
+                ),
+              ),
             ],
           );
           return Scaffold(
             appBar: AppBar(
               title: Text(s.appTitle),
               actions: [
-                IconButton(
-                  tooltip: 'Notifications',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NotificationsScreen(
-                        accessToken: widget.session.accessToken,
-                        api: _notificationApi,
+                Semantics(
+                  label: 'Notifications',
+                  button: true,
+                  child: IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => NotificationsScreen(
+                          accessToken: widget.session.accessToken,
+                          api: _notificationApi,
+                        ),
                       ),
                     ),
+                    icon: const Icon(Icons.notifications_outlined),
                   ),
-                  icon: const Icon(Icons.notifications_outlined),
                 ),
               ],
             ),

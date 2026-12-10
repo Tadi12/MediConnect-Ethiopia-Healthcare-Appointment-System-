@@ -91,10 +91,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               : 'Your Ethiopian phone number uniquely identifies your patient record; your email is used for login and OTP verification.',
                           style: t.bodyMedium?.copyWith(color: c.text2),
                         ),
-                        if (errorMsg != null) ...[
-                          const SizedBox(height: Space.s16),
-                          AuthFeedbackBanner(message: errorMsg),
-                        ],
+                        AnimatedSwitcher(
+                          duration: AppMotion.fast,
+                          switchInCurve: AppMotion.ease,
+                          switchOutCurve: AppMotion.ease,
+                          child: errorMsg != null
+                              ? Padding(
+                                  key: ValueKey(errorMsg),
+                                  padding:
+                                      const EdgeInsets.only(top: Space.s16),
+                                  child: AuthFeedbackBanner(message: errorMsg),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                         const SizedBox(height: Space.s20),
                         TextFormField(
                           controller: _fullNameController,
@@ -164,7 +173,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: Space.s24),
                         FilledButton(
                           onPressed: isLoading ? null : _submit,
-                          child: Text(s.register),
+                          child: isLoading
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: c.onBrand,
+                                  ),
+                                )
+                              : Text(s.register),
                         ),
                         const SizedBox(height: Space.s12),
                         TextButton(

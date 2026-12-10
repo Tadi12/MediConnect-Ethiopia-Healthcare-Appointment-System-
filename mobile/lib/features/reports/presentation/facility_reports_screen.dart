@@ -117,80 +117,164 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return ListView(
+        final isWide = constraints.maxWidth >= 600;
+        final edge = isWide ? Space.s24 : Space.s16;
+        return SingleChildScrollView(
           padding: EdgeInsets.all(edge),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Facility analytics', style: t.headlineSmall),
-                ),
-                IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh_outlined),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.s12),
-            if (_feedback != null) ...[
-              AuthFeedbackBanner(
-                message: _feedback!,
-                isSuccess: _feedbackSuccess,
-              ),
-              const SizedBox(height: Space.s12),
-            ],
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_summary != null) ...[
-              _metricCard(
-                context,
-                label: 'Total bookings',
-                value: '${_summary!.totalBookings}',
-              ),
-              const SizedBox(height: Space.s12),
-              _metricCard(
-                context,
-                label: 'Approval rate',
-                value: '${_summary!.approvalRatePct.toStringAsFixed(1)}%',
-              ),
-              const SizedBox(height: Space.s12),
-              _metricCard(
-                context,
-                label: 'Check-in rate',
-                value: '${_summary!.checkInRatePct.toStringAsFixed(1)}%',
-              ),
-              const SizedBox(height: Space.s12),
-              _metricCard(
-                context,
-                label: 'No-show rate',
-                value: '${_summary!.noShowRatePct.toStringAsFixed(1)}%',
-              ),
-              const SizedBox(height: Space.s20),
-              Text('Export operational report', style: t.titleSmall),
-              const SizedBox(height: Space.s12),
-              Wrap(
-                spacing: Space.s8,
-                runSpacing: Space.s8,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => _export('csv'),
-                    icon: const Icon(Icons.table_chart_outlined),
-                    label: const Text('Export CSV'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Facility analytics', style: t.headlineSmall),
+                      ),
+                      Semantics(
+                        label: 'Refresh analytics',
+                        button: true,
+                        child: IconButton(
+                          tooltip: 'Refresh',
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_outlined),
+                        ),
+                      ),
+                    ],
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _export('pdf'),
-                    icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('Export PDF'),
+                  const SizedBox(height: Space.s12),
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    child: _feedback != null
+                        ? Padding(
+                            key: ValueKey(_feedback),
+                            padding: const EdgeInsets.only(bottom: Space.s12),
+                            child: AuthFeedbackBanner(
+                              message: _feedback!,
+                              isSuccess: _feedbackSuccess,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    child: _loading
+                        ? const Padding(
+                            key: ValueKey('loading'),
+                            padding: EdgeInsets.symmetric(vertical: Space.s32),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _summary != null
+                            ? Column(
+                                key: const ValueKey('summary'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (isWide) ...[
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _metricCard(
+                                            context,
+                                            label: 'Total bookings',
+                                            value: '${_summary!.totalBookings}',
+                                          ),
+                                        ),
+                                        const SizedBox(width: Space.s12),
+                                        Expanded(
+                                          child: _metricCard(
+                                            context,
+                                            label: 'Approval rate',
+                                            value:
+                                                '${_summary!.approvalRatePct.toStringAsFixed(1)}%',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: Space.s12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _metricCard(
+                                            context,
+                                            label: 'Check-in rate',
+                                            value:
+                                                '${_summary!.checkInRatePct.toStringAsFixed(1)}%',
+                                          ),
+                                        ),
+                                        const SizedBox(width: Space.s12),
+                                        Expanded(
+                                          child: _metricCard(
+                                            context,
+                                            label: 'No-show rate',
+                                            value:
+                                                '${_summary!.noShowRatePct.toStringAsFixed(1)}%',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ] else ...[
+                                    _metricCard(
+                                      context,
+                                      label: 'Total bookings',
+                                      value: '${_summary!.totalBookings}',
+                                    ),
+                                    const SizedBox(height: Space.s12),
+                                    _metricCard(
+                                      context,
+                                      label: 'Approval rate',
+                                      value:
+                                          '${_summary!.approvalRatePct.toStringAsFixed(1)}%',
+                                    ),
+                                    const SizedBox(height: Space.s12),
+                                    _metricCard(
+                                      context,
+                                      label: 'Check-in rate',
+                                      value:
+                                          '${_summary!.checkInRatePct.toStringAsFixed(1)}%',
+                                    ),
+                                    const SizedBox(height: Space.s12),
+                                    _metricCard(
+                                      context,
+                                      label: 'No-show rate',
+                                      value:
+                                          '${_summary!.noShowRatePct.toStringAsFixed(1)}%',
+                                    ),
+                                  ],
+                                  const SizedBox(height: Space.s20),
+                                  Text('Export operational report',
+                                      style: t.titleSmall),
+                                  const SizedBox(height: Space.s12),
+                                  Wrap(
+                                    spacing: Space.s8,
+                                    runSpacing: Space.s8,
+                                    children: [
+                                      FilledButton.icon(
+                                        onPressed: () => _export('csv'),
+                                        icon: const Icon(
+                                            Icons.table_chart_outlined),
+                                        label: const Text('Export CSV'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => _export('pdf'),
+                                        icon: const Icon(
+                                            Icons.picture_as_pdf_outlined),
+                                        label: const Text('Export PDF'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
                   ),
                 ],
               ),
-            ],
-          ],
+            ),
+          ),
         );
       },
     );

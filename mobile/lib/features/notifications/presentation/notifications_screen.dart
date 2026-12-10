@@ -96,10 +96,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         title: Text(isAm ? 'ማሳወቂያዎች' : 'Notifications'),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _load,
-            icon: const Icon(Icons.refresh_outlined),
+          Semantics(
+            label: 'Refresh notifications',
+            button: true,
+            child: IconButton(
+              tooltip: 'Refresh',
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_outlined),
+            ),
           ),
         ],
       ),
@@ -107,81 +111,114 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            if (_loading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (_error != null) {
-              return Padding(
-                padding: EdgeInsets.all(edge),
-                child: AuthFeedbackBanner(message: _error!),
-              );
-            }
-            if (_items.isEmpty) {
-              return ListView(
-                padding: EdgeInsets.all(edge),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.s16),
-                      child: Text(
-                        isAm ? 'ምንም ማሳወቂያ የለም።' : 'No notifications yet.',
-                        style: t.bodyMedium?.copyWith(color: c.text2),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-            return ListView.separated(
-              padding: EdgeInsets.all(edge),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Space.s12),
-              itemBuilder: (context, i) {
-                final item = _items[i];
-                final title = isAm ? item.titleAm : item.titleEn;
-                final body = isAm ? item.bodyAm : item.bodyEn;
-                return Card(
-                  child: InkWell(
-                    borderRadius: Radii.lg,
-                    onTap: () => _markRead(item),
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.s16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              if (!item.isRead) ...[
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: c.brand,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: Space.s8),
-                              ],
-                              Expanded(
-                                child: Text(title, style: t.titleSmall),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: Space.s4),
-                          Text(
-                            body,
-                            style: t.bodyMedium?.copyWith(color: c.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+            return AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.ease,
+              switchOutCurve: AppMotion.ease,
+              child: _buildBody(edge, isAm, t, c),
             );
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildBody(double edge, bool isAm, TextTheme t, AppColors c) {
+    if (_loading) {
+      return const Center(
+        key: ValueKey('loading'),
+        child: CircularProgressIndicator(),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        key: ValueKey('error-$_error'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Padding(
+            padding: EdgeInsets.all(edge),
+            child: AuthFeedbackBanner(message: _error!),
+          ),
+        ),
+      );
+    }
+    if (_items.isEmpty) {
+      return ListView(
+        key: const ValueKey('empty'),
+        padding: EdgeInsets.all(edge),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s16),
+                  child: Text(
+                    isAm ? 'ምንም ማሳወቂያ የለም።' : 'No notifications yet.',
+                    style: t.bodyMedium?.copyWith(color: c.text2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView.separated(
+      key: ValueKey('list-${_items.length}'),
+      padding: EdgeInsets.all(edge),
+      itemCount: _items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: Space.s12),
+      itemBuilder: (context, i) {
+        final item = _items[i];
+        final title = isAm ? item.titleAm : item.titleEn;
+        final body = isAm ? item.bodyAm : item.bodyEn;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Card(
+              child: InkWell(
+                borderRadius: Radii.lg,
+                onTap: () => _markRead(item),
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (!item.isRead) ...[
+                            Semantics(
+                              label: 'Unread',
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: c.brand,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: Space.s8),
+                          ],
+                          Expanded(
+                            child: Text(title, style: t.titleSmall),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        body,
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

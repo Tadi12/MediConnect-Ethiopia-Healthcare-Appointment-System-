@@ -140,137 +140,200 @@ class BookingsScreen extends StatelessWidget {
                     style: t.headlineSmall,
                   ),
                 ),
-                IconButton(
-                  tooltip: isAm ? 'አድስ' : 'Refresh',
-                  onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh_outlined),
+                Semantics(
+                  label: isAm ? 'አድስ' : 'Refresh',
+                  button: true,
+                  child: IconButton(
+                    tooltip: isAm ? 'አድስ' : 'Refresh',
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh_outlined),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: Space.s12),
-            if (state is BookingLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (state is BookingFailure)
-              AuthFeedbackBanner(message: state.message)
-            else if (state is BookingLoaded) ...[
-              if (state.feedback != null) ...[
-                AuthFeedbackBanner(message: state.feedback!, isSuccess: true),
-                const SizedBox(height: Space.s12),
-              ],
-              if (state.appointments.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.s16),
-                    child: Text(
-                      isAm
-                          ? 'እስካሁን ምንም ቀጠሮ የለም።'
-                          : 'No appointments booked yet.',
-                      style: t.bodyMedium?.copyWith(color: c.text2),
-                    ),
-                  ),
-                )
-              else
-                ...state.appointments.map(
-                  (appt) => Padding(
-                    padding: const EdgeInsets.only(bottom: Space.s12),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(Space.s16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: Space.s12,
-                              runSpacing: Space.s4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: _dotColor(c, appt.status),
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: Space.s8),
-                                    Text(appt.status, style: t.titleSmall),
-                                  ],
-                                ),
-                                Text(
-                                  appt.referenceCode,
-                                  style: t.bodySmall?.copyWith(
-                                    color: c.text3,
-                                    fontFeatures: AppType.tabular,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.s8),
-                            Text(
-                              '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
-                              style: t.bodyLarge?.copyWith(
-                                fontFeatures: AppType.tabular,
-                              ),
-                            ),
-                            if (appt.reasonForVisit != null) ...[
-                              const SizedBox(height: Space.s4),
-                              Text(
-                                appt.reasonForVisit!,
-                                style: t.bodyMedium?.copyWith(color: c.text2),
-                              ),
-                            ],
-                            const SizedBox(height: Space.s12),
-                            Wrap(
-                              spacing: Space.s8,
-                              runSpacing: Space.s8,
-                              children: [
-                                if (appt.status == 'Confirmed')
-                                  FilledButton.icon(
-                                    onPressed: () => onOpenTicket(appt),
-                                    icon: const Icon(Icons.qr_code_outlined),
-                                    label: Text(
-                                      isAm ? 'QR ቲኬት' : 'View QR ticket',
-                                    ),
-                                  ),
-                                if (appt.status == 'Confirmed' &&
-                                    onRescheduleAppointment != null)
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        onRescheduleAppointment!(appt),
-                                    child: Text(isAm ? 'ቀይር' : 'Reschedule'),
-                                  ),
-                                if (appt.status == 'Pending' ||
-                                    appt.status == 'Confirmed')
-                                  OutlinedButton(
-                                    onPressed: () => onCancelAppointment(appt),
-                                    child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
-                                  ),
-                                if (appt.status == 'Completed' &&
-                                    onSubmitReview != null)
-                                  FilledButton.icon(
-                                    onPressed: () =>
-                                        _openReviewSheet(context, appt),
-                                    icon: const Icon(Icons.rate_review_outlined),
-                                    label: const Text('Leave review'),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.ease,
+              switchOutCurve: AppMotion.ease,
+              child: _buildStateBody(context, state, isAm, t, c),
+            ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildStateBody(
+    BuildContext context,
+    BookingState state,
+    bool isAm,
+    TextTheme t,
+    AppColors c,
+  ) {
+    if (state is BookingLoading) {
+      return const Padding(
+        key: ValueKey('loading'),
+        padding: EdgeInsets.symmetric(vertical: Space.s32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (state is BookingFailure) {
+      return AuthFeedbackBanner(
+        key: ValueKey('error-${state.message}'),
+        message: state.message,
+      );
+    }
+    if (state is! BookingLoaded) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      key: ValueKey('loaded-${state.appointments.length}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.feedback != null) ...[
+          AuthFeedbackBanner(message: state.feedback!, isSuccess: true),
+          const SizedBox(height: Space.s12),
+        ],
+        if (state.appointments.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s16),
+              child: Text(
+                isAm ? 'እስካሁን ምንም ቀጠሮ የለም።' : 'No appointments booked yet.',
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+            ),
+          )
+        else
+          for (final appt in state.appointments)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.s12),
+              child: _AppointmentCard(
+                appt: appt,
+                isAm: isAm,
+                dotColor: _dotColor(c, appt.status),
+                onOpenTicket: () => onOpenTicket(appt),
+                onCancel: () => onCancelAppointment(appt),
+                onReschedule: onRescheduleAppointment != null
+                    ? () => onRescheduleAppointment!(appt)
+                    : null,
+                onReview: onSubmitReview != null
+                    ? () => _openReviewSheet(context, appt)
+                    : null,
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _AppointmentCard extends StatelessWidget {
+  const _AppointmentCard({
+    required this.appt,
+    required this.isAm,
+    required this.dotColor,
+    required this.onOpenTicket,
+    required this.onCancel,
+    this.onReschedule,
+    this.onReview,
+  });
+
+  final AppointmentItem appt;
+  final bool isAm;
+  final Color dotColor;
+  final VoidCallback onOpenTicket;
+  final VoidCallback onCancel;
+  final VoidCallback? onReschedule;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: Space.s12,
+              runSpacing: Space.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: Space.s8),
+                    Text(appt.status, style: t.titleSmall),
+                  ],
+                ),
+                Text(
+                  appt.referenceCode,
+                  style: t.bodySmall?.copyWith(
+                    color: c.text3,
+                    fontFeatures: AppType.tabular,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.s8),
+            Text(
+              '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
+              style: t.bodyLarge?.copyWith(
+                fontFeatures: AppType.tabular,
+              ),
+            ),
+            if (appt.reasonForVisit != null) ...[
+              const SizedBox(height: Space.s4),
+              Text(
+                appt.reasonForVisit!,
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+            ],
+            const SizedBox(height: Space.s12),
+            Wrap(
+              spacing: Space.s8,
+              runSpacing: Space.s8,
+              children: [
+                if (appt.status == 'Confirmed')
+                  FilledButton.icon(
+                    onPressed: onOpenTicket,
+                    icon: const Icon(Icons.qr_code_outlined),
+                    label: Text(isAm ? 'QR ቲኬት' : 'View QR ticket'),
+                  ),
+                if (appt.status == 'Confirmed' && onReschedule != null)
+                  OutlinedButton(
+                    onPressed: onReschedule,
+                    child: Text(isAm ? 'ቀይር' : 'Reschedule'),
+                  ),
+                if (appt.status == 'Pending' || appt.status == 'Confirmed')
+                  OutlinedButton(
+                    onPressed: onCancel,
+                    child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
+                  ),
+                if (appt.status == 'Completed' && onReview != null)
+                  FilledButton.icon(
+                    onPressed: onReview,
+                    icon: const Icon(Icons.rate_review_outlined),
+                    label: const Text('Leave review'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

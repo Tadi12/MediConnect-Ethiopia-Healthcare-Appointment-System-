@@ -67,10 +67,20 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                           widget.email,
                           style: t.titleSmall?.copyWith(color: c.text2),
                         ),
-                        if (widget.feedback != null) ...[
-                          const SizedBox(height: Space.s16),
-                          AuthFeedbackBanner(message: widget.feedback!),
-                        ],
+                        AnimatedSwitcher(
+                          duration: AppMotion.fast,
+                          switchInCurve: AppMotion.ease,
+                          switchOutCurve: AppMotion.ease,
+                          child: widget.feedback != null
+                              ? Padding(
+                                  key: ValueKey(widget.feedback),
+                                  padding:
+                                      const EdgeInsets.only(top: Space.s16),
+                                  child: AuthFeedbackBanner(
+                                      message: widget.feedback!),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                         const SizedBox(height: Space.s24),
                         TextFormField(
                           controller: _otpController,
@@ -87,7 +97,16 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                         const SizedBox(height: Space.s20),
                         FilledButton(
                           onPressed: isLoading ? null : _submit,
-                          child: Text(s.verifyButton),
+                          child: isLoading
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: c.onBrand,
+                                  ),
+                                )
+                              : Text(s.verifyButton),
                         ),
                         const SizedBox(height: Space.s12),
                         OutlinedButton(

@@ -102,208 +102,276 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               ],
             ),
             const SizedBox(height: Space.s16),
-            if (state is DiscoveryLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (state is DiscoveryFailure)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthFeedbackBanner(message: state.message),
-                  const SizedBox(height: Space.s12),
-                  OutlinedButton(
-                    onPressed: () => context
-                        .read<DiscoveryBloc>()
-                        .add(const DiscoveryLoadRequested()),
-                    child: Text(isAm ? 'ዳግም ሞክር' : 'Retry'),
-                  ),
-                ],
-              )
-            else if (state is DiscoveryLoaded) ...[
-              if (state.selectedFacility != null) ...[
-                _SelectedFacilityDoctors(
-                  facility: state.selectedFacility!,
-                  doctors: state.doctors,
-                  isAm: isAm,
-                  onBack: () => context
-                      .read<DiscoveryBloc>()
-                      .add(const DiscoveryLoadRequested()),
-                  onSelectDoctor: (doc) =>
-                      widget.onSelectDoctor(state.selectedFacility!, doc),
-                ),
-              ] else if (state.facilities.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.s16),
-                    child: Text(
-                      isAm
-                          ? 'ምንም የተረጋገጡ ተቋማት አልተገኙም።'
-                          : 'No verified facilities match your search.',
-                      style: t.bodyMedium?.copyWith(color: c.text2),
-                    ),
-                  ),
-                )
-              else if (_showMap)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.s12),
-                    child: AspectRatio(
-                      aspectRatio: 1.2,
-                      child: ClipRRect(
-                        borderRadius: Radii.md,
-                        child: FlutterMap(
-                          options: MapOptions(
-                            initialCenter: LatLng(
-                              state.facilities.first.latitude ?? 9.0205,
-                              state.facilities.first.longitude ?? 38.7495,
-                            ),
-                            initialZoom: 12.5,
-                          ),
-                          children: [
-                            if (widget.enableMapTiles)
-                              TileLayer(
-                                urlTemplate:
-                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                userAgentPackageName:
-                                    'et.mediconnect.mediconnect_mobile',
-                              ),
-                            MarkerLayer(
-                              markers: state.facilities
-                                  .where((f) =>
-                                      f.latitude != null && f.longitude != null)
-                                  .map(
-                                    (f) => Marker(
-                                      point: LatLng(f.latitude!, f.longitude!),
-                                      width: 48,
-                                      height: 48,
-                                      child: IconButton(
-                                        tooltip: f.name,
-                                        onPressed: () => context
-                                            .read<DiscoveryBloc>()
-                                            .add(DiscoveryDoctorsRequested(
-                                                facility: f)),
-                                        icon: Icon(
-                                          Icons.location_on_outlined,
-                                          color: c.brand,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                ...(_savedOnly
-                        ? state.facilities
-                            .where((f) => _bookmarkedIds.contains(f.facilityId))
-                        : state.facilities)
-                    .map(
-                  (fac) => Padding(
-                    padding: const EdgeInsets.only(bottom: Space.s12),
-                    child: Card(
-                      child: InkWell(
-                        borderRadius: Radii.lg,
-                        onTap: () => context
-                            .read<DiscoveryBloc>()
-                            .add(DiscoveryDoctorsRequested(facility: fac)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(Space.s16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.verified_outlined,
-                                    size: 20,
-                                    color: c.success,
-                                  ),
-                                  const SizedBox(width: Space.s8),
-                                  Expanded(
-                                    child: Text(
-                                      fac.name,
-                                      style: t.titleMedium,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: _bookmarkedIds
-                                            .contains(fac.facilityId)
-                                        ? 'Remove bookmark'
-                                        : 'Save bookmark',
-                                    onPressed: () => setState(() {
-                                      if (_bookmarkedIds
-                                          .contains(fac.facilityId)) {
-                                        _bookmarkedIds.remove(fac.facilityId);
-                                      } else {
-                                        _bookmarkedIds.add(fac.facilityId);
-                                      }
-                                    }),
-                                    icon: Icon(
-                                      _bookmarkedIds.contains(fac.facilityId)
-                                          ? Icons.bookmark
-                                          : Icons.bookmark_outline,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: Space.s4),
-                              Text(
-                                '${fac.facilityType} · ${fac.city}${fac.subCity != null ? ', ${fac.subCity}' : ''}',
-                                style: t.bodyMedium?.copyWith(color: c.text2),
-                              ),
-                              const SizedBox(height: Space.s8),
-                              Wrap(
-                                spacing: Space.s12,
-                                runSpacing: Space.s4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.star_outline, size: 20),
-                                      const SizedBox(width: Space.s4),
-                                      Text(
-                                        fac.averageRating.toStringAsFixed(1),
-                                        style: t.bodySmall?.copyWith(
-                                          color: c.text3,
-                                          fontFeatures: AppType.tabular,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    fac.approvalPolicy == 'AUTO_CONFIRM'
-                                        ? 'Instant confirm'
-                                        : 'Staff review',
-                                    style: t.bodySmall?.copyWith(color: c.text2),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.ease,
+              switchOutCurve: AppMotion.ease,
+              child: _buildBody(context, state, isAm, t, c, constraints.maxWidth),
+            ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    DiscoveryState state,
+    bool isAm,
+    TextTheme t,
+    AppColors c,
+    double maxWidth,
+  ) {
+    if (state is DiscoveryLoading) {
+      return const Padding(
+        key: ValueKey('loading'),
+        padding: EdgeInsets.symmetric(vertical: Space.s32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (state is DiscoveryFailure) {
+      return Column(
+        key: const ValueKey('failure'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuthFeedbackBanner(message: state.message),
+          const SizedBox(height: Space.s12),
+          OutlinedButton(
+            onPressed: () => context
+                .read<DiscoveryBloc>()
+                .add(const DiscoveryLoadRequested()),
+            child: Text(isAm ? 'ዳግም ሞክር' : 'Retry'),
+          ),
+        ],
+      );
+    }
+    if (state is! DiscoveryLoaded) {
+      return const SizedBox.shrink();
+    }
+    if (state.selectedFacility != null) {
+      return _SelectedFacilityDoctors(
+        key: ValueKey('doctors-${state.selectedFacility!.facilityId}'),
+        facility: state.selectedFacility!,
+        doctors: state.doctors,
+        isAm: isAm,
+        onBack: () => context
+            .read<DiscoveryBloc>()
+            .add(const DiscoveryLoadRequested()),
+        onSelectDoctor: (doc) =>
+            widget.onSelectDoctor(state.selectedFacility!, doc),
+      );
+    }
+
+    final visibleFacilities = _savedOnly
+        ? state.facilities
+            .where((f) => _bookmarkedIds.contains(f.facilityId))
+            .toList()
+        : state.facilities;
+
+    if (visibleFacilities.isEmpty) {
+      return Card(
+        key: const ValueKey('empty'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s16),
+          child: Text(
+            _savedOnly
+                ? (isAm
+                    ? 'ምንም የተቀመጡ ተቋማት የሉም።'
+                    : 'No saved facilities yet. Tap the bookmark icon on any facility to save it.')
+                : (isAm
+                    ? 'ምንም የተረጋገጡ ተቋማት አልተገኙም።'
+                    : 'No verified facilities match your search.'),
+            style: t.bodyMedium?.copyWith(color: c.text2),
+          ),
+        ),
+      );
+    }
+    if (_showMap) {
+      return Card(
+        key: const ValueKey('map'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s12),
+          child: AspectRatio(
+            aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
+            child: ClipRRect(
+              borderRadius: Radii.md,
+              child: FlutterMap(
+                options: MapOptions(
+                  initialCenter: LatLng(
+                    visibleFacilities.first.latitude ?? 9.0205,
+                    visibleFacilities.first.longitude ?? 38.7495,
+                  ),
+                  initialZoom: 12.5,
+                ),
+                children: [
+                  if (widget.enableMapTiles)
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName:
+                          'et.mediconnect.mediconnect_mobile',
+                    ),
+                  MarkerLayer(
+                    markers: visibleFacilities
+                        .where((f) => f.latitude != null && f.longitude != null)
+                        .map(
+                          (f) => Marker(
+                            point: LatLng(f.latitude!, f.longitude!),
+                            width: 48,
+                            height: 48,
+                            child: Semantics(
+                              label: f.name,
+                              button: true,
+                              child: IconButton(
+                                tooltip: f.name,
+                                onPressed: () => context
+                                    .read<DiscoveryBloc>()
+                                    .add(DiscoveryDoctorsRequested(facility: f)),
+                                icon: Icon(
+                                  Icons.location_on_outlined,
+                                  color: c.brand,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      key: ValueKey('list-${_savedOnly ? "saved" : "all"}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final fac in visibleFacilities)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s12),
+            child: _FacilityCard(
+              facility: fac,
+              isBookmarked: _bookmarkedIds.contains(fac.facilityId),
+              onTap: () => context
+                  .read<DiscoveryBloc>()
+                  .add(DiscoveryDoctorsRequested(facility: fac)),
+              onToggleBookmark: () => setState(() {
+                if (_bookmarkedIds.contains(fac.facilityId)) {
+                  _bookmarkedIds.remove(fac.facilityId);
+                } else {
+                  _bookmarkedIds.add(fac.facilityId);
+                }
+              }),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _FacilityCard extends StatelessWidget {
+  const _FacilityCard({
+    required this.facility,
+    required this.isBookmarked,
+    required this.onTap,
+    required this.onToggleBookmark,
+  });
+
+  final FacilitySummary facility;
+  final bool isBookmarked;
+  final VoidCallback onTap;
+  final VoidCallback onToggleBookmark;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+
+    return Card(
+      child: InkWell(
+        borderRadius: Radii.lg,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.verified_outlined,
+                    size: 20,
+                    color: c.success,
+                  ),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: Text(
+                      facility.name,
+                      style: t.titleMedium,
+                    ),
+                  ),
+                  Semantics(
+                    label: isBookmarked ? 'Remove bookmark' : 'Save bookmark',
+                    button: true,
+                    child: IconButton(
+                      tooltip:
+                          isBookmarked ? 'Remove bookmark' : 'Save bookmark',
+                      onPressed: onToggleBookmark,
+                      icon: Icon(
+                        isBookmarked ? Icons.bookmark : Icons.bookmark_outline,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s4),
+              Text(
+                '${facility.facilityType} · ${facility.city}${facility.subCity != null ? ', ${facility.subCity}' : ''}',
+                style: t.bodyMedium?.copyWith(color: c.text2),
+              ),
+              const SizedBox(height: Space.s8),
+              Wrap(
+                spacing: Space.s12,
+                runSpacing: Space.s4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_outline, size: 20),
+                      const SizedBox(width: Space.s4),
+                      Text(
+                        facility.averageRating.toStringAsFixed(1),
+                        style: t.bodySmall?.copyWith(
+                          color: c.text3,
+                          fontFeatures: AppType.tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    facility.approvalPolicy == 'AUTO_CONFIRM'
+                        ? 'Instant confirm'
+                        : 'Staff review',
+                    style: t.bodySmall?.copyWith(color: c.text2),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _SelectedFacilityDoctors extends StatelessWidget {
   const _SelectedFacilityDoctors({
+    super.key,
     required this.facility,
     required this.doctors,
     required this.isAm,

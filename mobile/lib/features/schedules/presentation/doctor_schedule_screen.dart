@@ -113,85 +113,139 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final c = context.colors;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return ListView(
+        final isWide = constraints.maxWidth >= 600;
+        final edge = isWide ? Space.s24 : Space.s16;
+        return SingleChildScrollView(
           padding: EdgeInsets.all(edge),
-          children: [
-            Text('Schedule & leave exceptions', style: t.headlineSmall),
-            if (_feedback != null) ...[
-              const SizedBox(height: Space.s12),
-              AuthFeedbackBanner(
-                message: _feedback!,
-                isSuccess: _feedbackSuccess,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Schedule & leave exceptions', style: t.headlineSmall),
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    child: _feedback != null
+                        ? Padding(
+                            key: ValueKey(_feedback),
+                            padding: const EdgeInsets.only(top: Space.s12),
+                            child: AuthFeedbackBanner(
+                              message: _feedback!,
+                              isSuccess: _feedbackSuccess,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: Space.s20),
+                  Text('Add weekly working block', style: t.titleMedium),
+                  const SizedBox(height: Space.s12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _dayOfWeek,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Day of week'),
+                    items: List.generate(
+                      7,
+                      (i) =>
+                          DropdownMenuItem(value: i, child: Text(_dayNames[i])),
+                    ),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _dayOfWeek = v);
+                    },
+                  ),
+                  const SizedBox(height: Space.s12),
+                  if (isWide)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _startController,
+                            decoration: const InputDecoration(
+                                labelText: 'Start time (HH:MM)'),
+                          ),
+                        ),
+                        const SizedBox(width: Space.s12),
+                        Expanded(
+                          child: TextField(
+                            controller: _endController,
+                            decoration: const InputDecoration(
+                                labelText: 'End time (HH:MM)'),
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    TextField(
+                      controller: _startController,
+                      decoration: const InputDecoration(
+                          labelText: 'Start time (HH:MM)'),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _endController,
+                      decoration:
+                          const InputDecoration(labelText: 'End time (HH:MM)'),
+                    ),
+                  ],
+                  const SizedBox(height: Space.s12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _slotDurationMin,
+                    isExpanded: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Slot duration'),
+                    items: const [
+                      DropdownMenuItem(value: 15, child: Text('15 minutes')),
+                      DropdownMenuItem(value: 20, child: Text('20 minutes')),
+                      DropdownMenuItem(value: 30, child: Text('30 minutes')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _slotDurationMin = v);
+                    },
+                  ),
+                  const SizedBox(height: Space.s16),
+                  FilledButton(
+                    onPressed: _busy ? null : _saveSchedule,
+                    child: _busy
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.onBrand,
+                            ),
+                          )
+                        : const Text('Save weekly schedule'),
+                  ),
+                  const SizedBox(height: Space.s24),
+                  Text('Log leave or holiday exception', style: t.titleMedium),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _exceptionDateController,
+                    decoration: const InputDecoration(
+                      labelText: 'Exception date (YYYY-MM-DD)',
+                    ),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _reasonController,
+                    decoration:
+                        const InputDecoration(labelText: 'Reason (optional)'),
+                  ),
+                  const SizedBox(height: Space.s16),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _addException,
+                    child: const Text('Record unavailable date'),
+                  ),
+                ],
               ),
-            ],
-            const SizedBox(height: Space.s20),
-            Text('Add weekly working block', style: t.titleMedium),
-            const SizedBox(height: Space.s12),
-            DropdownButtonFormField<int>(
-              initialValue: _dayOfWeek,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Day of week'),
-              items: List.generate(
-                7,
-                (i) => DropdownMenuItem(value: i, child: Text(_dayNames[i])),
-              ),
-              onChanged: (v) {
-                if (v != null) setState(() => _dayOfWeek = v);
-              },
             ),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _startController,
-              decoration: const InputDecoration(labelText: 'Start time (HH:MM)'),
-            ),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _endController,
-              decoration: const InputDecoration(labelText: 'End time (HH:MM)'),
-            ),
-            const SizedBox(height: Space.s12),
-            DropdownButtonFormField<int>(
-              initialValue: _slotDurationMin,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Slot duration'),
-              items: const [
-                DropdownMenuItem(value: 15, child: Text('15 minutes')),
-                DropdownMenuItem(value: 20, child: Text('20 minutes')),
-                DropdownMenuItem(value: 30, child: Text('30 minutes')),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _slotDurationMin = v);
-              },
-            ),
-            const SizedBox(height: Space.s16),
-            FilledButton(
-              onPressed: _busy ? null : _saveSchedule,
-              child: const Text('Save weekly schedule'),
-            ),
-            const SizedBox(height: Space.s24),
-            Text('Log leave or holiday exception', style: t.titleMedium),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _exceptionDateController,
-              decoration: const InputDecoration(
-                labelText: 'Exception date (YYYY-MM-DD)',
-              ),
-            ),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _reasonController,
-              decoration: const InputDecoration(labelText: 'Reason (optional)'),
-            ),
-            const SizedBox(height: Space.s16),
-            OutlinedButton(
-              onPressed: _busy ? null : _addException,
-              child: const Text('Record unavailable date'),
-            ),
-          ],
+          ),
         );
       },
     );

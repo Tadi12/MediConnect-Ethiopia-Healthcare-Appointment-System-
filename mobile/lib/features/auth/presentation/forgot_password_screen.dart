@@ -23,6 +23,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _passwordController = TextEditingController();
   bool _codeSent = false;
   bool _busy = false;
+  bool _obscurePassword = true;
   String? _feedback;
   bool _feedbackSuccess = false;
 
@@ -123,13 +124,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         'We will send a 6-digit reset code to your verified email via Brevo.',
                         style: t.bodyMedium?.copyWith(color: c.text2),
                       ),
-                      if (_feedback != null) ...[
-                        const SizedBox(height: Space.s16),
-                        AuthFeedbackBanner(
-                          message: _feedback!,
-                          isSuccess: _feedbackSuccess,
-                        ),
-                      ],
+                      AnimatedSwitcher(
+                        duration: AppMotion.fast,
+                        switchInCurve: AppMotion.ease,
+                        switchOutCurve: AppMotion.ease,
+                        child: _feedback != null
+                            ? Padding(
+                                key: ValueKey(_feedback),
+                                padding: const EdgeInsets.only(top: Space.s16),
+                                child: AuthFeedbackBanner(
+                                  message: _feedback!,
+                                  isSuccess: _feedbackSuccess,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                       const SizedBox(height: Space.s20),
                       TextField(
                         controller: _emailController,
@@ -140,32 +149,66 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           prefixIcon: Icon(Icons.email_outlined),
                         ),
                       ),
-                      if (_codeSent) ...[
-                        const SizedBox(height: Space.s16),
-                        TextField(
-                          controller: _otpController,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          decoration: const InputDecoration(
-                            labelText: '6-digit verification code',
-                            prefixIcon: Icon(Icons.pin_outlined),
-                          ),
-                        ),
-                        const SizedBox(height: Space.s16),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'New password (min 8 chars)',
-                            prefixIcon: Icon(Icons.lock_outline),
-                          ),
-                        ),
-                      ],
+                      AnimatedSize(
+                        duration: AppMotion.medium,
+                        curve: AppMotion.ease,
+                        child: _codeSent
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: Space.s16),
+                                  TextField(
+                                    controller: _otpController,
+                                    keyboardType: TextInputType.number,
+                                    maxLength: 6,
+                                    decoration: const InputDecoration(
+                                      labelText: '6-digit verification code',
+                                      prefixIcon: Icon(Icons.pin_outlined),
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  TextField(
+                                    controller: _passwordController,
+                                    obscureText: _obscurePassword,
+                                    decoration: InputDecoration(
+                                      labelText: 'New password (min 8 chars)',
+                                      prefixIcon:
+                                          const Icon(Icons.lock_outline),
+                                      suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'Show password'
+                                            : 'Hide password',
+                                        onPressed: () => setState(() =>
+                                            _obscurePassword =
+                                                !_obscurePassword),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                       const SizedBox(height: Space.s24),
                       FilledButton(
                         onPressed:
                             _busy ? null : (_codeSent ? _resetPassword : _sendResetCode),
-                        child: Text(_codeSent ? 'Update password' : 'Send reset code'),
+                        child: _busy
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: c.onBrand,
+                                ),
+                              )
+                            : Text(
+                                _codeSent ? 'Update password' : 'Send reset code',
+                              ),
                       ),
                       const SizedBox(height: Space.s12),
                       TextButton(

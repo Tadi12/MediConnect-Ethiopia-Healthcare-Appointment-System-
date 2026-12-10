@@ -60,9 +60,14 @@ class _LoginScreenState extends State<LoginScreen> {
       appBar: AppBar(
         title: Text(s.appTitle),
         actions: [
-          TextButton(
-            onPressed: () => context.read<AppSettingsCubit>().toggleLanguage(),
-            child: Text(settings.language == AppLanguage.en ? 'አማ' : 'EN'),
+          Semantics(
+            label: 'Switch language',
+            button: true,
+            child: TextButton(
+              onPressed: () =>
+                  context.read<AppSettingsCubit>().toggleLanguage(),
+              child: Text(settings.language == AppLanguage.en ? 'አማ' : 'EN'),
+            ),
           ),
         ],
       ),
@@ -88,13 +93,22 @@ class _LoginScreenState extends State<LoginScreen> {
                               : 'Sign in with your email address or phone number.',
                           style: t.bodyMedium?.copyWith(color: c.text2),
                         ),
-                        if (feedbackMessage != null) ...[
-                          const SizedBox(height: Space.s16),
-                          AuthFeedbackBanner(
-                            message: feedbackMessage,
-                            isSuccess: feedbackSuccess,
-                          ),
-                        ],
+                        AnimatedSwitcher(
+                          duration: AppMotion.fast,
+                          switchInCurve: AppMotion.ease,
+                          switchOutCurve: AppMotion.ease,
+                          child: feedbackMessage != null
+                              ? Padding(
+                                  key: ValueKey(feedbackMessage),
+                                  padding:
+                                      const EdgeInsets.only(top: Space.s16),
+                                  child: AuthFeedbackBanner(
+                                    message: feedbackMessage,
+                                    isSuccess: feedbackSuccess,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                         const SizedBox(height: Space.s24),
                         TextFormField(
                           controller: _identifierController,
