@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/notification_api_client.dart';
@@ -94,7 +95,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isAm ? 'ማሳወቂያዎች' : 'Notifications'),
+        title: Row(
+          children: [
+            const MediConnectLogo(size: 24),
+            const SizedBox(width: Space.s8),
+            Expanded(child: Text(isAm ? 'ማሳወቂያዎች' : 'Notifications')),
+          ],
+        ),
         actions: [
           Semantics(
             label: 'Refresh notifications',

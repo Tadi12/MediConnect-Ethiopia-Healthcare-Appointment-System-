@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/doctor_management_api_client.dart';
@@ -115,7 +116,15 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     final avatarUrl = _avatarController.text.trim();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit doctor profile')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            MediConnectLogo(size: 24),
+            SizedBox(width: Space.s8),
+            Expanded(child: Text('Edit doctor profile')),
+          ],
+        ),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

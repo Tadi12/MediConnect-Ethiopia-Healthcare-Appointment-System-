@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -61,6 +62,14 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: MediConnectLogo(
+                            size: 44,
+                            borderRadius: Radii.md,
+                          ),
+                        ),
+                        const SizedBox(height: Space.s12),
                         Text(s.otpSentHint, style: t.bodyLarge),
                         const SizedBox(height: Space.s8),
                         Text(

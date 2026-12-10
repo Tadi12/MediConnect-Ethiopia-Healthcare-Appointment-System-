@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../domain/booking_models.dart';
 
@@ -39,6 +40,8 @@ class QrTicketScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      const MediConnectLogo(size: 36, borderRadius: Radii.sm),
+                      const SizedBox(height: Space.s12),
                       Text(
                         appointment.referenceCode,
                         style: t.headlineSmall?.copyWith(

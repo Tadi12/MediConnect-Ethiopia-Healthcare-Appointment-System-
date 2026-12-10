@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
@@ -520,7 +521,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           );
           return Scaffold(
             appBar: AppBar(
-              title: Text(s.appTitle),
+              title: Row(
+                children: [
+                  const MediConnectLogo(size: 24),
+                  const SizedBox(width: Space.s8),
+                  Expanded(child: Text(s.appTitle)),
+                ],
+              ),
               actions: [
                 Semantics(
                   label: _hasUnreadNotifications

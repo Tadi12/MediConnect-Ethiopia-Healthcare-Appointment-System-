@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../discovery/domain/discovery_models.dart';
@@ -130,7 +131,15 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot'),
+        title: Row(
+          children: [
+            const MediConnectLogo(size: 24),
+            const SizedBox(width: Space.s8),
+            Expanded(
+              child: Text(isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot'),
+            ),
+          ],
+        ),
       ),
       body: SafeArea(
         child: LayoutBuilder(

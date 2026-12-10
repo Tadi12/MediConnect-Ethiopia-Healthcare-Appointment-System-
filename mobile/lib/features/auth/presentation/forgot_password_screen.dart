@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import '../data/auth_api_client.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -118,6 +119,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: MediConnectLogo(
+                          size: 44,
+                          borderRadius: Radii.md,
+                        ),
+                      ),
+                      const SizedBox(height: Space.s12),
                       Text('Recover your account', style: t.headlineSmall),
                       const SizedBox(height: Space.s8),
                       Text(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -58,7 +59,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appTitle),
+        title: Row(
+          children: [
+            const MediConnectLogo(size: 24),
+            const SizedBox(width: Space.s8),
+            Expanded(child: Text(s.appTitle)),
+          ],
+        ),
         actions: [
           Semantics(
             label: 'Switch language',
@@ -85,6 +92,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: const MediConnectLogo(
+                            size: 56,
+                            borderRadius: Radii.md,
+                          ),
+                        ),
+                        const SizedBox(height: Space.s16),
                         Text(s.signIn, style: t.headlineSmall),
                         const SizedBox(height: Space.s8),
                         Text(
