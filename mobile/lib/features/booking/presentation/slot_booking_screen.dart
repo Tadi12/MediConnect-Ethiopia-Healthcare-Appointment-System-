@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../discovery/domain/discovery_models.dart';
@@ -166,64 +167,53 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                         style: t.labelSmall?.copyWith(color: c.text3),
                       ),
                       const SizedBox(height: Space.s12),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(Space.s16),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(Space.s12),
-                                decoration: BoxDecoration(
-                                  color: c.bg,
-                                  borderRadius: Radii.md,
-                                  border: Border.all(color: c.borderSubtle),
-                                ),
-                                child: Icon(
-                                  Icons.medical_services_outlined,
-                                  color: c.brand,
-                                ),
-                              ),
-                              const SizedBox(width: Space.s12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            widget.doctor.fullName,
-                                            style: t.titleMedium,
-                                          ),
+                      StitchCard(
+                        child: Row(
+                          children: [
+                            StitchAvatar(
+                              name: widget.doctor.fullName,
+                              size: 48,
+                            ),
+                            const SizedBox(width: Space.s12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          widget.doctor.fullName,
+                                          style: t.titleSmall,
                                         ),
-                                        Icon(
-                                          Icons.verified_outlined,
-                                          size: 18,
-                                          color: c.brand,
-                                        ),
-                                      ],
-                                    ),
-                                    if (widget.doctor.qualification != null &&
-                                        widget.doctor.qualification!
-                                            .isNotEmpty) ...[
-                                      const SizedBox(height: Space.s2),
-                                      Text(
-                                        widget.doctor.qualification!,
-                                        style: t.bodySmall
-                                            ?.copyWith(color: c.text2),
+                                      ),
+                                      Icon(
+                                        Icons.verified_outlined,
+                                        size: 18,
+                                        color: c.brand,
                                       ),
                                     ],
+                                  ),
+                                  if (widget.doctor.qualification != null &&
+                                      widget.doctor.qualification!
+                                          .isNotEmpty) ...[
                                     const SizedBox(height: Space.s2),
                                     Text(
-                                      widget.facility.name,
-                                      style: t.bodySmall
-                                          ?.copyWith(color: c.text2),
+                                      widget.doctor.qualification!,
+                                      style:
+                                          t.bodySmall?.copyWith(color: c.text2),
                                     ),
                                   ],
-                                ),
+                                  const SizedBox(height: Space.s2),
+                                  Text(
+                                    widget.facility.name,
+                                    style:
+                                        t.bodySmall?.copyWith(color: c.text2),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       if (errorMsg != null) ...[
@@ -319,21 +309,25 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       Container(
                         padding: const EdgeInsets.all(Space.s12),
                         decoration: BoxDecoration(
-                          color: c.surface1,
+                          color: c.primaryContainer,
                           borderRadius: Radii.md,
-                          border: Border.all(color: c.borderSubtle),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.info_outline, size: 18, color: c.brand),
+                            Icon(
+                              Icons.info_outline,
+                              size: 18,
+                              color: c.onPrimaryContainer,
+                            ),
                             const SizedBox(width: Space.s8),
                             Expanded(
                               child: Text(
                                 isAm
                                     ? 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።'
-                                    : 'Your request goes to ${widget.doctor.fullName}. It stays Pending until the doctor approves it.',
-                                style: t.bodySmall?.copyWith(color: c.text2),
+                                    : 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.',
+                                style: t.bodySmall
+                                    ?.copyWith(color: c.onPrimaryContainer),
                               ),
                             ),
                           ],

@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -89,204 +90,255 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     final code = _otpController.text;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const MediConnectLogo(size: 24),
-            const SizedBox(width: Space.s8),
-            Expanded(child: Text(s.verifyEmailTitle)),
-          ],
-        ),
-      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
             return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - edge * 2)
-                      .clamp(0.0, double.infinity),
-                ),
-                child: Form(
-                  key: _formKey,
+              padding: EdgeInsets.symmetric(
+                horizontal: edge,
+                vertical: Space.s20,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 448,
+                    minHeight: (constraints.maxHeight - Space.s40)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Form(
+                    key: _formKey,
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        LinearProgressIndicator(
-                          value: 1.0,
-                          backgroundColor: c.surface2,
-                          color: c.brand,
-                        ),
-                        const SizedBox(height: Space.s8),
-                        Text(
-                          s.isAm ? 'ደረጃ 2 ከ 2' : 'Step 2 of 2',
-                          style: t.labelSmall?.copyWith(color: c.text3),
-                          textAlign: TextAlign.end,
-                        ),
-                        const SizedBox(height: Space.s24),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(Space.s16),
-                            decoration: BoxDecoration(
-                              color: c.surface1,
-                              borderRadius: Radii.lg,
-                              border: Border.all(color: c.borderSubtle),
-                            ),
-                            child: Icon(
-                              Icons.mark_email_read_outlined,
-                              size: 32,
-                              color: c.brand,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: Space.s20),
-                        Text(
-                          s.verifyEmailTitle,
-                          style: t.headlineSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: Space.s8),
-                        Text(
-                          s.otpSentHint,
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: Space.s4),
-                        Text(
-                          widget.email,
-                          style: t.titleSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        AnimatedSwitcher(
-                          duration: AppMotion.fast,
-                          switchInCurve: AppMotion.ease,
-                          switchOutCurve: AppMotion.ease,
-                          child: widget.feedback != null
-                              ? Padding(
-                                  key: ValueKey(widget.feedback),
-                                  padding:
-                                      const EdgeInsets.only(top: Space.s16),
-                                  child: AuthFeedbackBanner(
-                                      message: widget.feedback!),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        const SizedBox(height: Space.s24),
-                        GestureDetector(
-                          onTap: () => _focusNode.requestFocus(),
-                          child: LayoutBuilder(
-                            builder: (context, boxConstraints) {
-                              final gap = Space.s8;
-                              final cellWidth =
-                                  ((boxConstraints.maxWidth - gap * 5) / 6)
-                                      .clamp(38.0, 56.0);
-                              return Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: List.generate(6, (index) {
-                                  final char = index < code.length
-                                      ? code[index]
-                                      : '';
-                                  final isCurrent = index == code.length &&
-                                      _focusNode.hasFocus;
-                                  return Padding(
-                                    padding: EdgeInsets.only(
-                                      right: index < 5 ? gap : 0,
-                                    ),
-                                    child: AnimatedContainer(
-                                      duration: AppMotion.fast,
-                                      curve: AppMotion.ease,
-                                      width: cellWidth,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: Space.s12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: c.surface1,
-                                        borderRadius: Radii.md,
-                                        border: Border.all(
-                                          color: isCurrent || char.isNotEmpty
-                                              ? c.brand
-                                              : c.borderSubtle,
-                                          width: isCurrent ? 2 : 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        char.isEmpty ? '·' : char,
-                                        textAlign: TextAlign.center,
-                                        style: t.titleLarge?.copyWith(
-                                          fontFeatures: AppType.tabular,
-                                          color: char.isEmpty
-                                              ? c.text3
-                                              : c.text1,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: Space.s12),
-                        TextFormField(
-                          controller: _otpController,
-                          focusNode: _focusNode,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: s.otpCodeLabel,
-                            prefixIcon: const Icon(Icons.pin_outlined),
-                          ),
-                          validator: (v) => (v == null || v.trim().length != 6)
-                              ? 'Enter the 6-digit code.'
-                              : null,
-                        ),
-                        const SizedBox(height: Space.s8),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: Space.s8,
+                        // Top bar matching Stitch otp_verification
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              _secondsRemaining > 0
-                                  ? (s.isAm
-                                      ? 'ኮዱ የሚያበቃው በ ${_formatCountdown(_secondsRemaining)}'
-                                      : 'Code expires in ${_formatCountdown(_secondsRemaining)}')
-                                  : (s.isAm
-                                      ? 'አዲስ ኮድ መላክ ይችላሉ'
-                                      : 'You can request a new code'),
-                              style: t.bodySmall?.copyWith(
-                                color: c.text2,
-                                fontFeatures: AppType.tabular,
+                            const MediConnectLogo(
+                              size: 24,
+                              borderRadius: Radii.full,
+                            ),
+                            const SizedBox(width: Space.s8),
+                            Text('MediConnect', style: t.titleSmall),
+                          ],
+                        ),
+                        const SizedBox(height: Space.s24),
+
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: c.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.mail_outline_rounded,
+                                  size: 28,
+                                  color: c.brand,
+                                ),
                               ),
                             ),
-                            TextButton(
-                              onPressed: isLoading ? null : _resend,
-                              child: Text(s.resendOtp),
+                            const SizedBox(height: Space.s16),
+                            Text(
+                              s.verifyEmailTitle,
+                              style: t.headlineSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: Space.s8),
+                            Text(
+                              s.isAm
+                                  ? 'ወደ ${widget.email} የተላከውን ባለ 6-አሃዝ ኮድ ያስገቡ።'
+                                  : 'Enter the 6-digit verification code sent via Email to ${widget.email}.',
+                              style: t.bodyMedium?.copyWith(color: c.text2),
+                              textAlign: TextAlign.center,
+                            ),
+                            AnimatedSwitcher(
+                              duration: AppMotion.fast,
+                              switchInCurve: AppMotion.ease,
+                              switchOutCurve: AppMotion.ease,
+                              child: widget.feedback != null
+                                  ? Padding(
+                                      key: ValueKey(widget.feedback),
+                                      padding:
+                                          const EdgeInsets.only(top: Space.s16),
+                                      child: AuthFeedbackBanner(
+                                        message: widget.feedback!,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            const SizedBox(height: Space.s20),
+
+                            StitchCard(
+                              padding: const EdgeInsets.all(Space.s20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    s.isAm
+                                        ? 'ባለ 6-አሃዝ የማረጋገጫ ኮድ'
+                                        : '6-digit verification code',
+                                    style: t.labelMedium,
+                                  ),
+                                  const SizedBox(height: Space.s12),
+                                  GestureDetector(
+                                    onTap: () => _focusNode.requestFocus(),
+                                    child: LayoutBuilder(
+                                      builder: (context, boxConstraints) {
+                                        const gap = Space.s8;
+                                        final boxWidth =
+                                            ((boxConstraints.maxWidth -
+                                                        gap * 5) /
+                                                    6)
+                                                .clamp(38.0, 52.0);
+                                        return Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: List.generate(6, (i) {
+                                            final char = i < code.length
+                                                ? code[i]
+                                                : '';
+                                            final active = i == code.length ||
+                                                (i == 5 && code.length == 6);
+                                            return AnimatedContainer(
+                                              duration: AppMotion.fast,
+                                              curve: AppMotion.ease,
+                                              width: boxWidth,
+                                              height: 52,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: c.surface1,
+                                                borderRadius: Radii.md,
+                                                border: Border.all(
+                                                  color: active ||
+                                                          char.isNotEmpty
+                                                      ? c.brand
+                                                      : c.borderSubtle,
+                                                  width: active ? 2 : 1,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                char.isEmpty ? '•' : char,
+                                                style: AppType.mono(
+                                                  context,
+                                                  color: char.isEmpty
+                                                      ? c.text3
+                                                      : c.text1,
+                                                ).copyWith(fontSize: 18),
+                                              ),
+                                            );
+                                          }),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  // Hidden input driving the 6 boxes
+                                  SizedBox(
+                                    height: 1,
+                                    child: Opacity(
+                                      opacity: 0,
+                                      child: TextFormField(
+                                        controller: _otpController,
+                                        focusNode: _focusNode,
+                                        autofocus: true,
+                                        keyboardType: TextInputType.number,
+                                        maxLength: 6,
+                                        onChanged: (v) {
+                                          setState(() {});
+                                          if (v.trim().length == 6 &&
+                                              !isLoading) {
+                                            _submit();
+                                          }
+                                        },
+                                        validator: (v) =>
+                                            (v == null || v.trim().length != 6)
+                                                ? 'Enter the 6-digit code.'
+                                                : null,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Space.s12,
+                                      vertical: Space.s8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.bg,
+                                      borderRadius: Radii.md,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.schedule_rounded,
+                                              size: 18,
+                                              color: c.brand,
+                                            ),
+                                            const SizedBox(width: Space.s8),
+                                            Text(
+                                              s.isAm
+                                                  ? 'ጊዜው ያልቃል ${_formatCountdown(_secondsRemaining)}'
+                                                  : 'Expires in ${_formatCountdown(_secondsRemaining)}',
+                                              style: t.bodySmall?.copyWith(
+                                                color: c.text2,
+                                                fontFeatures: AppType.tabular,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        TextButton(
+                                          onPressed: (isLoading ||
+                                                  _secondsRemaining > 0)
+                                              ? null
+                                              : _resend,
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(44, 36),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: Space.s8,
+                                            ),
+                                          ),
+                                          child: Text(s.resendOtp),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s20),
+                                  FilledButton(
+                                    onPressed: isLoading ? null : _submit,
+                                    child: isLoading
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: c.onBrand,
+                                            ),
+                                          )
+                                        : Text(s.verifyButton),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: Space.s20),
-                        FilledButton(
-                          onPressed: isLoading ? null : _submit,
-                          child: isLoading
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: c.onBrand,
-                                  ),
-                                )
-                              : Text(s.verifyButton),
-                        ),
+                        const SizedBox(height: Space.s24),
                       ],
                     ),
                   ),
                 ),
-              );
+              ),
+            );
           },
         ),
       ),

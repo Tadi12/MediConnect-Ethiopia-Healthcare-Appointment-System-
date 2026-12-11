@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/discovery_models.dart';
 import 'discovery_bloc.dart';
 
@@ -82,19 +82,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                     ],
                   ),
                 ),
-                IconButton(
+                StitchIconButton(
                   tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
                   onPressed: () => setState(() => _savedOnly = !_savedOnly),
-                  icon: Icon(
-                    _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
-                  ),
+                  icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
                 ),
-                IconButton(
+                const SizedBox(width: Space.s8),
+                StitchIconButton(
                   tooltip: _showMap ? 'List view' : 'Map view',
                   onPressed: () => setState(() => _showMap = !_showMap),
-                  icon: Icon(
-                    _showMap ? Icons.view_list_outlined : Icons.map_outlined,
-                  ),
+                  icon: _showMap ? Icons.view_list_outlined : Icons.map_outlined,
                 ),
               ],
             ),
@@ -140,36 +137,21 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: Space.s8),
-                      child: InkWell(
-                        borderRadius: Radii.md,
-                        onTap: () => setState(() => _typeFilter = filter),
-                        child: AnimatedContainer(
-                          duration: AppMotion.fast,
-                          curve: AppMotion.ease,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.s12,
-                            vertical: Space.s8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _typeFilter == filter
-                                ? c.selected
-                                : c.surface1,
-                            borderRadius: Radii.md,
-                            border: Border.all(
-                              color: _typeFilter == filter
-                                  ? c.brand
-                                  : c.borderSubtle,
-                            ),
-                          ),
-                          child: Text(
-                            filter,
-                            style: t.labelMedium?.copyWith(
-                              color: _typeFilter == filter
-                                  ? c.brand
-                                  : c.text2,
-                            ),
-                          ),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: _typeFilter == filter,
+                        onSelected: (_) => setState(() => _typeFilter = filter),
+                        selectedColor: c.brand,
+                        backgroundColor: c.surface1,
+                        labelStyle: t.labelMedium?.copyWith(
+                          color: _typeFilter == filter ? c.onBrand : c.text1,
                         ),
+                        shape: const StadiumBorder(),
+                        side: BorderSide(
+                          color:
+                              _typeFilter == filter ? c.brand : c.borderSubtle,
+                        ),
+                        showCheckmark: false,
                       ),
                     ),
                 ],
@@ -197,26 +179,23 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     double maxWidth,
   ) {
     if (state is DiscoveryLoading) {
-      return const Padding(
+      return const Column(
         key: ValueKey('loading'),
-        padding: EdgeInsets.symmetric(vertical: Space.s32),
-        child: Center(child: CircularProgressIndicator()),
+        children: [
+          StitchSkeletonCard(),
+          SizedBox(height: Space.s12),
+          StitchSkeletonCard(),
+        ],
       );
     }
     if (state is DiscoveryFailure) {
-      return Column(
+      return StitchErrorState(
         key: const ValueKey('failure'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AuthFeedbackBanner(message: state.message),
-          const SizedBox(height: Space.s12),
-          OutlinedButton(
-            onPressed: () => context
-                .read<DiscoveryBloc>()
-                .add(const DiscoveryLoadRequested()),
-            child: Text(isAm ? 'ዳግም ሞክር' : 'Retry'),
-          ),
-        ],
+        title: isAm ? 'ተቋማትን መጫን አልተቻለም' : 'Unable to load facilities',
+        message: state.message,
+        retryLabel: isAm ? 'ዳግም ሞክር' : 'Retry',
+        onRetry: () =>
+            context.read<DiscoveryBloc>().add(const DiscoveryLoadRequested()),
       );
     }
     if (state is! DiscoveryLoaded) {
@@ -259,21 +238,19 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final visibleFacilities = filtered;
 
     if (visibleFacilities.isEmpty) {
-      return Card(
+      return StitchEmptyState(
         key: const ValueKey('empty'),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.s16),
-          child: Text(
-            _savedOnly
-                ? (isAm
-                    ? 'ምንም የተቀመጡ ተቋማት የሉም።'
-                    : 'No saved facilities yet. Tap the bookmark icon on any facility to save it.')
-                : (isAm
-                    ? 'ምንም የተረጋገጡ ተቋማት አልተገኙም።'
-                    : 'No verified facilities match your search.'),
-            style: t.bodyMedium?.copyWith(color: c.text2),
-          ),
-        ),
+        icon: Icons.local_hospital_outlined,
+        title: _savedOnly
+            ? (isAm ? 'ምንም የተቀመጡ ተቋማት የሉም' : 'No saved facilities yet')
+            : (isAm ? 'ምንም ተቋማት አልተገኙም' : 'No facilities found'),
+        subtitle: _savedOnly
+            ? (isAm
+                ? 'ተቋምን ለማስቀመጥ የዕልባት ምልክቱን ይንኩ።'
+                : 'Tap the bookmark icon on any facility to save it.')
+            : (isAm
+                ? 'የፍለጋ ቃልዎን ወይም ማጣሪያውን ይቀይሩ።'
+                : 'Try clearing your search query or switching filters.'),
       );
     }
     if (_showMap) {

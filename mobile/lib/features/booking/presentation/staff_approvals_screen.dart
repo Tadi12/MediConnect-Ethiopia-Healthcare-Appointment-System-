@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../booking/data/booking_api_client.dart';
@@ -189,14 +190,10 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                     ],
                   ),
                 ),
-                Semantics(
-                  label: 'Refresh',
-                  button: true,
-                  child: IconButton(
-                    tooltip: 'Refresh',
-                    onPressed: _load,
-                    icon: const Icon(Icons.refresh_outlined),
-                  ),
+                StitchIconButton(
+                  tooltip: 'Refresh',
+                  onPressed: _load,
+                  icon: Icons.refresh_rounded,
                 ),
               ],
             ),
@@ -221,21 +218,21 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
               switchInCurve: AppMotion.ease,
               switchOutCurve: AppMotion.ease,
               child: _loading
-                  ? const Padding(
+                  ? const Column(
                       key: ValueKey('loading'),
-                      padding: EdgeInsets.symmetric(vertical: Space.s32),
-                      child: Center(child: CircularProgressIndicator()),
+                      children: [
+                        StitchSkeletonCard(),
+                        SizedBox(height: Space.s12),
+                        StitchSkeletonCard(),
+                      ],
                     )
                   : _items.isEmpty
-                      ? Card(
-                          key: const ValueKey('empty'),
-                          child: Padding(
-                            padding: const EdgeInsets.all(Space.s16),
-                            child: Text(
-                              'No pending approvals or checked-in visits.',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                            ),
-                          ),
+                      ? const StitchEmptyState(
+                          key: ValueKey('empty'),
+                          icon: Icons.inbox_outlined,
+                          title: 'No pending requests',
+                          subtitle:
+                              'No pending approvals or checked-in visits assigned to you.',
                         )
                       : Column(
                           key: ValueKey('items-${_items.length}'),
@@ -245,56 +242,63 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                                 (appt) => Padding(
                                   padding:
                                       const EdgeInsets.only(bottom: Space.s12),
-                                  child: Card(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(Space.s16),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.all(Space.s8),
-                                                decoration: BoxDecoration(
-                                                  color: c.bg,
-                                                  borderRadius: Radii.md,
-                                                  border: Border.all(
-                                                    color: c.borderSubtle,
+                                  child: StitchCard(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            StitchAvatar(
+                                              name: appt.patientName ??
+                                                  appt.referenceCode,
+                                              size: 44,
+                                            ),
+                                            const SizedBox(width: Space.s12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    appt.patientName ??
+                                                        appt.referenceCode,
+                                                    style: t.titleSmall,
                                                   ),
-                                                ),
-                                                child: Icon(
-                                                  Icons.person_outline,
-                                                  size: 20,
-                                                  color: c.brand,
-                                                ),
-                                              ),
-                                              const SizedBox(width: Space.s12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      appt.patientName ??
-                                                          appt.referenceCode,
-                                                      style: t.titleMedium,
-                                                    ),
-                                                    Text(
-                                                      '${appt.status} · ${appt.visitType} · ${appt.referenceCode}',
-                                                      style: t.labelSmall
-                                                          ?.copyWith(
-                                                        color: c.text3,
-                                                        fontFeatures:
-                                                            AppType.tabular,
+                                                  const SizedBox(
+                                                    height: Space.s2,
+                                                  ),
+                                                  Row(
+                                                    children: [
+                                                      StitchMonoBadge(
+                                                        text:
+                                                            appt.referenceCode,
                                                       ),
-                                                    ),
-                                                  ],
-                                                ),
+                                                      const SizedBox(
+                                                        width: Space.s8,
+                                                      ),
+                                                      Flexible(
+                                                        child: Text(
+                                                          appt.visitType,
+                                                          style: t.bodySmall
+                                                              ?.copyWith(
+                                                            color: c.text2,
+                                                          ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                            const SizedBox(width: Space.s8),
+                                            StitchStatusBadge.forStatus(
+                                              appt.status,
+                                            ),
+                                          ],
+                                        ),
                                           const SizedBox(height: Space.s12),
                           Text(
                             '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
@@ -344,7 +348,6 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                       ),
                     ),
                   ),
-                ),
                               )
                               .toList(),
                         ),

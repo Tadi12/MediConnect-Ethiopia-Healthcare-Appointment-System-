@@ -1,10 +1,11 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
@@ -272,73 +273,103 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     Widget buildProfileTab() => ListView(
           padding: const EdgeInsets.all(Space.s16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.session.user.email, style: t.titleMedium),
-                    const SizedBox(height: Space.s4),
-                    Text(
-                      '${widget.session.user.phoneE164} · ${widget.session.user.role.displayName}',
-                      style: t.bodyMedium?.copyWith(color: c.text2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (widget.session.user.role == UserRole.doctor) ...[
-              const SizedBox(height: Space.s16),
-              ListTile(
-                leading: const Icon(Icons.manage_accounts_outlined),
-                title: const Text('Edit doctor profile & picture'),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => DoctorProfileEditorScreen(
-                      accessToken: widget.session.accessToken,
-                      api: _doctorMgmtApi,
+            StitchCard(
+              child: Row(
+                children: [
+                  StitchAvatar(
+                    name: widget.session.user.email,
+                    size: 56,
+                  ),
+                  const SizedBox(width: Space.s16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.session.user.email, style: t.titleSmall),
+                        const SizedBox(height: Space.s4),
+                        Text(
+                          widget.session.user.phoneE164,
+                          style: t.bodySmall?.copyWith(
+                            color: c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
+                        const SizedBox(height: Space.s8),
+                        StitchStatusBadge(
+                          label: widget.session.user.role.displayName,
+                          tone: StitchBadgeTone.info,
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                ],
               ),
-              const Divider(),
-            ],
+            ),
             const SizedBox(height: Space.s16),
-            ListTile(
-              leading: const Icon(Icons.translate_outlined),
-              title: Text(s.languageLabel),
-              trailing: Text(
-                settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                style: t.bodyMedium?.copyWith(color: c.text2),
+            StitchCard(
+              padding: const EdgeInsets.symmetric(vertical: Space.s4),
+              child: Column(
+                children: [
+                  if (widget.session.user.role == UserRole.doctor) ...[
+                    ListTile(
+                      leading: const Icon(Icons.manage_accounts_outlined),
+                      title: const Text('Edit doctor profile & picture'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DoctorProfileEditorScreen(
+                            accessToken: widget.session.accessToken,
+                            api: _doctorMgmtApi,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
+                  ListTile(
+                    leading: const Icon(Icons.translate_outlined),
+                    title: Text(s.languageLabel),
+                    trailing: Text(
+                      settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
+                      style: t.labelMedium?.copyWith(color: c.brand),
+                    ),
+                    onTap: () =>
+                        context.read<AppSettingsCubit>().toggleLanguage(),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.event_outlined),
+                    title: Text(s.calendarLabel),
+                    trailing: Text(
+                      settings.calendar == CalendarPreference.gc
+                          ? 'Gregorian'
+                          : "Ge'ez",
+                      style: t.labelMedium?.copyWith(color: c.brand),
+                    ),
+                    onTap: () =>
+                        context.read<AppSettingsCubit>().toggleCalendar(),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.brightness_6_outlined),
+                    title: Text(s.themeLabel),
+                    trailing: Text(
+                      settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
+                      style: t.labelMedium?.copyWith(color: c.brand),
+                    ),
+                    onTap: () =>
+                        context.read<AppSettingsCubit>().toggleThemeMode(),
+                  ),
+                ],
               ),
-              onTap: () => context.read<AppSettingsCubit>().toggleLanguage(),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: Text(s.calendarLabel),
-              trailing: Text(
-                settings.calendar == CalendarPreference.gc
-                    ? 'Gregorian'
-                    : "Ge'ez",
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              onTap: () => context.read<AppSettingsCubit>().toggleCalendar(),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.brightness_6_outlined),
-              title: Text(s.themeLabel),
-              trailing: Text(
-                settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-              onTap: () => context.read<AppSettingsCubit>().toggleThemeMode(),
             ),
             const SizedBox(height: Space.s24),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: c.errorContainer,
+                foregroundColor: c.onErrorContainer,
+                side: BorderSide(color: c.danger),
+              ),
               onPressed: () =>
                   context.read<AuthBloc>().add(const AuthLogoutRequested()),
               icon: const Icon(Icons.logout_outlined),
@@ -529,13 +560,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ],
               ),
               actions: [
-                Semantics(
-                  label: _hasUnreadNotifications
-                      ? 'Notifications, unread'
-                      : 'Notifications',
-                  button: true,
-                  child: IconButton(
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.s8),
+                  child: StitchIconButton(
+                    icon: Icons.notifications_outlined,
                     tooltip: 'Notifications',
+                    showUnreadDot: _hasUnreadNotifications,
                     onPressed: () async {
                       await Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -547,25 +577,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                       );
                       _refreshUnreadNotifications();
                     },
-                    icon: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(Icons.notifications_outlined),
-                        if (_hasUnreadNotifications)
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: c.brand,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
                   ),
                 ),
               ],
@@ -574,17 +585,27 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               child: isExpanded
                   ? Row(
                       children: [
-                        NavigationRail(
-                          selectedIndex: activeIndex,
-                          onDestinationSelected: (i) =>
-                              setState(() => _selectedIndex = i),
-                          labelType: NavigationRailLabelType.all,
-                          destinations: destinations
-                              .map((d) => NavigationRailDestination(
-                                    icon: d.icon,
-                                    label: Text(d.label),
-                                  ))
-                              .toList(),
+                        Container(
+                          width: 240,
+                          color: c.surface1,
+                          padding: const EdgeInsets.all(Space.s12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = 0; i < destinations.length; i++)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.only(bottom: Space.s4),
+                                  child: ListTile(
+                                    selected: i == activeIndex,
+                                    leading: destinations[i].icon,
+                                    title: Text(destinations[i].label),
+                                    onTap: () =>
+                                        setState(() => _selectedIndex = i),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                         const VerticalDivider(width: 1),
                         Expanded(child: mainPane),

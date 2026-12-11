@@ -1,10 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.brand,
     required this.onBrand,
+    required this.brandNavy,
+    required this.brandCyan,
+    required this.secondary,
+    required this.onSecondary,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.secondaryContainer,
+    required this.onSecondaryContainer,
     required this.bg,
     required this.surface1,
     required this.surface2,
@@ -17,60 +25,102 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.text3,
     required this.selected,
     required this.danger,
+    required this.errorContainer,
+    required this.onErrorContainer,
     required this.success,
+    required this.successContainer,
+    required this.onSuccessContainer,
     required this.warning,
+    required this.warningContainer,
+    required this.onWarningContainer,
     required this.overlay,
     required this.scrim,
   });
 
   final Color brand, onBrand;
+  final Color brandNavy, brandCyan;
+  final Color secondary, onSecondary;
+  final Color primaryContainer, onPrimaryContainer;
+  final Color secondaryContainer, onSecondaryContainer;
   final Color bg, surface1, surface2, surface3;
   final Color borderSubtle, borderStrong, borderControl;
   final Color text1, text2, text3;
   final Color selected;
-  final Color danger, success, warning;
+  final Color danger, errorContainer, onErrorContainer;
+  final Color success, successContainer, onSuccessContainer;
+  final Color warning, warningContainer, onWarningContainer;
   final Color overlay, scrim;
 
+  // Google Stitch MediConnect Ethiopia Design System — Light Tokens
   static const light = AppColors(
-    brand: Color(0xFF0E7490),
+    brand: Color(0xFF1677C8),
     onBrand: Color(0xFFFFFFFF),
-    bg: Color(0xFFFFFFFF),
-    surface1: Color(0xFFF7F7F7),
-    surface2: Color(0xFFEEEEEE),
-    surface3: Color(0xFFE4E4E4),
-    borderSubtle: Color(0xFFE4E4E4),
-    borderStrong: Color(0xFFC4C4C4),
-    borderControl: Color(0xFF767676),
-    text1: Color(0xFF111111),
-    text2: Color(0xFF525252),
-    text3: Color(0xFF666666),
-    selected: Color(0xFFEBEBEB),
-    danger: Color(0xFFC81E1E),
-    success: Color(0xFF166534),
-    warning: Color(0xFF9A4A00),
-    overlay: Color(0x14111111),
-    scrim: Color(0x8C000000),
+    brandNavy: Color(0xFF0D3B82),
+    brandCyan: Color(0xFF00A6E3),
+    secondary: Color(0xFF14A89A),
+    onSecondary: Color(0xFF00201D),
+    primaryContainer: Color(0xFFEAF1FF),
+    onPrimaryContainer: Color(0xFF00325A),
+    secondaryContainer: Color(0xFFB3FFF3),
+    onSecondaryContainer: Color(0xFF003732),
+    bg: Color(0xFFF5F8FC),
+    surface1: Color(0xFFFFFFFF),
+    surface2: Color(0xFFEBF1FE),
+    surface3: Color(0xFFDCE3EF),
+    borderSubtle: Color(0xFFDCE3EF),
+    borderStrong: Color(0xFFA0AEC0),
+    borderControl: Color(0xFF717782),
+    text1: Color(0xFF172B4D),
+    text2: Color(0xFF414751),
+    text3: Color(0xFF717782),
+    selected: Color(0xFFEAF1FF),
+    danger: Color(0xFFBA1A1A),
+    errorContainer: Color(0xFFFFDAD6),
+    onErrorContainer: Color(0xFF410002),
+    success: Color(0xFF12883E),
+    successContainer: Color(0xFFC5FFC8),
+    onSuccessContainer: Color(0xFF002109),
+    warning: Color(0xFFB36206),
+    warningContainer: Color(0xFFFFEDE3),
+    onWarningContainer: Color(0xFF2F1500),
+    overlay: Color(0x1F172B4D),
+    scrim: Color(0x660B1526),
   );
 
+  // Google Stitch MediConnect Ethiopia Design System — Dark Tokens
   static const dark = AppColors(
-    brand: Color(0xFF22D3EE),
-    onBrand: Color(0xFF0A0A0A),
-    bg: Color(0xFF0A0A0A),
-    surface1: Color(0xFF141414),
-    surface2: Color(0xFF1E1E1E),
-    surface3: Color(0xFF282828),
-    borderSubtle: Color(0xFF262626),
-    borderStrong: Color(0xFF3D3D3D),
-    borderControl: Color(0xFF737373),
-    text1: Color(0xFFF5F5F5),
-    text2: Color(0xFFB3B3B3),
-    text3: Color(0xFF949494),
-    selected: Color(0xFF262626),
-    danger: Color(0xFFF87171),
-    success: Color(0xFF4ADE80),
-    warning: Color(0xFFFBBF24),
-    overlay: Color(0x14F5F5F5),
-    scrim: Color(0xB3000000),
+    brand: Color(0xFF68AFFF),
+    onBrand: Color(0xFF001C37),
+    brandNavy: Color(0xFF0D3B82),
+    brandCyan: Color(0xFF00A6E3),
+    secondary: Color(0xFF3BBEAF),
+    onSecondary: Color(0xFF00201D),
+    primaryContainer: Color(0xFF00487F),
+    onPrimaryContainer: Color(0xFFD2E4FF),
+    secondaryContainer: Color(0xFF005049),
+    onSecondaryContainer: Color(0xFFB3FFF3),
+    bg: Color(0xFF0B1526),
+    surface1: Color(0xFF151C25),
+    surface2: Color(0xFF2A313A),
+    surface3: Color(0xFF414751),
+    borderSubtle: Color(0xFF414751),
+    borderStrong: Color(0xFF64748B),
+    borderControl: Color(0xFF8A919D),
+    text1: Color(0xFFEDF0FF),
+    text2: Color(0xFFC0C7D3),
+    text3: Color(0xFF8A919D),
+    selected: Color(0xFF00487F),
+    danger: Color(0xFFCF6161),
+    errorContainer: Color(0xFF5C0005),
+    onErrorContainer: Color(0xFFFFDAD6),
+    success: Color(0xFF43C265),
+    successContainer: Color(0xFF003914),
+    onSuccessContainer: Color(0xFFC5FFC8),
+    warning: Color(0xFFFA9129),
+    warningContainer: Color(0xFF4A2300),
+    onWarningContainer: Color(0xFFFFEDE3),
+    overlay: Color(0x33000000),
+    scrim: Color(0xAA000000),
   );
 
   @override
@@ -83,6 +133,14 @@ class AppColors extends ThemeExtension<AppColors> {
     return AppColors(
       brand: l(brand, other.brand),
       onBrand: l(onBrand, other.onBrand),
+      brandNavy: l(brandNavy, other.brandNavy),
+      brandCyan: l(brandCyan, other.brandCyan),
+      secondary: l(secondary, other.secondary),
+      onSecondary: l(onSecondary, other.onSecondary),
+      primaryContainer: l(primaryContainer, other.primaryContainer),
+      onPrimaryContainer: l(onPrimaryContainer, other.onPrimaryContainer),
+      secondaryContainer: l(secondaryContainer, other.secondaryContainer),
+      onSecondaryContainer: l(onSecondaryContainer, other.onSecondaryContainer),
       bg: l(bg, other.bg),
       surface1: l(surface1, other.surface1),
       surface2: l(surface2, other.surface2),
@@ -95,8 +153,14 @@ class AppColors extends ThemeExtension<AppColors> {
       text3: l(text3, other.text3),
       selected: l(selected, other.selected),
       danger: l(danger, other.danger),
+      errorContainer: l(errorContainer, other.errorContainer),
+      onErrorContainer: l(onErrorContainer, other.onErrorContainer),
       success: l(success, other.success),
+      successContainer: l(successContainer, other.successContainer),
+      onSuccessContainer: l(onSuccessContainer, other.onSuccessContainer),
       warning: l(warning, other.warning),
+      warningContainer: l(warningContainer, other.warningContainer),
+      onWarningContainer: l(onWarningContainer, other.onWarningContainer),
       overlay: l(overlay, other.overlay),
       scrim: l(scrim, other.scrim),
     );
@@ -122,33 +186,57 @@ abstract final class Space {
 }
 
 abstract final class Radii {
-  static const double smValue = 8, mdValue = 12, lgValue = 16;
+  static const double smValue = 8,
+      mdValue = 12,
+      lgValue = 16,
+      xlValue = 24,
+      fullValue = 9999;
   static const sm = BorderRadius.all(Radius.circular(smValue));
   static const md = BorderRadius.all(Radius.circular(mdValue));
   static const lg = BorderRadius.all(Radius.circular(lgValue));
+  static const xl = BorderRadius.all(Radius.circular(xlValue));
+  static const full = BorderRadius.all(Radius.circular(fullValue));
 }
 
 abstract final class AppShadow {
+  // Subtle navy-tinted ambient shadow from Stitch design system
   static const s1 = [
-    BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(
+      color: Color(0x0F172B4D),
+      blurRadius: 16,
+      offset: Offset(0, 4),
+    ),
   ];
   static const s2 = [
     BoxShadow(
-      color: Color(0x2E000000),
-      blurRadius: 24,
-      offset: Offset(0, 8),
-      spreadRadius: -4,
+      color: Color(0x1F172B4D),
+      blurRadius: 32,
+      offset: Offset(0, 12),
     ),
   ];
 }
 
 abstract final class AppMotion {
-  static const ease = Cubic(0.16, 1, 0.3, 1);
-  static const fast = Duration(milliseconds: 150);
-  static const medium = Duration(milliseconds: 220);
+  static const ease = Cubic(0.2, 0, 0, 1);
+  static const stateChange = Duration(milliseconds: 120);
+  static const fast = Duration(milliseconds: 120);
+  static const medium = Duration(milliseconds: 240);
   static const slow = Duration(milliseconds: 400);
 }
 
 abstract final class AppType {
   static const tabular = [FontFeature.tabularFigures()];
+
+  static TextStyle mono(BuildContext context, {Color? color}) {
+    final c = context.colors;
+    return TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 14,
+      height: 20 / 14,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
+      fontFeatures: tabular,
+      color: color ?? c.onPrimaryContainer,
+    );
+  }
 }

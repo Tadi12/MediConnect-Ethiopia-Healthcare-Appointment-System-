@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/core/storage/secure_token_storage.dart';

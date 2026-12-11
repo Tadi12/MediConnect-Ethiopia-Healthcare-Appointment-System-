@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -25,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _rememberMe = true;
 
   @override
   void dispose() {
@@ -58,215 +60,264 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const MediConnectLogo(size: 24),
-            const SizedBox(width: Space.s8),
-            Expanded(child: Text(s.appTitle)),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: Space.s8),
-            child: _LanguageSegmentedToggle(
-              language: settings.language,
-              onChanged: (lang) {
-                if (settings.language != lang) {
-                  context.read<AppSettingsCubit>().toggleLanguage();
-                }
-              },
-            ),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
             return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - edge * 2)
-                      .clamp(0.0, double.infinity),
-                ),
-                child: Form(
-                  key: _formKey,
+              padding: EdgeInsets.symmetric(
+                horizontal: edge,
+                vertical: Space.s20,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 448,
+                    minHeight: (constraints.maxHeight - Space.s40)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Form(
+                    key: _formKey,
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(Space.s16),
-                          decoration: BoxDecoration(
-                            color: c.surface1,
-                            borderRadius: Radii.lg,
-                            border: Border.all(color: c.borderSubtle),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        // Top bar: Brand + Language Pill
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const MediConnectLogo(
+                                  size: 28,
+                                  borderRadius: Radii.full,
+                                ),
+                                const SizedBox(width: Space.s8),
+                                Text(
+                                  s.appTitle,
+                                  style: t.titleSmall,
+                                ),
+                              ],
+                            ),
+                            _LanguagePillToggle(
+                              language: settings.language,
+                              onChanged: (lang) {
+                                if (settings.language != lang) {
+                                  context
+                                      .read<AppSettingsCubit>()
+                                      .toggleLanguage();
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.s24),
+
+                        // Centered Logo + Headline + Form Card
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.borderSubtle),
+                                  boxShadow: AppShadow.s1,
+                                ),
+                                child: const MediConnectLogo(
+                                  size: 56,
+                                  borderRadius: Radii.full,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: Space.s12),
+                            Text(
+                              s.isAm ? 'እንኳን በደህና ተመለሱ' : 'Welcome back',
+                              style: t.headlineSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: Space.s4),
+                            Text(
+                              s.isAm
+                                  ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።'
+                                  : 'Sign in with your phone number or email to continue.',
+                              style: t.bodyMedium?.copyWith(color: c.text2),
+                              textAlign: TextAlign.center,
+                            ),
+                            AnimatedSwitcher(
+                              duration: AppMotion.fast,
+                              switchInCurve: AppMotion.ease,
+                              switchOutCurve: AppMotion.ease,
+                              child: feedbackMessage != null
+                                  ? Padding(
+                                      key: ValueKey(feedbackMessage),
+                                      padding:
+                                          const EdgeInsets.only(top: Space.s16),
+                                      child: AuthFeedbackBanner(
+                                        message: feedbackMessage,
+                                        isSuccess: feedbackSuccess,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            const SizedBox(height: Space.s20),
+
+                            // Stitch White Form Card
+                            StitchCard(
+                              padding: const EdgeInsets.all(Space.s16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const MediConnectLogo(
-                                    size: 48,
-                                    borderRadius: Radii.md,
+                                  Text(
+                                    s.emailOrPhoneLabel,
+                                    style: t.labelMedium,
                                   ),
-                                  const SizedBox(width: Space.s12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          s.isAm
-                                              ? 'በኢትዮጵያ የታመኑ ሐኪሞችን ይያዙ'
-                                              : 'Book trusted doctors across Ethiopia',
-                                          style: t.titleMedium,
-                                        ),
-                                        const SizedBox(height: Space.s2),
-                                        Text(
-                                          s.isAm
-                                              ? 'ሆስፒታሎችን ያግኙ፣ ሐኪም ይምረጡ እና በQR ቲኬት ይግቡ።'
-                                              : 'Find verified facilities, select a doctor, and check in with QR.',
-                                          style: t.bodySmall
-                                              ?.copyWith(color: c.text2),
-                                        ),
-                                      ],
+                                  const SizedBox(height: Space.s4),
+                                  TextFormField(
+                                    controller: _identifierController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      hintText: '+251 911 234 567',
+                                      prefixIcon: Icon(Icons.person_outline),
                                     ),
+                                    validator: (v) => (v == null ||
+                                            v.trim().isEmpty)
+                                        ? 'Enter your email or phone number.'
+                                        : null,
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  Text(
+                                    s.passwordLabel,
+                                    style: t.labelMedium,
+                                  ),
+                                  const SizedBox(height: Space.s4),
+                                  TextFormField(
+                                    controller: _passwordController,
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) => _submit(),
+                                    decoration: InputDecoration(
+                                      hintText: s.isAm
+                                          ? 'የይለፍ ቃልዎን ያስገቡ'
+                                          : 'Enter your password',
+                                      prefixIcon:
+                                          const Icon(Icons.lock_outline),
+                                      suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'Show password'
+                                            : 'Hide password',
+                                        onPressed: () => setState(
+                                          () => _obscurePassword =
+                                              !_obscurePassword,
+                                        ),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: (v) => (v == null || v.isEmpty)
+                                        ? 'Enter your password.'
+                                        : null,
+                                  ),
+                                  const SizedBox(height: Space.s12),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      InkWell(
+                                        borderRadius: Radii.sm,
+                                        onTap: () => setState(
+                                          () => _rememberMe = !_rememberMe,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: Checkbox(
+                                                value: _rememberMe,
+                                                onChanged: (v) => setState(
+                                                  () =>
+                                                      _rememberMe = v ?? true,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: Space.s8),
+                                            Text(
+                                              s.isAm
+                                                  ? 'አስታውሰኝ'
+                                                  : 'Remember me',
+                                              style: t.bodyMedium?.copyWith(
+                                                color: c.text2,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (widget.onForgotPassword != null)
+                                        TextButton(
+                                          onPressed: isLoading
+                                              ? null
+                                              : widget.onForgotPassword,
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: Space.s8,
+                                            ),
+                                            minimumSize: const Size(44, 36),
+                                          ),
+                                          child: Text(s.forgotPassword),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  FilledButton(
+                                    onPressed: isLoading ? null : _submit,
+                                    child: isLoading
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: c.onBrand,
+                                            ),
+                                          )
+                                        : Text(s.signIn),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: Space.s12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: Space.s12,
-                                  vertical: Space.s8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.bg,
-                                  borderRadius: Radii.md,
-                                  border: Border.all(color: c.borderSubtle),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.verified_outlined,
-                                      size: 18,
-                                      color: c.success,
-                                    ),
-                                    const SizedBox(width: Space.s8),
-                                    Expanded(
-                                      child: Text(
-                                        s.isAm
-                                            ? 'ቀጠሮ ተረጋግጧል · ፈጣን የQR መግቢያ'
-                                            : 'Appointment approved · Instant QR check-in',
-                                        style: t.labelMedium
-                                            ?.copyWith(color: c.text1),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: Space.s20),
-                        Text(s.signIn, style: t.headlineSmall),
-                        const SizedBox(height: Space.s8),
-                        Text(
-                          s.isAm
-                              ? 'ቀጠሮዎችዎን ለማስተዳደር በኢሜይልዎ ይግቡ።'
-                              : 'Sign in with your email address or phone number.',
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                        ),
-                        AnimatedSwitcher(
-                          duration: AppMotion.fast,
-                          switchInCurve: AppMotion.ease,
-                          switchOutCurve: AppMotion.ease,
-                          child: feedbackMessage != null
-                              ? Padding(
-                                  key: ValueKey(feedbackMessage),
-                                  padding:
-                                      const EdgeInsets.only(top: Space.s16),
-                                  child: AuthFeedbackBanner(
-                                    message: feedbackMessage,
-                                    isSuccess: feedbackSuccess,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        const SizedBox(height: Space.s24),
-                        TextFormField(
-                          controller: _identifierController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: s.emailOrPhoneLabel,
-                            prefixIcon: const Icon(Icons.person_outline),
-                          ),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Enter your email or phone number.'
-                              : null,
-                        ),
-                        const SizedBox(height: Space.s16),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: s.passwordLabel,
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
                             ),
-                          ),
-                          validator: (v) => (v == null || v.isEmpty)
-                              ? 'Enter your password.'
-                              : null,
+                          ],
                         ),
                         const SizedBox(height: Space.s24),
-                        FilledButton(
-                          onPressed: isLoading ? null : _submit,
-                          child: isLoading
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: c.onBrand,
-                                  ),
-                                )
-                              : Text(s.signIn),
+
+                        // Footer link
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              s.isAm
+                                  ? 'ለሜዲኮኔክት ኢትዮጵያ አዲስ ነዎት?'
+                                  : 'New to MediConnect Ethiopia?',
+                              style: t.bodyMedium?.copyWith(color: c.text2),
+                            ),
+                            TextButton(
+                              onPressed:
+                                  isLoading ? null : widget.onCreateAccount,
+                              child: Text(s.register),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: Space.s12),
-                        OutlinedButton(
-                          onPressed: isLoading ? null : widget.onCreateAccount,
-                          child: Text(s.noAccount),
-                        ),
-                        if (widget.onForgotPassword != null) ...[
-                          const SizedBox(height: Space.s8),
-                          TextButton(
-                            onPressed: isLoading ? null : widget.onForgotPassword,
-                            child: Text(s.forgotPassword),
-                          ),
-                        ],
                       ],
                     ),
                   ),
                 ),
-              );
+              ),
+            );
           },
         ),
       ),
@@ -274,8 +325,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LanguageSegmentedToggle extends StatelessWidget {
-  const _LanguageSegmentedToggle({
+class _LanguagePillToggle extends StatelessWidget {
+  const _LanguagePillToggle({
     required this.language,
     required this.onChanged,
   });
@@ -290,26 +341,27 @@ class _LanguageSegmentedToggle extends StatelessWidget {
     return Semantics(
       label: 'Switch language',
       child: Container(
-        padding: const EdgeInsets.all(Space.s2),
+        padding: const EdgeInsets.all(Space.s4),
         decoration: BoxDecoration(
           color: c.surface1,
-          borderRadius: Radii.md,
+          borderRadius: Radii.full,
           border: Border.all(color: c.borderSubtle),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _SegmentButton(
+            _PillSegment(
               label: 'EN',
               selected: language == AppLanguage.en,
               onTap: () => onChanged(AppLanguage.en),
-              textStyle: t.labelMedium,
+              textStyle: t.labelSmall,
             ),
-            _SegmentButton(
+            const SizedBox(width: Space.s2),
+            _PillSegment(
               label: 'አማ',
               selected: language == AppLanguage.am,
               onTap: () => onChanged(AppLanguage.am),
-              textStyle: t.labelMedium,
+              textStyle: t.labelSmall,
             ),
           ],
         ),
@@ -318,8 +370,8 @@ class _LanguageSegmentedToggle extends StatelessWidget {
   }
 }
 
-class _SegmentButton extends StatelessWidget {
-  const _SegmentButton({
+class _PillSegment extends StatelessWidget {
+  const _PillSegment({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -335,26 +387,24 @@ class _SegmentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return InkWell(
-      borderRadius: Radii.sm,
+      borderRadius: Radii.full,
       onTap: onTap,
       child: AnimatedContainer(
         duration: AppMotion.fast,
         curve: AppMotion.ease,
         padding: const EdgeInsets.symmetric(
-          horizontal: Space.s8,
+          horizontal: Space.s12,
           vertical: Space.s4,
         ),
         decoration: BoxDecoration(
-          color: selected ? c.bg : c.surface1,
-          borderRadius: Radii.sm,
-          border: Border.all(
-            color: selected ? c.brand : c.surface1,
-          ),
+          color: selected ? c.brand : Colors.transparent,
+          borderRadius: Radii.full,
         ),
         child: Text(
           label,
           style: textStyle?.copyWith(
-            color: selected ? c.brand : c.text2,
+            color: selected ? c.onBrand : c.text2,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

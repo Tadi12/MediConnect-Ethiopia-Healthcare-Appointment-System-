@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/booking_models.dart';
@@ -115,14 +116,10 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                     ],
                   ),
                 ),
-                Semantics(
-                  label: 'Refresh monitor',
-                  button: true,
-                  child: IconButton(
-                    tooltip: 'Refresh',
-                    onPressed: _load,
-                    icon: const Icon(Icons.refresh_outlined),
-                  ),
+                StitchIconButton(
+                  tooltip: 'Refresh',
+                  onPressed: _load,
+                  icon: Icons.refresh_rounded,
                 ),
               ],
             ),
@@ -130,19 +127,18 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
             Container(
               padding: const EdgeInsets.all(Space.s12),
               decoration: BoxDecoration(
-                color: c.surface1,
+                color: c.primaryContainer,
                 borderRadius: Radii.md,
-                border: Border.all(color: c.borderSubtle),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline, size: 18, color: c.brand),
+                  Icon(Icons.info_outline, size: 18, color: c.onPrimaryContainer),
                   const SizedBox(width: Space.s8),
                   Expanded(
                     child: Text(
                       'Monitoring only. Requests are approved or rejected by the assigned doctor.',
-                      style: t.bodySmall?.copyWith(color: c.text2),
+                      style: t.bodySmall?.copyWith(color: c.onPrimaryContainer),
                     ),
                   ),
                 ],

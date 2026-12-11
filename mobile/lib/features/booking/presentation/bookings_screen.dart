@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/booking_models.dart';
@@ -39,18 +40,232 @@ class _BookingsScreenState extends State<BookingsScreen> {
     'Missed',
   ];
 
-  Color _dotColor(AppColors c, String status) {
-    switch (status) {
-      case 'Confirmed':
-      case 'Checked-In':
-      case 'Completed':
-        return c.success;
-      case 'Pending':
-      case 'Approved':
-        return c.warning;
-      default:
-        return c.danger;
-    }
+  void _openDetailsSheet(BuildContext context, AppointmentItem appt) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    final isConfirmed = appt.status == 'Confirmed' ||
+        appt.status == 'Checked-In' ||
+        appt.status == 'Completed';
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: c.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xlValue)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.85,
+          maxChildSize: 0.95,
+          minChildSize: 0.5,
+          builder: (_, controller) => ListView(
+            controller: controller,
+            padding: const EdgeInsets.all(Space.s16),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  StitchIconButton(
+                    icon: Icons.close,
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                  Text('Appointment Details', style: t.titleMedium),
+                  const SizedBox(width: 44),
+                ],
+              ),
+              const SizedBox(height: Space.s16),
+
+              // Status & Reference Card
+              StitchCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        StitchStatusBadge.forStatus(appt.status),
+                        StitchMonoBadge(text: appt.referenceCode),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s12),
+                    Text(
+                      appt.status == 'Pending'
+                          ? 'Your appointment request has been sent to ${appt.doctorName ?? 'the doctor'}. You will receive a notification and QR ticket once reviewed.'
+                          : appt.status == 'Confirmed'
+                              ? 'Your appointment is confirmed. Show your QR ticket at the facility reception desk.'
+                              : 'Status: ${appt.status}.',
+                      style: t.bodyMedium?.copyWith(color: c.text2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.s12),
+
+              // Doctor & Facility Card
+              StitchCard(
+                child: Row(
+                  children: [
+                    StitchAvatar(
+                      name: appt.doctorName ?? 'Doctor',
+                      size: 48,
+                    ),
+                    const SizedBox(width: Space.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            appt.doctorName ?? 'Assigned doctor',
+                            style: t.titleSmall,
+                          ),
+                          if (appt.facilityName != null) ...[
+                            const SizedBox(height: Space.s2),
+                            Text(
+                              appt.facilityName!,
+                              style: t.bodyMedium?.copyWith(color: c.text2),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.s12),
+
+              // Visit Metadata
+              StitchCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Visit Information', style: t.titleSmall),
+                    const SizedBox(height: Space.s12),
+                    _DetailRow(
+                      label: 'Appointment Date',
+                      value: appt.appointmentDate,
+                    ),
+                    const SizedBox(height: Space.s8),
+                    _DetailRow(
+                      label: 'Time Slot',
+                      value: '${appt.startTime} - ${appt.endTime}',
+                    ),
+                    const SizedBox(height: Space.s8),
+                    _DetailRow(label: 'Visit Type', value: appt.visitType),
+                    if (appt.reasonForVisit != null &&
+                        appt.reasonForVisit!.isNotEmpty) ...[
+                      const SizedBox(height: Space.s12),
+                      Divider(color: c.borderSubtle, height: 1),
+                      const SizedBox(height: Space.s12),
+                      Text(
+                        'Clinical Reason',
+                        style: t.labelSmall?.copyWith(color: c.text2),
+                      ),
+                      const SizedBox(height: Space.s4),
+                      Text(appt.reasonForVisit!, style: t.bodyMedium),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.s12),
+
+              // Request Progress Timeline
+              StitchCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Request Progress', style: t.titleSmall),
+                    const SizedBox(height: Space.s12),
+                    _TimelineStep(
+                      icon: Icons.check_rounded,
+                      bg: c.successContainer,
+                      fg: c.onSuccessContainer,
+                      title: 'Request Submitted',
+                      subtitle: 'Sent to ${appt.doctorName ?? 'assigned doctor'}',
+                    ),
+                    const SizedBox(height: Space.s12),
+                    _TimelineStep(
+                      icon: isConfirmed
+                          ? Icons.check_rounded
+                          : Icons.schedule_rounded,
+                      bg: isConfirmed
+                          ? c.successContainer
+                          : c.warningContainer,
+                      fg: isConfirmed
+                          ? c.onSuccessContainer
+                          : c.onWarningContainer,
+                      title: 'Doctor Review',
+                      subtitle: isConfirmed
+                          ? 'Approved by ${appt.doctorName ?? 'doctor'}'
+                          : 'Waiting for ${appt.doctorName ?? 'doctor'} to approve',
+                    ),
+                    const SizedBox(height: Space.s12),
+                    _TimelineStep(
+                      icon: Icons.qr_code_2_rounded,
+                      bg: isConfirmed ? c.primaryContainer : c.surface2,
+                      fg: isConfirmed ? c.onPrimaryContainer : c.text2,
+                      title: 'QR Check-In Ticket',
+                      subtitle: isConfirmed
+                          ? 'Ready for reception check-in'
+                          : 'Issued automatically after approval',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.s16),
+
+              if (appt.status == 'Confirmed')
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    widget.onOpenTicket(appt);
+                  },
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: const Text('View QR Ticket'),
+                ),
+              if (appt.status == 'Pending' || appt.status == 'Confirmed') ...[
+                const SizedBox(height: Space.s8),
+                Row(
+                  children: [
+                    if (appt.status == 'Confirmed' &&
+                        widget.onRescheduleAppointment != null)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            widget.onRescheduleAppointment!(appt);
+                          },
+                          child: const Text('Reschedule'),
+                        ),
+                      ),
+                    if (appt.status == 'Confirmed' &&
+                        widget.onRescheduleAppointment != null)
+                      const SizedBox(width: Space.s8),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: c.errorContainer,
+                          foregroundColor: c.onErrorContainer,
+                          side: BorderSide(color: c.danger),
+                        ),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          widget.onCancelAppointment(appt);
+                        },
+                        child: const Text('Cancel Request'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _openReviewSheet(BuildContext context, AppointmentItem appt) {
@@ -68,7 +283,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           return Padding(
             padding: EdgeInsets.fromLTRB(
               Space.s16,
-              0,
+              Space.s16,
               Space.s16,
               Space.s16 +
                   MediaQuery.viewPaddingOf(ctx).bottom +
@@ -81,12 +296,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 children: [
                   Text('Rate your visit', style: t.titleLarge),
                   const SizedBox(height: Space.s8),
-                  Text(
-                    appt.referenceCode,
-                    style: t.bodyMedium?.copyWith(
-                      color: c.text2,
-                      fontFeatures: AppType.tabular,
-                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StitchMonoBadge(text: appt.referenceCode),
                   ),
                   const SizedBox(height: Space.s16),
                   Wrap(
@@ -137,7 +349,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAm = context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+    final isAm =
+        context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final state = context.watch<BookingBloc>().state;
@@ -152,25 +365,34 @@ class _BookingsScreenState extends State<BookingsScreen> {
           padding: EdgeInsets.all(edge),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    isAm ? 'የእኔ ቀጠሮዎች' : 'My appointments',
-                    style: t.headlineSmall,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAm ? 'የእኔ ቀጠሮዎች' : 'My Appointments',
+                        style: t.headlineSmall,
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        isAm
+                            ? 'ጥያቄዎችን፣ የተረጋገጡ ጉብኝቶችን እና QR ቲኬቶችን ይከታተሉ'
+                            : 'Track requests, confirmed visits & QR tickets',
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                      ),
+                    ],
                   ),
                 ),
-                Semantics(
-                  label: isAm ? 'አድስ' : 'Refresh',
-                  button: true,
-                  child: IconButton(
-                    tooltip: isAm ? 'አድስ' : 'Refresh',
-                    onPressed: widget.onRefresh,
-                    icon: const Icon(Icons.refresh_outlined),
-                  ),
+                StitchIconButton(
+                  icon: Icons.refresh_rounded,
+                  tooltip: isAm ? 'አድስ' : 'Refresh',
+                  onPressed: widget.onRefresh,
                 ),
               ],
             ),
-            const SizedBox(height: Space.s8),
+            const SizedBox(height: Space.s16),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -181,32 +403,21 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       : f;
                   return Padding(
                     padding: const EdgeInsets.only(right: Space.s8),
-                    child: InkWell(
-                      borderRadius: Radii.md,
-                      onTap: () => setState(() => _statusFilter = f),
-                      child: AnimatedContainer(
-                        duration: AppMotion.fast,
-                        curve: AppMotion.ease,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.s12,
-                          vertical: Space.s8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active ? c.selected : c.surface1,
-                          borderRadius: Radii.md,
-                          border: Border.all(
-                            color: active ? c.brand : c.borderSubtle,
-                            width: active ? 1.5 : 1,
-                          ),
-                        ),
-                        child: Text(
-                          label,
-                          style: t.bodySmall?.copyWith(
-                            color: active ? c.brand : c.text2,
-                            fontFeatures: AppType.tabular,
-                          ),
-                        ),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: active,
+                      onSelected: (_) => setState(() => _statusFilter = f),
+                      selectedColor: c.brand,
+                      backgroundColor: c.surface1,
+                      labelStyle: t.labelMedium?.copyWith(
+                        color: active ? c.onBrand : c.text1,
+                        fontFeatures: AppType.tabular,
                       ),
+                      shape: const StadiumBorder(),
+                      side: BorderSide(
+                        color: active ? c.brand : c.borderSubtle,
+                      ),
+                      showCheckmark: false,
                     ),
                   );
                 }).toList(),
@@ -217,28 +428,32 @@ class _BookingsScreenState extends State<BookingsScreen> {
               Container(
                 padding: const EdgeInsets.all(Space.s12),
                 decoration: BoxDecoration(
-                  color: c.surface1,
+                  color: c.warningContainer,
                   borderRadius: Radii.md,
-                  border: Border.all(color: c.borderSubtle),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.schedule_outlined, size: 18, color: c.warning),
+                    Icon(
+                      Icons.schedule_outlined,
+                      size: 18,
+                      color: c.onWarningContainer,
+                    ),
                     const SizedBox(width: Space.s8),
                     Expanded(
                       child: Text(
                         isAm
                             ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
                             : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
-                        style: t.bodySmall?.copyWith(color: c.text2),
+                        style: t.bodySmall
+                            ?.copyWith(color: c.onWarningContainer),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-            const SizedBox(height: Space.s12),
+            const SizedBox(height: Space.s16),
             AnimatedSwitcher(
               duration: AppMotion.fast,
               switchInCurve: AppMotion.ease,
@@ -259,16 +474,21 @@ class _BookingsScreenState extends State<BookingsScreen> {
     AppColors c,
   ) {
     if (state is BookingLoading) {
-      return const Padding(
+      return const Column(
         key: ValueKey('loading'),
-        padding: EdgeInsets.symmetric(vertical: Space.s32),
-        child: Center(child: CircularProgressIndicator()),
+        children: [
+          StitchSkeletonCard(),
+          SizedBox(height: Space.s12),
+          StitchSkeletonCard(),
+        ],
       );
     }
     if (state is BookingFailure) {
-      return AuthFeedbackBanner(
+      return StitchErrorState(
         key: ValueKey('error-${state.message}'),
+        title: isAm ? 'ቀጠሮዎችን መጫን አልተቻለም' : 'Could not load appointments',
         message: state.message,
+        onRetry: widget.onRefresh,
       );
     }
     if (state is! BookingLoaded) {
@@ -290,14 +510,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: Space.s12),
         ],
         if (visible.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.s16),
-              child: Text(
-                isAm ? 'እስካሁን ምንም ቀጠሮ የለም።' : 'No appointments in this view.',
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-            ),
+          StitchEmptyState(
+            icon: Icons.event_busy_outlined,
+            title: isAm ? 'እስካሁን ምንም ቀጠሮ የለም' : 'No appointments in this view',
+            subtitle: isAm
+                ? 'ሆስፒታል ወይም ሐኪም በመፈለግ አዲስ ቀጠሮ ይያዙ።'
+                : 'Search for a healthcare facility or doctor to request a new appointment.',
           )
         else
           for (final appt in visible)
@@ -306,7 +524,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               child: _AppointmentCard(
                 appt: appt,
                 isAm: isAm,
-                dotColor: _dotColor(c, appt.status),
+                onTapDetails: () => _openDetailsSheet(context, appt),
                 onOpenTicket: () => widget.onOpenTicket(appt),
                 onCancel: () => widget.onCancelAppointment(appt),
                 onReschedule: widget.onRescheduleAppointment != null
@@ -326,7 +544,7 @@ class _AppointmentCard extends StatelessWidget {
   const _AppointmentCard({
     required this.appt,
     required this.isAm,
-    required this.dotColor,
+    required this.onTapDetails,
     required this.onOpenTicket,
     required this.onCancel,
     this.onReschedule,
@@ -335,7 +553,7 @@ class _AppointmentCard extends StatelessWidget {
 
   final AppointmentItem appt;
   final bool isAm;
-  final Color dotColor;
+  final VoidCallback onTapDetails;
   final VoidCallback onOpenTicket;
   final VoidCallback onCancel;
   final VoidCallback? onReschedule;
@@ -346,152 +564,203 @@ class _AppointmentCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.s16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: Space.s12,
-              runSpacing: Space.s4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+    return StitchCard(
+      onTap: onTapDetails,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              StitchAvatar(
+                name: appt.doctorName ?? 'Doctor',
+                size: 48,
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                      ),
+                    Text(
+                      appt.doctorName ?? 'Assigned doctor',
+                      style: t.titleSmall,
                     ),
-                    const SizedBox(width: Space.s8),
-                    Text(appt.status, style: t.titleSmall),
+                    if (appt.facilityName != null) ...[
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        appt.facilityName!,
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                      ),
+                    ],
                   ],
                 ),
-                Text(
-                  appt.referenceCode,
-                  style: t.bodySmall?.copyWith(
-                    color: c.text3,
-                    fontFeatures: AppType.tabular,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.s8),
-            if (appt.doctorName != null || appt.facilityName != null) ...[
-              Text(
-                appt.doctorName ?? 'Assigned doctor',
-                style: t.titleMedium,
               ),
-              if (appt.facilityName != null) ...[
-                const SizedBox(height: Space.s2),
-                Text(
-                  appt.facilityName!,
-                  style: t.bodySmall?.copyWith(color: c.text2),
-                ),
-              ],
-              const SizedBox(height: Space.s8),
+              const SizedBox(width: Space.s8),
+              StitchStatusBadge.forStatus(appt.status),
             ],
-            Row(
+          ),
+          const SizedBox(height: Space.s12),
+
+          // Stitch 2-column Date & Reference ID container
+          Container(
+            padding: const EdgeInsets.all(Space.s12),
+            decoration: BoxDecoration(
+              color: c.bg,
+              borderRadius: Radii.md,
+              border: Border.all(color: c.borderSubtle),
+            ),
+            child: Row(
               children: [
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(Space.s8),
-                    decoration: BoxDecoration(
-                      color: c.bg,
-                      borderRadius: Radii.sm,
-                      border: Border.all(color: c.borderSubtle),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAm ? 'ቀን' : 'Date',
-                          style: t.labelSmall?.copyWith(color: c.text3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAm ? 'ቀን እና ሰዓት' : 'Date & Time',
+                        style: t.labelSmall?.copyWith(color: c.text2),
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        '${appt.appointmentDate} · ${appt.startTime}',
+                        style: t.labelMedium?.copyWith(
+                          fontFeatures: AppType.tabular,
                         ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          appt.appointmentDate,
-                          style: t.bodySmall?.copyWith(
-                            fontFeatures: AppType.tabular,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: Space.s8),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(Space.s8),
-                    decoration: BoxDecoration(
-                      color: c.bg,
-                      borderRadius: Radii.sm,
-                      border: Border.all(color: c.borderSubtle),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      isAm ? 'የማጣቀሻ ቁጥር' : 'Reference ID',
+                      style: t.labelSmall?.copyWith(color: c.text2),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAm ? 'ሰዓት' : 'Time',
-                          style: t.labelSmall?.copyWith(color: c.text3),
-                        ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          '${appt.startTime} - ${appt.endTime}',
-                          style: t.bodySmall?.copyWith(
-                            fontFeatures: AppType.tabular,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                    const SizedBox(height: Space.s2),
+                    StitchMonoBadge(text: appt.referenceCode),
+                  ],
                 ),
               ],
             ),
-            if (appt.reasonForVisit != null) ...[
-              const SizedBox(height: Space.s4),
-              Text(
-                appt.reasonForVisit!,
-                style: t.bodyMedium?.copyWith(color: c.text2),
-              ),
-            ],
-            const SizedBox(height: Space.s12),
-            Wrap(
-              spacing: Space.s8,
-              runSpacing: Space.s8,
-              children: [
-                if (appt.status == 'Confirmed')
-                  FilledButton.icon(
-                    onPressed: onOpenTicket,
-                    icon: const Icon(Icons.qr_code_outlined),
-                    label: Text(isAm ? 'QR ቲኬት' : 'View QR ticket'),
-                  ),
-                if (appt.status == 'Confirmed' && onReschedule != null)
-                  OutlinedButton(
-                    onPressed: onReschedule,
-                    child: Text(isAm ? 'ቀይር' : 'Reschedule'),
-                  ),
-                if (appt.status == 'Pending' || appt.status == 'Confirmed')
-                  OutlinedButton(
-                    onPressed: onCancel,
-                    child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
-                  ),
-                if (appt.status == 'Completed' && onReview != null)
-                  FilledButton.icon(
-                    onPressed: onReview,
-                    icon: const Icon(Icons.rate_review_outlined),
-                    label: const Text('Leave review'),
-                  ),
-              ],
+          ),
+
+          if (appt.status == 'Pending') ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              isAm
+                  ? 'በዶክተሩ እየተገመገመ ነው። ከተረጋገጠ በኋላ የQR ቲኬት ይሰጣል።'
+                  : 'Awaiting review by ${appt.doctorName ?? 'your doctor'}. Your QR ticket will be issued once approved.',
+              style: t.bodySmall?.copyWith(color: c.text2),
             ),
           ],
-        ),
+
+          const SizedBox(height: Space.s12),
+          Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            children: [
+              if (appt.status == 'Confirmed')
+                FilledButton.icon(
+                  onPressed: onOpenTicket,
+                  icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                  label: Text(isAm ? 'QR ቲኬት' : 'View QR Ticket'),
+                ),
+              OutlinedButton(
+                onPressed: onTapDetails,
+                child: Text(isAm ? 'ዝርዝር' : 'Details'),
+              ),
+              if (appt.status == 'Confirmed' && onReschedule != null)
+                OutlinedButton(
+                  onPressed: onReschedule,
+                  child: Text(isAm ? 'ቀይር' : 'Reschedule'),
+                ),
+              if (appt.status == 'Pending' || appt.status == 'Confirmed')
+                TextButton(
+                  onPressed: onCancel,
+                  style: TextButton.styleFrom(foregroundColor: c.danger),
+                  child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
+                ),
+              if (appt.status == 'Completed' && onReview != null)
+                FilledButton.icon(
+                  onPressed: onReview,
+                  icon: const Icon(Icons.rate_review_outlined, size: 18),
+                  label: const Text('Leave review'),
+                ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: t.bodyMedium?.copyWith(color: c.text2)),
+        const SizedBox(width: Space.s12),
+        Flexible(
+          child: Text(
+            value,
+            style: t.labelLarge,
+            textAlign: TextAlign.end,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TimelineStep extends StatelessWidget {
+  const _TimelineStep({
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color bg;
+  final Color fg;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 16, color: fg),
+        ),
+        const SizedBox(width: Space.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: t.labelLarge),
+              Text(subtitle, style: t.bodySmall?.copyWith(color: c.text2)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

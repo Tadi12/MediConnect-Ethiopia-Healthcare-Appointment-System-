@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/auth_api_client.dart';
 import 'widgets/auth_feedback_banner.dart';
@@ -22,6 +23,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
   final _otpController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _codeSent = false;
   bool _busy = false;
   bool _obscurePassword = true;
@@ -33,6 +35,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     _emailController.dispose();
     _otpController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -54,7 +57,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _codeSent = true;
-        _feedback = 'If an account exists, a 6-digit code was sent to $email.';
+        _feedback =
+            'If an account exists, a 6-digit code was sent to $email.';
         _feedbackSuccess = true;
       });
     } catch (e) {
@@ -77,6 +81,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       });
       return;
     }
+    if (_confirmPasswordController.text.isNotEmpty &&
+        _confirmPasswordController.text != _passwordController.text) {
+      setState(() {
+        _feedback = 'Passwords do not match.';
+        _feedbackSuccess = false;
+      });
+      return;
+    }
     setState(() {
       _busy = true;
       _feedback = null;
@@ -88,6 +100,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         newPassword: _passwordController.text,
       );
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password reset successful. Please sign in.'),
+        ),
+      );
       widget.onDone();
     } catch (e) {
       if (!mounted) return;
@@ -104,132 +121,263 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
             return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - edge * 2)
-                      .clamp(0.0, double.infinity),
-                ),
-                child: Column(
+              padding: EdgeInsets.symmetric(
+                horizontal: edge,
+                vertical: Space.s20,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 448,
+                    minHeight: (constraints.maxHeight - Space.s40)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: MediConnectLogo(
-                          size: 44,
-                          borderRadius: Radii.md,
-                        ),
+                      Row(
+                        children: [
+                          StitchIconButton(
+                            icon: Icons.arrow_back,
+                            tooltip: 'Back to Login',
+                            onPressed: _busy ? null : widget.onDone,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Space.s12),
-                      Text('Recover your account', style: t.headlineSmall),
-                      const SizedBox(height: Space.s8),
-                      Text(
-                        'We will send a 6-digit reset code to your verified email via Brevo.',
-                        style: t.bodyMedium?.copyWith(color: c.text2),
-                      ),
-                      AnimatedSwitcher(
-                        duration: AppMotion.fast,
-                        switchInCurve: AppMotion.ease,
-                        switchOutCurve: AppMotion.ease,
-                        child: _feedback != null
-                            ? Padding(
-                                key: ValueKey(_feedback),
-                                padding: const EdgeInsets.only(top: Space.s16),
-                                child: AuthFeedbackBanner(
-                                  message: _feedback!,
-                                  isSuccess: _feedbackSuccess,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      const SizedBox(height: Space.s20),
-                      TextField(
-                        controller: _emailController,
-                        enabled: !_codeSent,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email address',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                      ),
-                      AnimatedSize(
-                        duration: AppMotion.medium,
-                        curve: AppMotion.ease,
-                        child: _codeSent
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
+                      const SizedBox(height: Space.s24),
+
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.borderSubtle),
+                                boxShadow: AppShadow.s1,
+                              ),
+                              child: const MediConnectLogo(
+                                size: 56,
+                                borderRadius: Radii.full,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: Space.s12),
+                          Text(
+                            _codeSent ? 'Set new password' : 'Reset password',
+                            style: t.headlineSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: Space.s4),
+                          Text(
+                            _codeSent
+                                ? 'Create a strong password for ${_emailController.text.trim()}.'
+                                : 'Enter your registered email address and we will send a 6-digit verification code.',
+                            style: t.bodyMedium?.copyWith(color: c.text2),
+                            textAlign: TextAlign.center,
+                          ),
+                          AnimatedSwitcher(
+                            duration: AppMotion.fast,
+                            switchInCurve: AppMotion.ease,
+                            switchOutCurve: AppMotion.ease,
+                            child: _feedback != null
+                                ? Padding(
+                                    key: ValueKey(_feedback),
+                                    padding:
+                                        const EdgeInsets.only(top: Space.s16),
+                                    child: AuthFeedbackBanner(
+                                      message: _feedback!,
+                                      isSuccess: _feedbackSuccess,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          const SizedBox(height: Space.s20),
+
+                          StitchCard(
+                            padding: const EdgeInsets.all(Space.s16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (!_codeSent) ...[
+                                  Text('Email address', style: t.labelMedium),
+                                  const SizedBox(height: Space.s4),
+                                  TextField(
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: const InputDecoration(
+                                      hintText:
+                                          'selamawit.tesfaye@ethiomail.et',
+                                      prefixIcon: Icon(Icons.mail_outline),
+                                    ),
+                                  ),
                                   const SizedBox(height: Space.s16),
+                                  FilledButton(
+                                    onPressed: _busy ? null : _sendResetCode,
+                                    child: _busy
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: c.onBrand,
+                                            ),
+                                          )
+                                        : const Text('Send Reset Code'),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  Container(
+                                    padding: const EdgeInsets.all(Space.s12),
+                                    decoration: BoxDecoration(
+                                      color: c.primaryContainer,
+                                      borderRadius: Radii.md,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline,
+                                          size: 18,
+                                          color: c.onPrimaryContainer,
+                                        ),
+                                        const SizedBox(width: Space.s8),
+                                        Expanded(
+                                          child: Text(
+                                            'Check your inbox or spam folder. Your 6-digit verification code expires in 10 minutes.',
+                                            style: t.bodySmall?.copyWith(
+                                              color: c.onPrimaryContainer,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ] else ...[
+                                  Text(
+                                    '6-digit reset code',
+                                    style: t.labelMedium,
+                                  ),
+                                  const SizedBox(height: Space.s4),
                                   TextField(
                                     controller: _otpController,
                                     keyboardType: TextInputType.number,
                                     maxLength: 6,
                                     decoration: const InputDecoration(
-                                      labelText: '6-digit verification code',
+                                      hintText: '123456',
                                       prefixIcon: Icon(Icons.pin_outlined),
                                     ),
                                   ),
-                                  const SizedBox(height: Space.s16),
+                                  const SizedBox(height: Space.s12),
+                                  Text('New password', style: t.labelMedium),
+                                  const SizedBox(height: Space.s4),
                                   TextField(
                                     controller: _passwordController,
                                     obscureText: _obscurePassword,
                                     decoration: InputDecoration(
-                                      labelText: 'New password (min 8 chars)',
+                                      hintText: 'At least 8 characters',
                                       prefixIcon:
                                           const Icon(Icons.lock_outline),
                                       suffixIcon: IconButton(
-                                        tooltip: _obscurePassword
-                                            ? 'Show password'
-                                            : 'Hide password',
-                                        onPressed: () => setState(() =>
-                                            _obscurePassword =
-                                                !_obscurePassword),
+                                        onPressed: () => setState(
+                                          () => _obscurePassword =
+                                              !_obscurePassword,
+                                        ),
                                         icon: Icon(
                                           _obscurePassword
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
                                         ),
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(height: Space.s12),
+                                  Text(
+                                    'Confirm new password',
+                                    style: t.labelMedium,
+                                  ),
+                                  const SizedBox(height: Space.s4),
+                                  TextField(
+                                    controller: _confirmPasswordController,
+                                    obscureText: _obscurePassword,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Re-enter your new password',
+                                      prefixIcon: Icon(Icons.lock_outline),
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  Container(
+                                    padding: const EdgeInsets.all(Space.s12),
+                                    decoration: BoxDecoration(
+                                      color: c.primaryContainer,
+                                      borderRadius: Radii.md,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.verified_user_outlined,
+                                          size: 18,
+                                          color: c.onPrimaryContainer,
+                                        ),
+                                        const SizedBox(width: Space.s8),
+                                        Expanded(
+                                          child: Text(
+                                            'Use at least 8 characters with a mix of letters and numbers.',
+                                            style: t.bodySmall?.copyWith(
+                                              color: c.onPrimaryContainer,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                  FilledButton(
+                                    onPressed: _busy ? null : _resetPassword,
+                                    child: _busy
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: c.onBrand,
+                                            ),
+                                          )
+                                        : const Text('Update Password'),
+                                  ),
                                 ],
-                              )
-                            : const SizedBox.shrink(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: Space.s24),
-                      FilledButton(
-                        onPressed:
-                            _busy ? null : (_codeSent ? _resetPassword : _sendResetCode),
-                        child: _busy
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: c.onBrand,
-                                ),
-                              )
-                            : Text(
-                                _codeSent ? 'Update password' : 'Send reset code',
-                              ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      TextButton(
-                        onPressed: _busy ? null : widget.onDone,
-                        child: const Text('Back to sign in'),
+
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Remembered your password?',
+                            style: t.bodyMedium?.copyWith(color: c.text2),
+                          ),
+                          TextButton(
+                            onPressed: _busy ? null : widget.onDone,
+                            child: const Text('Back to Login'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              );
+              ),
+            );
           },
         ),
       ),

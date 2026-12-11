@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 abstract final class AppTheme {
@@ -6,30 +6,35 @@ abstract final class AppTheme {
   static final dark = _build(AppColors.dark, Brightness.dark);
 
   static const String _family = 'Inter';
-  static const String _headlineFamily = 'Manrope';
 
   static TextTheme _text(AppColors c) {
-    TextStyle s(double size, double lh, FontWeight w, [String family = _family]) =>
+    TextStyle s(
+      double size,
+      double lh,
+      FontWeight w, {
+      double letterSpacing = 0,
+    }) =>
         TextStyle(
-          fontFamily: family,
+          fontFamily: _family,
           fontSize: size,
           height: lh / size,
           fontWeight: w,
-          letterSpacing: 0,
+          letterSpacing: letterSpacing,
           color: c.text1,
         );
     return TextTheme(
-      displaySmall: s(32, 40, FontWeight.w500, _headlineFamily),
-      headlineSmall: s(24, 32, FontWeight.w500, _headlineFamily),
-      titleLarge: s(20, 28, FontWeight.w500, _headlineFamily),
-      titleMedium: s(18, 24, FontWeight.w500),
-      titleSmall: s(15, 20, FontWeight.w500),
+      displayLarge: s(36, 44, FontWeight.w700, letterSpacing: -0.5),
+      displaySmall: s(28, 36, FontWeight.w700, letterSpacing: -0.25),
+      headlineSmall: s(24, 32, FontWeight.w700, letterSpacing: -0.25),
+      titleLarge: s(20, 28, FontWeight.w600, letterSpacing: -0.15),
+      titleMedium: s(18, 24, FontWeight.w600),
+      titleSmall: s(16, 22, FontWeight.w600),
       bodyLarge: s(16, 24, FontWeight.w400),
-      bodyMedium: s(14, 20, FontWeight.w400),
+      bodyMedium: s(14, 21, FontWeight.w400),
       bodySmall: s(12, 16, FontWeight.w400),
-      labelLarge: s(15, 20, FontWeight.w500),
-      labelMedium: s(13, 16, FontWeight.w500),
-      labelSmall: s(12, 16, FontWeight.w500),
+      labelLarge: s(14, 20, FontWeight.w600, letterSpacing: 0.1),
+      labelMedium: s(12, 16, FontWeight.w600, letterSpacing: 0.2),
+      labelSmall: s(12, 16, FontWeight.w500, letterSpacing: 0.2),
     );
   }
 
@@ -39,20 +44,20 @@ abstract final class AppTheme {
       brightness: b,
       primary: c.brand,
       onPrimary: c.onBrand,
-      primaryContainer: c.surface2,
-      onPrimaryContainer: c.text1,
-      secondary: c.brand,
-      onSecondary: c.onBrand,
-      secondaryContainer: c.selected,
-      onSecondaryContainer: c.text1,
-      tertiary: c.brand,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondary: c.secondary,
+      onSecondary: c.onSecondary,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      tertiary: c.brandCyan,
       onTertiary: c.onBrand,
       tertiaryContainer: c.surface2,
       onTertiaryContainer: c.text1,
       error: c.danger,
-      onError: c.bg,
-      errorContainer: c.surface1,
-      onErrorContainer: c.danger,
+      onError: c.onBrand,
+      errorContainer: c.errorContainer,
+      onErrorContainer: c.onErrorContainer,
       surface: c.bg,
       onSurface: c.text1,
       onSurfaceVariant: c.text2,
@@ -65,7 +70,7 @@ abstract final class AppTheme {
       surfaceContainerHighest: c.surface3,
       outline: c.borderControl,
       outlineVariant: c.borderSubtle,
-      shadow: Colors.black,
+      shadow: const Color(0xFF172B4D),
       scrim: c.scrim,
       inverseSurface: c.text1,
       onInverseSurface: c.bg,
@@ -122,13 +127,13 @@ abstract final class AppTheme {
           vertical: Space.s12,
         ),
         constraints: const BoxConstraints(minHeight: 48),
-        hintStyle: text.bodyLarge?.copyWith(color: c.text3),
-        labelStyle: text.bodyLarge?.copyWith(color: c.text2),
-        floatingLabelStyle: text.bodyMedium?.copyWith(color: c.text2),
+        hintStyle: text.bodyMedium?.copyWith(color: c.text3),
+        labelStyle: text.labelLarge?.copyWith(color: c.text1),
+        floatingLabelStyle: text.labelMedium?.copyWith(color: c.brand),
         helperStyle: text.bodySmall?.copyWith(color: c.text2),
         errorStyle: text.bodySmall?.copyWith(color: c.danger),
-        border: field(c.borderControl),
-        enabledBorder: field(c.borderControl),
+        border: field(c.borderSubtle),
+        enabledBorder: field(c.borderSubtle),
         focusedBorder: field(c.brand, 1.5),
         errorBorder: field(c.danger),
         focusedErrorBorder: field(c.danger, 1.5),
@@ -150,7 +155,8 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: c.text1,
-          side: BorderSide(color: c.borderStrong),
+          backgroundColor: c.surface1,
+          side: BorderSide(color: c.borderSubtle),
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: Space.s20),
           shape: controlShape,
@@ -159,31 +165,42 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: c.text1,
-          minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s16),
+          foregroundColor: c.brand,
+          minimumSize: const Size(48, 44),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
           shape: controlShape,
           textStyle: text.labelLarge,
         ),
       ),
-      iconTheme: IconThemeData(color: c.text2, size: 24),
+      iconTheme: IconThemeData(color: c.text2, size: 22),
       listTileTheme: ListTileThemeData(
         iconColor: c.text2,
         textColor: c.text1,
-        selectedColor: c.text1,
-        selectedTileColor: c.selected,
+        selectedColor: c.onPrimaryContainer,
+        selectedTileColor: c.primaryContainer,
         contentPadding: const EdgeInsets.symmetric(horizontal: Space.s16),
         minVerticalPadding: Space.s12,
         shape: controlShape,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: c.bg,
+        backgroundColor: c.surface1,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 64,
-        indicatorColor: c.selected,
-        labelTextStyle:
-            WidgetStatePropertyAll(text.labelSmall?.copyWith(color: c.text2)),
+        height: 68,
+        indicatorColor: c.primaryContainer,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: active ? c.brand : c.text3,
+            size: 22,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return (active ? text.labelMedium : text.labelSmall)?.copyWith(
+            color: active ? c.brand : c.text3,
+          );
+        }),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: c.brand,

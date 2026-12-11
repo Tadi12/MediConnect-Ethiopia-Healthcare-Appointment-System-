@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/checkin_api_client.dart';
@@ -123,18 +124,22 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   Container(
                     padding: const EdgeInsets.all(Space.s12),
                     decoration: BoxDecoration(
-                      color: c.surface1,
+                      color: c.primaryContainer,
                       borderRadius: Radii.md,
-                      border: Border.all(color: c.borderSubtle),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.verified_user_outlined, size: 18, color: c.brand),
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 18,
+                          color: c.onPrimaryContainer,
+                        ),
                         const SizedBox(width: Space.s8),
                         Expanded(
                           child: Text(
                             'Check-in only · receptionists cannot approve or reject requests',
-                            style: t.labelSmall?.copyWith(color: c.text2),
+                            style: t.labelSmall
+                                ?.copyWith(color: c.onPrimaryContainer),
                           ),
                         ),
                       ],
@@ -254,10 +259,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   ),
             if (_verifiedAppointmentId != null) ...[
               const SizedBox(height: Space.s16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Column(
+              StitchCard(
+                borderColor: c.success,
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
@@ -294,7 +298,6 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     ],
                   ),
                 ),
-              ),
             ],
             const SizedBox(height: Space.s24),
             Text('Manual fallback', style: t.titleMedium),

@@ -1,0 +1,497 @@
+import 'package:material_ui/material_ui.dart';
+import 'tokens.dart';
+
+/// Semantic tonal status badge matching Stitch `badge-status-*` components.
+enum StitchBadgeTone { success, warning, error, info, neutral, teal }
+
+class StitchStatusBadge extends StatelessWidget {
+  const StitchStatusBadge({
+    super.key,
+    required this.label,
+    required this.tone,
+    this.showDot = true,
+  });
+
+  final String label;
+  final StitchBadgeTone tone;
+  final bool showDot;
+
+  factory StitchStatusBadge.forStatus(String status) {
+    switch (status.toUpperCase()) {
+      case 'CONFIRMED':
+      case 'VERIFIED':
+      case 'ACTIVE':
+      case 'APPROVED':
+        return StitchStatusBadge(
+          label: _prettyStatus(status),
+          tone: StitchBadgeTone.success,
+        );
+      case 'CHECKED_IN':
+      case 'COMPLETED':
+        return StitchStatusBadge(
+          label: _prettyStatus(status),
+          tone: StitchBadgeTone.teal,
+        );
+      case 'PENDING':
+      case 'REQUESTED':
+        return StitchStatusBadge(
+          label: _prettyStatus(status),
+          tone: StitchBadgeTone.warning,
+        );
+      case 'CANCELLED':
+      case 'REJECTED':
+      case 'EXPIRED':
+      case 'NO_SHOW':
+      case 'SUSPENDED':
+      case 'INACTIVE':
+        return StitchStatusBadge(
+          label: _prettyStatus(status),
+          tone: StitchBadgeTone.error,
+        );
+      default:
+        return StitchStatusBadge(
+          label: _prettyStatus(status),
+          tone: StitchBadgeTone.info,
+        );
+    }
+  }
+
+  static String _prettyStatus(String raw) {
+    final lower = raw.replaceAll('_', ' ').toLowerCase();
+    if (lower.isEmpty) return raw;
+    return lower
+        .split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    final (Color bg, Color fg, Color dot) = switch (tone) {
+      StitchBadgeTone.success => (
+          c.successContainer,
+          c.onSuccessContainer,
+          c.success,
+        ),
+      StitchBadgeTone.warning => (
+          c.warningContainer,
+          c.onWarningContainer,
+          c.warning,
+        ),
+      StitchBadgeTone.error => (
+          c.errorContainer,
+          c.onErrorContainer,
+          c.danger,
+        ),
+      StitchBadgeTone.teal => (
+          c.secondaryContainer,
+          c.onSecondaryContainer,
+          c.secondary,
+        ),
+      StitchBadgeTone.info => (
+          c.primaryContainer,
+          c.onPrimaryContainer,
+          c.brand,
+        ),
+      StitchBadgeTone.neutral => (
+          c.surface2,
+          c.text2,
+          c.text3,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s12,
+        vertical: Space.s4,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: Radii.full,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showDot) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: t.labelMedium?.copyWith(color: fg),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Monospace reference/ID pill matching Stitch `typography-mono` (`MC-2026-8492`).
+class StitchMonoBadge extends StatelessWidget {
+  const StitchMonoBadge({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s8,
+        vertical: Space.s4,
+      ),
+      decoration: BoxDecoration(
+        color: c.primaryContainer,
+        borderRadius: Radii.sm,
+      ),
+      child: Text(
+        text,
+        style: AppType.mono(context),
+      ),
+    );
+  }
+}
+
+/// Elevated white surface card matching Stitch `card-elevated` / `card-action`.
+class StitchCard extends StatelessWidget {
+  const StitchCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.s16),
+    this.onTap,
+    this.color,
+    this.borderColor,
+    this.borderRadius,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color? color;
+  final Color? borderColor;
+  final BorderRadius? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = borderRadius ?? Radii.lg;
+    final box = Container(
+      decoration: BoxDecoration(
+        color: color ?? c.surface1,
+        borderRadius: radius,
+        border: Border.all(color: borderColor ?? c.borderSubtle),
+        boxShadow: AppShadow.s1,
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+    if (onTap == null) return box;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: box,
+      ),
+    );
+  }
+}
+
+/// Circular initials avatar matching Stitch header & doctor/patient cards.
+class StitchAvatar extends StatelessWidget {
+  const StitchAvatar({
+    super.key,
+    required this.name,
+    this.size = 44,
+    this.backgroundColor,
+    this.foregroundColor,
+  });
+
+  final String name;
+  final double size;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+
+  String get _initials {
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts[0][0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: backgroundColor ?? c.primaryContainer,
+        shape: BoxShape.circle,
+        border: Border.all(color: c.borderSubtle),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        _initials,
+        style: t.labelLarge?.copyWith(
+          color: foregroundColor ?? c.onPrimaryContainer,
+          fontSize: size * 0.34,
+        ),
+      ),
+    );
+  }
+}
+
+/// Circular icon button (`44x44`) matching Stitch `button-icon`.
+class StitchIconButton extends StatelessWidget {
+  const StitchIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.showUnreadDot = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool showUnreadDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: Radii.full,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: c.surface1,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.borderSubtle),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 22, color: c.text1),
+              if (showUnreadDot)
+                Positioned(
+                  top: 9,
+                  right: 9,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: c.secondary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.surface1, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Empty state card matching Stitch `empty_states_mediconnect_ethiopia`.
+class StitchEmptyState extends StatelessWidget {
+  const StitchEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return StitchCard(
+      padding: const EdgeInsets.all(Space.s24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: c.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 28, color: c.brand),
+          ),
+          const SizedBox(height: Space.s16),
+          Text(title, style: t.titleSmall, textAlign: TextAlign.center),
+          const SizedBox(height: Space.s8),
+          Text(
+            subtitle,
+            style: t.bodyMedium?.copyWith(color: c.text2),
+            textAlign: TextAlign.center,
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: Space.s16),
+            FilledButton(
+              onPressed: onAction,
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Error / offline state card matching Stitch `error_offline_states`.
+class StitchErrorState extends StatelessWidget {
+  const StitchErrorState({
+    super.key,
+    required this.title,
+    required this.message,
+    this.retryLabel = 'Try Again',
+    this.onRetry,
+    this.icon = Icons.error_outline_rounded,
+  });
+
+  final String title;
+  final String message;
+  final String retryLabel;
+  final VoidCallback? onRetry;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return StitchCard(
+      borderColor: c.danger.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(Space.s24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: c.errorContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 28, color: c.danger),
+          ),
+          const SizedBox(height: Space.s16),
+          Text(title, style: t.titleSmall, textAlign: TextAlign.center),
+          const SizedBox(height: Space.s8),
+          Text(
+            message,
+            style: t.bodyMedium?.copyWith(color: c.text2),
+            textAlign: TextAlign.center,
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: Space.s16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(retryLabel),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Loading skeleton card matching Stitch `loading_skeleton_state`.
+class StitchSkeletonCard extends StatelessWidget {
+  const StitchSkeletonCard({super.key, this.height = 112});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(Space.s16),
+      decoration: BoxDecoration(
+        color: c.surface1,
+        borderRadius: Radii.lg,
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 14,
+                      width: 150,
+                      decoration: BoxDecoration(
+                        color: c.surface2,
+                        borderRadius: Radii.sm,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Container(
+                      height: 12,
+                      width: 100,
+                      decoration: BoxDecoration(
+                        color: c.surface2,
+                        borderRadius: Radii.sm,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Container(
+            height: 14,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: Radii.sm,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

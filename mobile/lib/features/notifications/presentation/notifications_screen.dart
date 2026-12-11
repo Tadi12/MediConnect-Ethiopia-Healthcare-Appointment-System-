@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
-import '../../../design/mediconnect_logo.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/notification_api_client.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -26,6 +25,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<NotificationItem> _items = [];
   bool _loading = true;
   String? _error;
+  bool _unreadOnly = false;
 
   @override
   void initState() {
@@ -86,6 +86,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (_) {}
   }
 
+  Future<void> _markAllRead() async {
+    for (final item in _items.where((n) => !n.isRead).toList()) {
+      await _markRead(item);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAm =
@@ -93,139 +99,207 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const MediConnectLogo(size: 24),
-            const SizedBox(width: Space.s8),
-            Expanded(child: Text(isAm ? 'ማሳወቂያዎች' : 'Notifications')),
-          ],
-        ),
-        actions: [
-          Semantics(
-            label: 'Refresh notifications',
-            button: true,
-            child: IconButton(
-              tooltip: 'Refresh',
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_outlined),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            return AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.ease,
-              switchOutCurve: AppMotion.ease,
-              child: _buildBody(edge, isAm, t, c),
-            );
-          },
-        ),
-      ),
-    );
-  }
+    final unreadCount = _items.where((n) => !n.isRead).length;
+    final visible = _unreadOnly
+        ? _items.where((n) => !n.isRead).toList()
+        : _items;
 
-  Widget _buildBody(double edge, bool isAm, TextTheme t, AppColors c) {
-    if (_loading) {
-      return const Center(
-        key: ValueKey('loading'),
-        child: CircularProgressIndicator(),
-      );
-    }
-    if (_error != null) {
-      return Center(
-        key: ValueKey('error-$_error'),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Padding(
-            padding: EdgeInsets.all(edge),
-            child: AuthFeedbackBanner(message: _error!),
-          ),
-        ),
-      );
-    }
-    if (_items.isEmpty) {
-      return ListView(
-        key: const ValueKey('empty'),
-        padding: EdgeInsets.all(edge),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Text(
-                    isAm ? 'ምንም ማሳወቂያ የለም።' : 'No notifications yet.',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
+    return Scaffold(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.all(Space.s16),
+            children: [
+              // Stitch Header
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                          style: t.headlineSmall,
+                        ),
+                        const SizedBox(height: Space.s2),
+                        Text(
+                          isAm
+                              ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
+                              : 'Appointment updates & clinic reminders',
+                          style: t.bodyMedium?.copyWith(color: c.text2),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (unreadCount > 0)
+                    TextButton(
+                      onPressed: _markAllRead,
+                      child: Text(isAm ? 'ሁሉንም አንብብ' : 'Mark all read'),
+                    ),
+                ],
               ),
-            ),
-          ),
-        ],
-      );
-    }
-    return ListView.separated(
-      key: ValueKey('list-${_items.length}'),
-      padding: EdgeInsets.all(edge),
-      itemCount: _items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: Space.s12),
-      itemBuilder: (context, i) {
-        final item = _items[i];
-        final title = isAm ? item.titleAm : item.titleEn;
-        final body = isAm ? item.bodyAm : item.bodyEn;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Card(
-              child: InkWell(
-                borderRadius: Radii.lg,
-                onTap: () => _markRead(item),
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+              const SizedBox(height: Space.s16),
+
+              // Filter Chips matching Stitch notifications/code.html
+              Wrap(
+                spacing: Space.s8,
+                runSpacing: Space.s8,
+                children: [
+                  ChoiceChip(
+                    label: Text(
+                      isAm
+                          ? 'ሁሉም (${_items.length})'
+                          : 'All (${_items.length})',
+                    ),
+                    selected: !_unreadOnly,
+                    onSelected: (_) => setState(() => _unreadOnly = false),
+                    selectedColor: c.brand,
+                    labelStyle: t.labelMedium?.copyWith(
+                      color: !_unreadOnly ? c.onBrand : c.text1,
+                    ),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: !_unreadOnly ? c.brand : c.borderSubtle,
+                    ),
+                    showCheckmark: false,
+                  ),
+                  ChoiceChip(
+                    label: Text(
+                      isAm
+                          ? 'ያልተነበቡ ($unreadCount)'
+                          : 'Unread ($unreadCount)',
+                    ),
+                    selected: _unreadOnly,
+                    onSelected: (_) => setState(() => _unreadOnly = true),
+                    selectedColor: c.brand,
+                    labelStyle: t.labelMedium?.copyWith(
+                      color: _unreadOnly ? c.onBrand : c.text1,
+                    ),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: _unreadOnly ? c.brand : c.borderSubtle,
+                    ),
+                    showCheckmark: false,
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s16),
+
+              if (_loading)
+                const Column(
+                  children: [
+                    StitchSkeletonCard(),
+                    SizedBox(height: Space.s12),
+                    StitchSkeletonCard(),
+                    SizedBox(height: Space.s12),
+                    StitchSkeletonCard(),
+                  ],
+                )
+              else if (_error != null)
+                StitchErrorState(
+                  title: isAm ? 'መጫን አልተቻለም' : 'Unable to load notifications',
+                  message: _error!,
+                  onRetry: _load,
+                )
+              else if (visible.isEmpty)
+                StitchEmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: isAm ? 'ምንም ማሳወቂያ የለም' : 'No notifications yet',
+                  subtitle: isAm
+                      ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።'
+                      : 'Appointment approvals, reminders, and updates will appear here.',
+                )
+              else
+                ...visible.map((item) {
+                  final title = isAm ? item.titleAm : item.titleEn;
+                  final body = isAm ? item.bodyAm : item.bodyEn;
+                  final isConfirmed =
+                      title.toLowerCase().contains('confirm') ||
+                          title.toLowerCase().contains('approv');
+                  final isPending =
+                      title.toLowerCase().contains('request') ||
+                          title.toLowerCase().contains('pending');
+                  final iconBg = isConfirmed
+                      ? c.successContainer
+                      : isPending
+                          ? c.warningContainer
+                          : c.primaryContainer;
+                  final iconFg = isConfirmed
+                      ? c.success
+                      : isPending
+                          ? c.warning
+                          : c.brand;
+                  final iconData = isConfirmed
+                      ? Icons.check_circle_outline_rounded
+                      : isPending
+                          ? Icons.hourglass_top_rounded
+                          : Icons.notifications_outlined;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s12),
+                    child: StitchCard(
+                      onTap: () => _markRead(item),
+                      borderColor: item.isRead
+                          ? c.borderSubtle
+                          : c.brand.withValues(alpha: 0.45),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (!item.isRead) ...[
-                            Semantics(
-                              label: 'Unread',
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: c.brand,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: iconBg,
+                              borderRadius: Radii.md,
                             ),
-                            const SizedBox(width: Space.s8),
-                          ],
+                            child: Icon(iconData, color: iconFg, size: 22),
+                          ),
+                          const SizedBox(width: Space.s12),
                           Expanded(
-                            child: Text(title, style: t.titleSmall),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        title,
+                                        style: t.titleSmall,
+                                      ),
+                                    ),
+                                    if (!item.isRead)
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(
+                                          left: Space.s8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: c.secondary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: Space.s4),
+                                Text(
+                                  body,
+                                  style: t.bodyMedium?.copyWith(color: c.text2),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        body,
-                        style: t.bodyMedium?.copyWith(color: c.text2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+                    ),
+                  );
+                }),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
