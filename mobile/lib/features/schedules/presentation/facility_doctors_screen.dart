@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/doctor_management_api_client.dart';
+import '../data/schedule_api_client.dart';
+import 'doctor_schedule_screen.dart';
 
 class FacilityDoctorsScreen extends StatefulWidget {
   const FacilityDoctorsScreen({
@@ -9,11 +11,13 @@ class FacilityDoctorsScreen extends StatefulWidget {
     required this.accessToken,
     required this.facilityId,
     required this.api,
+    this.scheduleApi,
   });
 
   final String accessToken;
   final String facilityId;
   final DoctorManagementGateway api;
+  final ScheduleGateway? scheduleApi;
 
   @override
   State<FacilityDoctorsScreen> createState() => _FacilityDoctorsScreenState();
@@ -533,11 +537,46 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                             ),
                           ],
                           const SizedBox(height: Space.s12),
-                          OutlinedButton(
-                            onPressed: () => _toggleActive(member),
-                            child: Text(
-                              member.isActive ? 'Deactivate' : 'Activate',
-                            ),
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => _toggleActive(member),
+                                child: Text(
+                                  member.isActive ? 'Deactivate' : 'Activate',
+                                ),
+                              ),
+                              if (member.role == 'DOCTOR' &&
+                                  member.doctorId != null)
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => Scaffold(
+                                          appBar: AppBar(
+                                            title: Text(
+                                              member.fullName.isNotEmpty
+                                                  ? '${member.fullName} schedule'
+                                                  : 'Doctor schedule',
+                                            ),
+                                          ),
+                                          body: SafeArea(
+                                            child: DoctorScheduleScreen(
+                                              accessToken: widget.accessToken,
+                                              doctorId: member.doctorId!,
+                                              api: widget.scheduleApi ??
+                                                  ScheduleApiClient(),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.schedule_outlined),
+                                  label: const Text('Schedule'),
+                                ),
+                            ],
                           ),
                         ],
                       ),

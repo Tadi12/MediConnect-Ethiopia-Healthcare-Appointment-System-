@@ -121,7 +121,13 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                               borderRadius: Radii.full,
                             ),
                             const SizedBox(width: Space.s8),
-                            Text('MediConnect', style: t.titleSmall),
+                            Flexible(
+                              child: Text(
+                                'MediConnect',
+                                style: t.titleSmall,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: Space.s24),
@@ -191,49 +197,54 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                     onTap: () => _focusNode.requestFocus(),
                                     child: LayoutBuilder(
                                       builder: (context, boxConstraints) {
-                                        const gap = Space.s8;
-                                        final boxWidth =
-                                            ((boxConstraints.maxWidth -
-                                                        gap * 5) /
-                                                    6)
-                                                .clamp(38.0, 52.0);
+                                        final gap =
+                                            boxConstraints.maxWidth < 280
+                                                ? Space.s4
+                                                : Space.s8;
                                         return Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: List.generate(6, (i) {
-                                            final char = i < code.length
-                                                ? code[i]
-                                                : '';
-                                            final active = i == code.length ||
-                                                (i == 5 && code.length == 6);
-                                            return AnimatedContainer(
-                                              duration: AppMotion.fast,
-                                              curve: AppMotion.ease,
-                                              width: boxWidth,
-                                              height: 52,
-                                              alignment: Alignment.center,
-                                              decoration: BoxDecoration(
-                                                color: c.surface1,
-                                                borderRadius: Radii.md,
-                                                border: Border.all(
-                                                  color: active ||
-                                                          char.isNotEmpty
-                                                      ? c.brand
-                                                      : c.borderSubtle,
-                                                  width: active ? 2 : 1,
+                                          children: [
+                                            for (var i = 0; i < 6; i++) ...[
+                                              if (i > 0) SizedBox(width: gap),
+                                              Expanded(
+                                                child: AnimatedContainer(
+                                                  duration: AppMotion.fast,
+                                                  curve: AppMotion.ease,
+                                                  height: 52,
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: c.surface1,
+                                                    borderRadius: Radii.md,
+                                                    border: Border.all(
+                                                      color: (i == code.length ||
+                                                                  (i == 5 &&
+                                                                      code.length ==
+                                                                          6)) ||
+                                                              (i < code.length)
+                                                          ? c.brand
+                                                          : c.borderSubtle,
+                                                      width: (i == code.length ||
+                                                              (i == 5 &&
+                                                                  code.length ==
+                                                                      6))
+                                                          ? 2
+                                                          : 1,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    i < code.length
+                                                        ? code[i]
+                                                        : '•',
+                                                    style: AppType.mono(
+                                                      context,
+                                                      color: i >= code.length
+                                                          ? c.text3
+                                                          : c.text1,
+                                                    ).copyWith(fontSize: 18),
+                                                  ),
                                                 ),
                                               ),
-                                              child: Text(
-                                                char.isEmpty ? '•' : char,
-                                                style: AppType.mono(
-                                                  context,
-                                                  color: char.isEmpty
-                                                      ? c.text3
-                                                      : c.text1,
-                                                ).copyWith(fontSize: 18),
-                                              ),
-                                            );
-                                          }),
+                                            ],
+                                          ],
                                         );
                                       },
                                     ),
@@ -273,9 +284,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                       color: c.bg,
                                       borderRadius: Radii.md,
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: Space.s8,
+                                      runSpacing: Space.s4,
                                       children: [
                                         Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -286,13 +300,15 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                               color: c.brand,
                                             ),
                                             const SizedBox(width: Space.s8),
-                                            Text(
-                                              s.isAm
-                                                  ? 'ጊዜው ያልቃል ${_formatCountdown(_secondsRemaining)}'
-                                                  : 'Expires in ${_formatCountdown(_secondsRemaining)}',
-                                              style: t.bodySmall?.copyWith(
-                                                color: c.text2,
-                                                fontFeatures: AppType.tabular,
+                                            Flexible(
+                                              child: Text(
+                                                s.isAm
+                                                    ? 'ጊዜው ያልቃል ${_formatCountdown(_secondsRemaining)}'
+                                                    : 'Expires in ${_formatCountdown(_secondsRemaining)}',
+                                                style: t.bodySmall?.copyWith(
+                                                  color: c.text2,
+                                                  fontFeatures: AppType.tabular,
+                                                ),
                                               ),
                                             ),
                                           ],

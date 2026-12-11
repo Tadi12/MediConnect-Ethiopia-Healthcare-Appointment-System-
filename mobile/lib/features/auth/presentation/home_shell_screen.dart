@@ -1,7 +1,11 @@
+import 'dart:convert';
 import 'dart:math';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
@@ -19,6 +23,7 @@ import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
+import '../../discovery/presentation/facility_settings_screen.dart';
 import '../../discovery/presentation/system_admin_facilities_screen.dart';
 import '../../notifications/data/notification_api_client.dart';
 import '../../notifications/presentation/notifications_screen.dart';
@@ -82,6 +87,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final NotificationGateway _notificationApi;
   late final SyncCubit _syncCubit;
   bool _hasUnreadNotifications = false;
+  String? _myFacilityId;
 
   @override
   void initState() {
@@ -107,6 +113,27 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       initialState: widget.initialSyncState,
     );
     _refreshUnreadNotifications();
+    if (widget.session.user.role == UserRole.facilityAdmin ||
+        widget.session.user.role == UserRole.checkInStaff) {
+      _loadMyFacility();
+    }
+  }
+
+  Future<void> _loadMyFacility() async {
+    try {
+      final res = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/facilities/my-facility'),
+        headers: {'Authorization': 'Bearer ${widget.session.accessToken}'},
+      );
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final facility = (data['facility'] as Map<String, dynamic>?) ?? data;
+        final id = facility['facilityId'] as String?;
+        if (mounted && id != null && id.isNotEmpty) {
+          setState(() => _myFacilityId = id);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _refreshUnreadNotifications() async {
@@ -151,6 +178,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SlotBookingScreen(
+          showVisitTypeSelector: false,
           facility: FacilitySummary(
             facilityId: appt.facilityId,
             name: 'Reschedule appointment',
@@ -224,6 +252,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       initialError = e.toString().replaceFirst('Exception: ', '');
     }
 
+    var selectedVisitType = 'INITIAL';
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -233,6 +262,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           slots: slots,
           initialDateYmd: dateYmd,
           errorMessage: initialError,
+          onVisitTypeChanged: (v) => selectedVisitType = v,
           onLoadSlots: (d) => _bookingApi.getDoctorSlots(
             accessToken: widget.session.accessToken,
             doctorId: doctor.doctorId,
@@ -245,6 +275,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               facilityId: facility.facilityId,
               slotId: slot.slotId,
               idempotencyKey: _uuidV4(),
+              visitType: selectedVisitType,
               reasonForVisit: reason,
             );
             if (!mounted) return;
@@ -269,6 +300,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         (discState is DiscoveryLoaded && discState.facilities.isNotEmpty)
             ? discState.facilities.first.facilityId
             : '00000000-0000-0000-0000-000000000000';
+    final assignedFacilityId = _myFacilityId ?? firstFacilityId;
 
     Widget buildProfileTab() => ListView(
           padding: const EdgeInsets.all(Space.s16),
@@ -320,6 +352,29 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                           builder: (_) => DoctorProfileEditorScreen(
                             accessToken: widget.session.accessToken,
                             api: _doctorMgmtApi,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
+                  if (widget.session.user.role == UserRole.facilityAdmin) ...[
+                    ListTile(
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Facility settings & departments'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: const Text('Facility settings'),
+                            ),
+                            body: SafeArea(
+                              child: FacilitySettingsScreen(
+                                accessToken: widget.session.accessToken,
+                                facilityId: assignedFacilityId,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -389,6 +444,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => StaffCheckInScreen(
                 accessToken: widget.session.accessToken,
                 api: _checkInApi,
+                facilityId: assignedFacilityId,
               ),
         )
       else if (role == UserRole.doctor) ...[
@@ -414,6 +470,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 managementApi: _doctorMgmtApi,
               ),
         ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            label: 'Check-In',
+          ),
+          build: () => StaffCheckInScreen(
+                accessToken: widget.session.accessToken,
+                api: _checkInApi,
+              ),
+        ),
       ] else if (role == UserRole.facilityAdmin) ...[
         (
           nav: const NavigationDestination(
@@ -431,8 +497,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
           build: () => FacilityDoctorsScreen(
                 accessToken: widget.session.accessToken,
-                facilityId: firstFacilityId,
+                facilityId: assignedFacilityId,
                 api: _doctorMgmtApi,
+                scheduleApi: _scheduleApi,
               ),
         ),
         (
@@ -442,8 +509,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
           build: () => FacilityReportsScreen(
                 accessToken: widget.session.accessToken,
-                facilityId: firstFacilityId,
+                facilityId: assignedFacilityId,
                 api: _reportApi,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            label: 'Check-In',
+          ),
+          build: () => StaffCheckInScreen(
+                accessToken: widget.session.accessToken,
+                api: _checkInApi,
+                facilityId: assignedFacilityId,
               ),
         ),
       ] else if (role == UserRole.systemAdmin) ...[
@@ -464,6 +542,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => FacilityReportsScreen(
                 accessToken: widget.session.accessToken,
                 facilityId: firstFacilityId,
+                facilities:
+                    discState is DiscoveryLoaded ? discState.facilities : null,
                 api: _reportApi,
               ),
         ),
@@ -473,7 +553,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             icon: const Icon(Icons.local_hospital_outlined),
             label: s.homeTab,
           ),
-          build: () => DiscoveryScreen(onSelectDoctor: _openSlotBooking),
+          build: () => DiscoveryScreen(
+                onSelectDoctor: _openSlotBooking,
+                onOpenBookings: () => setState(() => _selectedIndex = 1),
+              ),
         ),
         (
           nav: NavigationDestination(
@@ -585,26 +668,30 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               child: isExpanded
                   ? Row(
                       children: [
-                        Container(
-                          width: 240,
+                        Material(
                           color: c.surface1,
-                          padding: const EdgeInsets.all(Space.s12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var i = 0; i < destinations.length; i++)
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.only(bottom: Space.s4),
-                                  child: ListTile(
-                                    selected: i == activeIndex,
-                                    leading: destinations[i].icon,
-                                    title: Text(destinations[i].label),
-                                    onTap: () =>
-                                        setState(() => _selectedIndex = i),
-                                  ),
-                                ),
-                            ],
+                          child: SizedBox(
+                            width: 240,
+                            child: Padding(
+                              padding: const EdgeInsets.all(Space.s12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < destinations.length; i++)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                          bottom: Space.s4),
+                                      child: ListTile(
+                                        selected: i == activeIndex,
+                                        leading: destinations[i].icon,
+                                        title: Text(destinations[i].label),
+                                        onTap: () =>
+                                            setState(() => _selectedIndex = i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                         const VerticalDivider(width: 1),
@@ -617,11 +704,32 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ? null
                 : SafeArea(
                     top: false,
-                    child: NavigationBar(
-                      selectedIndex: activeIndex,
-                      onDestinationSelected: (i) =>
-                          setState(() => _selectedIndex = i),
-                      destinations: destinations,
+                    child: CurvedNavigationBar(
+                      index: activeIndex,
+                      height: 60,
+                      color: c.surface1,
+                      buttonBackgroundColor: c.brand,
+                      backgroundColor: Colors.transparent,
+                      animationCurve: AppMotion.ease,
+                      animationDuration: AppMotion.medium,
+                      items: [
+                        for (var i = 0; i < destinations.length; i++)
+                          Semantics(
+                            label: destinations[i].label,
+                            button: true,
+                            child: Tooltip(
+                              message: destinations[i].label,
+                              child: IconTheme(
+                                data: IconThemeData(
+                                  color: i == activeIndex ? c.onBrand : c.text2,
+                                  size: 24,
+                                ),
+                                child: destinations[i].icon,
+                              ),
+                            ),
+                          ),
+                      ],
+                      onTap: (i) => setState(() => _selectedIndex = i),
                     ),
                   ),
           );

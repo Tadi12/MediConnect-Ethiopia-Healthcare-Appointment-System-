@@ -330,6 +330,13 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                                   child: const Text('Reject'),
                                 ),
                               ],
+                              if (appt.status == 'Confirmed') ...[
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      _updateStatus(appt, 'Missed'),
+                                  child: const Text('Mark no-show'),
+                                ),
+                              ],
                               if (appt.status == 'Checked-In') ...[
                                 FilledButton(
                                   onPressed: () =>

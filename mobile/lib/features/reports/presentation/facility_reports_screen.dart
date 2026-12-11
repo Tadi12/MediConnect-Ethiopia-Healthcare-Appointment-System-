@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../../discovery/domain/discovery_models.dart';
 import '../data/report_api_client.dart';
 
 class FacilityReportsScreen extends StatefulWidget {
@@ -10,12 +11,14 @@ class FacilityReportsScreen extends StatefulWidget {
     required this.accessToken,
     required this.facilityId,
     required this.api,
+    this.facilities,
     this.initialSummary,
   });
 
   final String accessToken;
   final String facilityId;
   final ReportGateway api;
+  final List<FacilitySummary>? facilities;
   final FacilityReportSummary? initialSummary;
 
   @override
@@ -24,6 +27,7 @@ class FacilityReportsScreen extends StatefulWidget {
 
 class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   FacilityReportSummary? _summary;
+  late String _selectedFacilityId;
   bool _loading = true;
   String? _feedback;
   bool _feedbackSuccess = false;
@@ -31,10 +35,21 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedFacilityId = widget.facilityId;
     if (widget.initialSummary != null) {
       _summary = widget.initialSummary;
       _loading = false;
     } else {
+      _load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FacilityReportsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.facilityId != widget.facilityId &&
+        widget.initialSummary == null) {
+      _selectedFacilityId = widget.facilityId;
       _load();
     }
   }
@@ -47,7 +62,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
     try {
       final res = await widget.api.getFacilitySummary(
         accessToken: widget.accessToken,
-        facilityId: widget.facilityId,
+        facilityId: _selectedFacilityId,
       );
       if (!mounted) return;
       setState(() {
@@ -68,7 +83,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
     try {
       final content = await widget.api.exportReport(
         accessToken: widget.accessToken,
-        facilityId: widget.facilityId,
+        facilityId: _selectedFacilityId,
         format: format,
       );
       await Clipboard.setData(ClipboardData(text: content));
@@ -145,6 +160,32 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                       ),
                     ],
                   ),
+                  if (widget.facilities != null &&
+                      widget.facilities!.length > 1) ...[
+                    const SizedBox(height: Space.s12),
+                    DropdownButtonFormField<String>(
+                      initialValue: widget.facilities!.any(
+                              (f) => f.facilityId == _selectedFacilityId)
+                          ? _selectedFacilityId
+                          : widget.facilities!.first.facilityId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Facility'),
+                      items: widget.facilities!
+                          .map(
+                            (f) => DropdownMenuItem(
+                              value: f.facilityId,
+                              child: Text(f.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null && v != _selectedFacilityId) {
+                          setState(() => _selectedFacilityId = v);
+                          _load();
+                        }
+                      },
+                    ),
+                  ],
                   const SizedBox(height: Space.s12),
                   AnimatedSwitcher(
                     duration: AppMotion.fast,

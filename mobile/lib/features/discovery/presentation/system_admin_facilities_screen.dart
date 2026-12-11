@@ -102,6 +102,166 @@ class _SystemAdminFacilitiesScreenState
     }
   }
 
+  Future<void> _setActive(String id, bool isActive) async {
+    try {
+      final res = await _http.patch(
+        Uri.parse('$_base/admin/facilities/$id/active'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${widget.accessToken}',
+        },
+        body: jsonEncode({'isActive': isActive}),
+      );
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        throw Exception((data['error'] as String?) ?? 'Could not update.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _feedback = isActive ? 'Facility activated.' : 'Facility deactivated.';
+        _feedbackSuccess = true;
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedbackSuccess = false;
+      });
+    }
+  }
+
+  void _openAssignAdminSheet(FacilitySummary facility) {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    bool busy = false;
+    String? err;
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final t = Theme.of(ctx).textTheme;
+          final c = ctx.colors;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              Space.s16,
+              0,
+              Space.s16,
+              Space.s16 +
+                  MediaQuery.viewPaddingOf(ctx).bottom +
+                  MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Assign admin · ${facility.name}', style: t.titleLarge),
+                  const SizedBox(height: Space.s8),
+                  if (err != null) ...[
+                    AuthFeedbackBanner(message: err!),
+                    const SizedBox(height: Space.s8),
+                  ],
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Full name'),
+                  ),
+                  const SizedBox(height: Space.s8),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                  ),
+                  const SizedBox(height: Space.s8),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Ethiopian phone (+251... or 09...)',
+                    ),
+                  ),
+                  const SizedBox(height: Space.s8),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password (min 8 chars)',
+                    ),
+                  ),
+                  const SizedBox(height: Space.s16),
+                  FilledButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            setSheetState(() {
+                              busy = true;
+                              err = null;
+                            });
+                            try {
+                              final res = await _http.post(
+                                Uri.parse(
+                                  '$_base/admin/facilities/${facility.facilityId}/assign-admin',
+                                ),
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  'Authorization':
+                                      'Bearer ${widget.accessToken}',
+                                },
+                                body: jsonEncode({
+                                  'fullName': nameCtrl.text.trim(),
+                                  'email': emailCtrl.text.trim(),
+                                  'phone': phoneCtrl.text.trim(),
+                                  'password': passCtrl.text,
+                                }),
+                              );
+                              if (res.statusCode < 200 ||
+                                  res.statusCode >= 300) {
+                                final d = jsonDecode(res.body)
+                                    as Map<String, dynamic>;
+                                throw Exception((d['error'] as String?) ??
+                                    'Could not assign admin.');
+                              }
+                              if (!ctx.mounted) return;
+                              Navigator.of(ctx).pop();
+                              setState(() {
+                                _feedback =
+                                    'Assigned admin to ${facility.name}.';
+                                _feedbackSuccess = true;
+                              });
+                            } catch (e) {
+                              setSheetState(() {
+                                busy = false;
+                                err = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '');
+                              });
+                            }
+                          },
+                    child: busy
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.onBrand,
+                            ),
+                          )
+                        : const Text('Assign admin'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openRegisterFacilitySheet() {
     final nameCtrl = TextEditingController();
     final typeCtrl = TextEditingController(text: 'Private General Hospital');
@@ -429,6 +589,20 @@ class _SystemAdminFacilitiesScreenState
                                 onPressed: () =>
                                     _verify(f.facilityId, 'SUSPENDED'),
                                 child: const Text('Suspend'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _setActive(f.facilityId, true),
+                                child: const Text('Activate'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () =>
+                                    _setActive(f.facilityId, false),
+                                child: const Text('Deactivate'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _openAssignAdminSheet(f),
+                                icon: const Icon(Icons.person_add_outlined),
+                                label: const Text('Assign admin'),
                               ),
                             ],
                           ),

@@ -18,6 +18,8 @@ class SlotBookingScreen extends StatefulWidget {
     required this.slots,
     required this.onConfirmBooking,
     this.onLoadSlots,
+    this.onVisitTypeChanged,
+    this.showVisitTypeSelector = true,
     this.initialDateYmd,
     this.isSubmitting = false,
     this.errorMessage,
@@ -28,6 +30,8 @@ class SlotBookingScreen extends StatefulWidget {
   final List<TimeSlotItem> slots;
   final FutureOr<void> Function(TimeSlotItem slot, String reason) onConfirmBooking;
   final Future<List<TimeSlotItem>> Function(String dateYmd)? onLoadSlots;
+  final ValueChanged<String>? onVisitTypeChanged;
+  final bool showVisitTypeSelector;
   final String? initialDateYmd;
   final bool isSubmitting;
   final String? errorMessage;
@@ -45,6 +49,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
   bool _loadingSlots = false;
   bool _localSubmitting = false;
   String? _localError;
+  String _visitType = 'INITIAL';
 
   @override
   void initState() {
@@ -323,9 +328,13 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             const SizedBox(width: Space.s8),
                             Expanded(
                               child: Text(
-                                isAm
-                                    ? 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።'
-                                    : 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.',
+                                widget.facility.approvalPolicy == 'AUTO_CONFIRM'
+                                    ? (isAm
+                                        ? 'ይህ ተቋም ቀጠሮዎችን ወዲያውኑ ያረጋግጣል። ከተረጋገጠ በኋላ የQR ቲኬትዎን ያገኛሉ።'
+                                        : 'This facility confirms bookings immediately. Your QR ticket will be ready right after submitting.')
+                                    : (isAm
+                                        ? 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።'
+                                        : 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.'),
                                 style: t.bodySmall
                                     ?.copyWith(color: c.onPrimaryContainer),
                               ),
@@ -333,6 +342,46 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           ],
                         ),
                       ),
+                      if (widget.showVisitTypeSelector) ...[
+                        const SizedBox(height: Space.s16),
+                        Text(
+                          isAm ? 'የጉብኝት አይነት' : 'Visit type',
+                          style: t.titleSmall,
+                        ),
+                        const SizedBox(height: Space.s8),
+                        Wrap(
+                          spacing: Space.s8,
+                          runSpacing: Space.s8,
+                          children: [
+                            for (final opt in const [
+                              ('INITIAL', 'Initial visit'),
+                              ('FOLLOW_UP', 'Follow-up'),
+                            ])
+                              ChoiceChip(
+                                label: Text(opt.$2),
+                                selected: _visitType == opt.$1,
+                                onSelected: (_) {
+                                  setState(() => _visitType = opt.$1);
+                                  widget.onVisitTypeChanged?.call(opt.$1);
+                                },
+                                selectedColor: c.brand,
+                                backgroundColor: c.surface1,
+                                labelStyle: t.labelMedium?.copyWith(
+                                  color: _visitType == opt.$1
+                                      ? c.onBrand
+                                      : c.text1,
+                                ),
+                                shape: const StadiumBorder(),
+                                side: BorderSide(
+                                  color: _visitType == opt.$1
+                                      ? c.brand
+                                      : c.borderSubtle,
+                                ),
+                                showCheckmark: false,
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: Space.s12),
                       TextField(
                         controller: _reasonController,
@@ -343,6 +392,37 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                               : 'Reason for visit (optional)',
                         ),
                       ),
+                      if (_selected != null) ...[
+                        const SizedBox(height: Space.s16),
+                        StitchCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isAm ? 'የቀጠሮ ማጠቃለያ' : 'Booking summary',
+                                style: t.titleSmall,
+                              ),
+                              const SizedBox(height: Space.s8),
+                              Text(
+                                settings.calendar == CalendarPreference.ec
+                                    ? '${EthiopianDate.fromGregorian(_selectedDate).format()} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}'
+                                    : '${_ymd(_selectedDate)} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}',
+                                style: t.bodyMedium?.copyWith(
+                                  fontFeatures: AppType.tabular,
+                                ),
+                              ),
+                              const SizedBox(height: Space.s4),
+                              Text(
+                                '${_visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
+                                style: t.bodySmall?.copyWith(
+                                  color: c.text2,
+                                  fontFeatures: AppType.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

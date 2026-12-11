@@ -13,6 +13,12 @@ abstract class CheckInGateway {
     required String appointmentId,
     required String method,
   });
+
+  Future<List<Map<String, dynamic>>> getDailyQueue({
+    required String accessToken,
+    required String facilityId,
+    required String dateYmd,
+  });
 }
 
 class CheckInApiClient implements CheckInGateway {
@@ -64,5 +70,30 @@ class CheckInApiClient implements CheckInGateway {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       throw Exception((data['error'] as String?) ?? 'Check-in could not be completed.');
     }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getDailyQueue({
+    required String accessToken,
+    required String facilityId,
+    required String dateYmd,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/check-ins/queue').replace(
+      queryParameters: {
+        'facilityId': facilityId,
+        'date': dateYmd,
+      },
+    );
+    final res = await _client.get(
+      uri,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+          (data['error'] as String?) ?? 'Could not load daily queue.');
+    }
+    final raw = (data['items'] as List<dynamic>?) ?? const [];
+    return raw.whereType<Map<String, dynamic>>().toList();
   }
 }

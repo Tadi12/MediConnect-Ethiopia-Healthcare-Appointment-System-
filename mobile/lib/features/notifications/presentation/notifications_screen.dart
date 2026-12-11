@@ -112,26 +112,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             padding: const EdgeInsets.all(Space.s16),
             children: [
               // Stitch Header
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.s8,
+                runSpacing: Space.s4,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAm ? 'ማሳወቂያዎች' : 'Notifications',
-                          style: t.headlineSmall,
-                        ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          isAm
-                              ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
-                              : 'Appointment updates & clinic reminders',
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                        ),
-                      ],
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                        style: t.headlineSmall,
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        isAm
+                            ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
+                            : 'Appointment updates & clinic reminders',
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                      ),
+                    ],
                   ),
                   if (unreadCount > 0)
                     TextButton(
@@ -241,9 +242,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     padding: const EdgeInsets.only(bottom: Space.s12),
                     child: StitchCard(
                       onTap: () => _markRead(item),
-                      borderColor: item.isRead
-                          ? c.borderSubtle
-                          : c.brand.withValues(alpha: 0.45),
+                      borderColor: item.isRead ? c.borderSubtle : c.brand,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

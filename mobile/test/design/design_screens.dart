@@ -89,6 +89,7 @@ class _PreviewBookingGateway implements BookingGateway {
     required String facilityId,
     required String slotId,
     required String idempotencyKey,
+    String visitType = 'INITIAL',
     String? reasonForVisit,
   }) async =>
       throw UnimplementedError();
@@ -155,6 +156,14 @@ class _PreviewCheckInGateway implements CheckInGateway {
     required Map<String, dynamic> payload,
   }) async =>
       {};
+
+  @override
+  Future<List<Map<String, dynamic>>> getDailyQueue({
+    required String accessToken,
+    required String facilityId,
+    required String dateYmd,
+  }) async =>
+      const [];
 }
 
 class _PreviewSyncGateway implements SyncGateway {

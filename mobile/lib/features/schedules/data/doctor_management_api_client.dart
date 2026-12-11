@@ -147,6 +147,12 @@ abstract class DoctorManagementGateway {
     String? profilePictureUrl,
   });
 
+  Future<DoctorProfileDetail> uploadMyAvatar({
+    required String accessToken,
+    required String mimeType,
+    required List<int> bytes,
+  });
+
   Future<List<SpecializationItem>> listSpecializations();
 
   Future<List<DoctorProfileDetail>> listFacilityDoctors({
@@ -242,6 +248,31 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception((data['error'] as String?) ?? 'Could not update profile.');
+    }
+    return DoctorProfileDetail.fromJson(data);
+  }
+
+  @override
+  Future<DoctorProfileDetail> uploadMyAvatar({
+    required String accessToken,
+    required String mimeType,
+    required List<int> bytes,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/doctors/me/avatar'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'mimeType': mimeType,
+        'dataBase64': base64Encode(bytes),
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+          (data['error'] as String?) ?? 'Could not upload profile picture.');
     }
     return DoctorProfileDetail.fromJson(data);
   }

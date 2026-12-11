@@ -34,6 +34,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     'All',
     'Pending',
     'Confirmed',
+    'Checked-In',
     'Completed',
     'Cancelled',
     'Expired',
@@ -61,9 +62,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
           initialChildSize: 0.85,
           maxChildSize: 0.95,
           minChildSize: 0.5,
-          builder: (_, controller) => ListView(
+          builder: (sheetCtx, controller) => ListView(
             controller: controller,
-            padding: const EdgeInsets.all(Space.s16),
+            padding: EdgeInsets.fromLTRB(
+              Space.s16,
+              Space.s16,
+              Space.s16,
+              Space.s16 + MediaQuery.viewPaddingOf(sheetCtx).bottom,
+            ),
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -73,7 +79,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     tooltip: 'Close',
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
-                  Text('Appointment Details', style: t.titleMedium),
+                  Expanded(
+                    child: Text(
+                      'Appointment Details',
+                      style: t.titleMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   const SizedBox(width: 44),
                 ],
               ),
@@ -84,8 +96,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Space.s8,
+                      runSpacing: Space.s4,
                       children: [
                         StitchStatusBadge.forStatus(appt.status),
                         StitchMonoBadge(text: appt.referenceCode),

@@ -16,6 +16,7 @@ abstract class BookingGateway {
     required String facilityId,
     required String slotId,
     required String idempotencyKey,
+    String visitType = 'INITIAL',
     String? reasonForVisit,
   });
 
@@ -88,6 +89,7 @@ class BookingApiClient implements BookingGateway {
     required String facilityId,
     required String slotId,
     required String idempotencyKey,
+    String visitType = 'INITIAL',
     String? reasonForVisit,
   }) async {
     final res = await _client.post(
@@ -101,7 +103,7 @@ class BookingApiClient implements BookingGateway {
         'facilityId': facilityId,
         'slotId': slotId,
         'idempotencyKey': idempotencyKey,
-        'visitType': 'INITIAL',
+        'visitType': visitType,
         if (reasonForVisit != null && reasonForVisit.isNotEmpty)
           'reasonForVisit': reasonForVisit,
       }),

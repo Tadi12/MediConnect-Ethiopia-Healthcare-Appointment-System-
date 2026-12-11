@@ -62,6 +62,7 @@ class _FakeBookingApi implements BookingGateway {
     required String facilityId,
     required String slotId,
     required String idempotencyKey,
+    String visitType = 'INITIAL',
     String? reasonForVisit,
   }) async {
     throw UnimplementedError();

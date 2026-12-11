@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -11,10 +12,12 @@ class StaffCheckInScreen extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.api,
+    this.facilityId,
   });
 
   final String accessToken;
   final CheckInGateway api;
+  final String? facilityId;
 
   @override
   State<StaffCheckInScreen> createState() => _StaffCheckInScreenState();
@@ -29,6 +32,50 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   String? _verifiedSummary;
   String? _feedback;
   bool _feedbackSuccess = false;
+  List<Map<String, dynamic>> _queue = const [];
+  bool _loadingQueue = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQueue();
+  }
+
+  @override
+  void didUpdateWidget(covariant StaffCheckInScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.facilityId != widget.facilityId) {
+      _loadQueue();
+    }
+  }
+
+  String _todayYmd() {
+    final now = toEatTime(DateTime.now().toUtc());
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadQueue() async {
+    final fid = widget.facilityId;
+    if (fid == null || fid.isEmpty || fid == '00000000-0000-0000-0000-000000000000') {
+      return;
+    }
+    setState(() => _loadingQueue = true);
+    try {
+      final items = await widget.api.getDailyQueue(
+        accessToken: widget.accessToken,
+        facilityId: fid,
+        dateYmd: _todayYmd(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _queue = items;
+        _loadingQueue = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingQueue = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -86,6 +133,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         _feedback = 'Patient checked in.';
         _feedbackSuccess = true;
       });
+      await _loadQueue();
     } catch (e) {
       setState(() {
         _feedback = e.toString().replaceFirst('Exception: ', '');
@@ -319,6 +367,85 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     },
               child: const Text('Check in manually'),
             ),
+            const SizedBox(height: Space.s24),
+            Row(
+              children: [
+                Expanded(
+                  child: Text("Today's confirmed queue", style: t.titleMedium),
+                ),
+                StitchIconButton(
+                  tooltip: 'Refresh queue',
+                  onPressed: _loadingQueue ? null : _loadQueue,
+                  icon: Icons.refresh_rounded,
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.s8),
+            if (_loadingQueue)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: Space.s16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_queue.isEmpty)
+              const StitchEmptyState(
+                icon: Icons.event_available_outlined,
+                title: 'No confirmed visits today',
+                subtitle: 'Confirmed appointments for today will appear here.',
+              )
+            else
+              for (final item in _queue)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s12),
+                  child: StitchCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    (item['patientName'] as String?) ??
+                                        (item['referenceCode'] as String?) ??
+                                        'Patient',
+                                    style: t.titleSmall,
+                                  ),
+                                  const SizedBox(height: Space.s4),
+                                  Text(
+                                    '${item['referenceCode'] ?? ''} · ${item['startTime'] ?? ''}',
+                                    style: t.bodySmall?.copyWith(
+                                      color: c.text2,
+                                      fontFeatures: AppType.tabular,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Space.s8),
+                            StitchStatusBadge.forStatus(
+                              (item['status'] as String?) ?? 'Confirmed',
+                            ),
+                          ],
+                        ),
+                        if (item['status'] == 'Confirmed' &&
+                            item['appointmentId'] is String) ...[
+                          const SizedBox(height: Space.s12),
+                          OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _confirmCheckIn(
+                                      item['appointmentId'] as String,
+                                      'MANUAL_FALLBACK',
+                                    ),
+                            child: const Text('Check in patient'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

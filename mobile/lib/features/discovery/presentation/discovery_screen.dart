@@ -3,8 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../../booking/domain/booking_models.dart';
+import '../../booking/presentation/booking_bloc.dart';
 import '../domain/discovery_models.dart';
 import 'discovery_bloc.dart';
 
@@ -12,11 +15,13 @@ class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({
     super.key,
     required this.onSelectDoctor,
+    this.onOpenBookings,
     this.enableMapTiles = true,
   });
 
   final void Function(FacilitySummary facility, DoctorSummary doctor)
       onSelectDoctor;
+  final VoidCallback? onOpenBookings;
   final bool enableMapTiles;
 
   @override
@@ -47,6 +52,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     context.read<DiscoveryBloc>().add(DiscoveryLoadRequested(query: q));
   }
 
+  String _greeting(bool isAm) {
+    final hour = toEatTime(DateTime.now().toUtc()).hour;
+    if (hour < 12) return isAm ? 'እንደምን አደሩ' : 'Good morning';
+    if (hour < 17) return isAm ? 'እንደምን ዋሉ' : 'Good afternoon';
+    return isAm ? 'እንደምን አመሹ' : 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
@@ -54,6 +66,23 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final state = context.watch<DiscoveryBloc>().state;
+
+    BookingState? bookingState;
+    try {
+      bookingState = context.watch<BookingBloc>().state;
+    } catch (_) {}
+
+    AppointmentItem? nextAppt;
+    if (bookingState is BookingLoaded) {
+      for (final item in bookingState.appointments) {
+        if (item.status == 'Confirmed' ||
+            item.status == 'Pending' ||
+            item.status == 'Checked-In') {
+          nextAppt = item;
+          break;
+        }
+      }
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -68,6 +97,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        _greeting(isAm),
+                        style: t.labelMedium?.copyWith(color: c.brand),
+                      ),
+                      const SizedBox(height: Space.s2),
                       Text(
                         isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
                         style: t.headlineSmall,
@@ -94,6 +128,75 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   icon: _showMap ? Icons.view_list_outlined : Icons.map_outlined,
                 ),
               ],
+            ),
+            if (nextAppt != null) ...[
+              const SizedBox(height: Space.s12),
+              StitchCard(
+                onTap: widget.onOpenBookings,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isAm ? 'ቀጣይ ቀጠሮ' : 'Next appointment',
+                            style: t.labelMedium?.copyWith(color: c.text2),
+                          ),
+                        ),
+                        StitchStatusBadge.forStatus(nextAppt.status),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Wrap(
+                      spacing: Space.s8,
+                      runSpacing: Space.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StitchMonoBadge(text: nextAppt.referenceCode),
+                        Text(
+                          '${nextAppt.appointmentDate} · ${nextAppt.startTime}',
+                          style: t.bodyMedium?.copyWith(
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: Space.s12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final spec in const [
+                    'Cardiology',
+                    'Pediatrics',
+                    'Internal Medicine',
+                    'Dermatology',
+                    'OB/GYN',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: Space.s8),
+                      child: ActionChip(
+                        avatar: Icon(
+                          Icons.medical_services_outlined,
+                          size: 16,
+                          color: c.brand,
+                        ),
+                        label: Text(spec),
+                        backgroundColor: c.surface1,
+                        side: BorderSide(color: c.borderSubtle),
+                        onPressed: () {
+                          _searchController.text = spec;
+                          _triggerSearch();
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: Space.s12),
             TextField(
@@ -623,53 +726,175 @@ class _SelectedFacilityDoctors extends StatelessWidget {
           label: Text(isAm ? 'ወደ ተቋማት ተመለስ' : 'All facilities'),
         ),
         const SizedBox(height: Space.s16),
-        Text(facility.name, style: t.titleLarge),
-        const SizedBox(height: Space.s4),
-        Text(facility.address, style: t.bodyMedium?.copyWith(color: c.text2)),
-        const SizedBox(height: Space.s16),
-        if (doctors.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.s16),
-              child: Text(
-                'No active doctors listed for this facility.',
+        StitchCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(facility.name, style: t.titleLarge),
+                  ),
+                  const SizedBox(width: Space.s8),
+                  const StitchStatusBadge(
+                    label: 'Verified',
+                    tone: StitchBadgeTone.info,
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s8),
+              Wrap(
+                spacing: Space.s12,
+                runSpacing: Space.s4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_outline, size: 16),
+                      const SizedBox(width: Space.s4),
+                      Text(
+                        facility.averageRating.toStringAsFixed(1),
+                        style: t.labelMedium?.copyWith(
+                          fontFeatures: AppType.tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    facility.facilityType,
+                    style: t.bodySmall?.copyWith(color: c.text2),
+                  ),
+                  Text(
+                    facility.approvalPolicy == 'AUTO_CONFIRM'
+                        ? 'Instant confirm'
+                        : 'Doctor review',
+                    style: t.bodySmall?.copyWith(color: c.text2),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s8),
+              Text(
+                '${facility.city}${facility.subCity != null ? ', ${facility.subCity}' : ''} · ${facility.address}',
                 style: t.bodyMedium?.copyWith(color: c.text2),
               ),
-            ),
+              if (facility.operatingHours != null &&
+                  facility.operatingHours!.isNotEmpty) ...[
+                const SizedBox(height: Space.s4),
+                Text(
+                  'Hours: ${facility.operatingHours}',
+                  style: t.bodySmall?.copyWith(color: c.text2),
+                ),
+              ],
+              if (facility.phone != null && facility.phone!.isNotEmpty) ...[
+                const SizedBox(height: Space.s4),
+                Text(
+                  'Phone: ${facility.phone}',
+                  style: t.bodySmall?.copyWith(
+                    color: c.text2,
+                    fontFeatures: AppType.tabular,
+                  ),
+                ),
+              ],
+              if (facility.services != null &&
+                  facility.services!.isNotEmpty) ...[
+                const SizedBox(height: Space.s8),
+                Text(
+                  'Services: ${facility.services}',
+                  style: t.bodySmall?.copyWith(color: c.text2),
+                ),
+              ],
+              if (facility.about != null && facility.about!.isNotEmpty) ...[
+                const SizedBox(height: Space.s8),
+                Text(
+                  facility.about!,
+                  style: t.bodySmall?.copyWith(color: c.text2),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.s16),
+        if (doctors.isEmpty)
+          StitchEmptyState(
+            icon: Icons.medical_services_outlined,
+            title: isAm ? 'ምንም ዶክተር አልተገኘም' : 'No doctors available',
+            subtitle: 'No active doctors listed for this facility.',
           )
         else
           ...doctors.map(
             (doc) => Padding(
               padding: const EdgeInsets.only(bottom: Space.s12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(doc.fullName, style: t.titleMedium),
-                      if (doc.qualification != null) ...[
-                        const SizedBox(height: Space.s4),
-                        Text(
-                          doc.qualification!,
-                          style: t.bodyMedium?.copyWith(color: c.text2),
+              child: StitchCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (doc.profilePictureUrl != null &&
+                            doc.profilePictureUrl!.isNotEmpty)
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: c.surface1,
+                              borderRadius: Radii.full,
+                              border: Border.all(color: c.borderSubtle),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Image.network(
+                              doc.profilePictureUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => StitchAvatar(
+                                name: doc.fullName,
+                                size: 48,
+                              ),
+                            ),
+                          )
+                        else
+                          StitchAvatar(name: doc.fullName, size: 48),
+                        const SizedBox(width: Space.s12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(doc.fullName, style: t.titleMedium),
+                              if (doc.qualification != null &&
+                                  doc.qualification!.isNotEmpty) ...[
+                                const SizedBox(height: Space.s2),
+                                Text(
+                                  doc.qualification!,
+                                  style: t.bodyMedium?.copyWith(color: c.text2),
+                                ),
+                              ],
+                              const SizedBox(height: Space.s4),
+                              Text(
+                                '${doc.consultationFeeEtb.toStringAsFixed(0)} ETB · ${doc.spokenLanguages}',
+                                style: t.bodySmall?.copyWith(
+                                  color: c.text3,
+                                  fontFeatures: AppType.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
+                    ),
+                    if (doc.bio != null && doc.bio!.isNotEmpty) ...[
                       const SizedBox(height: Space.s8),
                       Text(
-                        '${doc.consultationFeeEtb.toStringAsFixed(0)} ETB · ${doc.spokenLanguages}',
-                        style: t.bodySmall?.copyWith(
-                          color: c.text3,
-                          fontFeatures: AppType.tabular,
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      FilledButton(
-                        onPressed: () => onSelectDoctor(doc),
-                        child: Text(isAm ? 'ቀጠሮ ይያዙ' : 'Select time slot'),
+                        doc.bio!,
+                        style: t.bodySmall?.copyWith(color: c.text2),
                       ),
                     ],
-                  ),
+                    const SizedBox(height: Space.s12),
+                    FilledButton(
+                      onPressed: () => onSelectDoctor(doc),
+                      child: Text(isAm ? 'ቀጠሮ ይያዙ' : 'Select time slot'),
+                    ),
+                  ],
                 ),
               ),
             ),

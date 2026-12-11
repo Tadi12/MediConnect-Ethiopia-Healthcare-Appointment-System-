@@ -1,4 +1,6 @@
 import { NextFunction, Request, Response, Router } from 'express';
+import fs from 'fs';
+import path from 'path';
 import { z } from 'zod';
 import {
   AuthenticatedRequest,
@@ -45,6 +47,11 @@ const updateMyProfileSchema = z.object({
   consultationFeeEtb: z.number().nonnegative().optional(),
   spokenLanguages: z.string().max(150).optional(),
   profilePictureUrl: z.string().max(2000).nullable().optional(),
+});
+
+const uploadAvatarSchema = z.object({
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  dataBase64: z.string().min(16).max(4500000),
 });
 
 const createDoctorSchema = z.object({
@@ -129,6 +136,47 @@ export function createDoctorRouter(doctorService: DoctorService): Router {
           req.user!.sub,
           body
         );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/me/avatar',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = uploadAvatarSchema.parse(req.body);
+        const cleanBase64 = body.dataBase64.replace(
+          /^data:image\/[a-zA-Z0-9+.-]+;base64,/,
+          ''
+        );
+        const buffer = Buffer.from(cleanBase64, 'base64');
+        if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) {
+          res.status(400).json({ error: 'Image must be between 1 byte and 3 MB' });
+          return;
+        }
+        const ext =
+          body.mimeType === 'image/png'
+            ? 'png'
+            : body.mimeType === 'image/webp'
+              ? 'webp'
+              : 'jpg';
+        const avatarsDir = path.resolve(process.cwd(), 'uploads', 'avatars');
+        fs.mkdirSync(avatarsDir, { recursive: true });
+        const filename = `${req.user!.sub}-${Date.now()}.${ext}`;
+        fs.writeFileSync(path.join(avatarsDir, filename), buffer);
+
+        const host = req.get('host');
+        const profilePictureUrl = host
+          ? `${req.protocol}://${host}/uploads/avatars/${filename}`
+          : `/uploads/avatars/${filename}`;
+        const updated = await doctorService.updateMyProfile(req.user!.sub, {
+          profilePictureUrl,
+        });
         res.status(200).json(updated);
       } catch (err) {
         next(err);

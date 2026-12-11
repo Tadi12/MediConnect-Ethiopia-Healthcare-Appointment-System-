@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/tokens.dart';
@@ -29,6 +31,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingPhoto = false;
+  Uint8List? _localPreviewBytes;
   String? _feedback;
   bool _feedbackSuccess = false;
 
@@ -69,6 +73,51 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedbackSuccess = false;
+      });
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = true;
+        _localPreviewBytes = bytes;
+        _feedback = null;
+      });
+      final lower = picked.name.toLowerCase();
+      final mimeType = lower.endsWith('.png')
+          ? 'image/png'
+          : lower.endsWith('.webp')
+              ? 'image/webp'
+              : 'image/jpeg';
+      final updated = await widget.api.uploadMyAvatar(
+        accessToken: widget.accessToken,
+        mimeType: mimeType,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      _avatarController.text = updated.profilePictureUrl ?? '';
+      setState(() {
+        _uploadingPhoto = false;
+        _feedback = 'Profile picture uploaded.';
+        _feedbackSuccess = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
         _feedback = e.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
@@ -169,22 +218,29 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                               border: Border.all(color: c.borderSubtle),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: avatarUrl.isNotEmpty
-                                ? Image.network(
-                                    avatarUrl,
+                            child: _localPreviewBytes != null
+                                ? Image.memory(
+                                    _localPreviewBytes!,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.person_outline,
-                                      size: 32,
-                                    ),
                                   )
-                                : const Icon(Icons.person_outline, size: 32),
+                                : avatarUrl.isNotEmpty
+                                    ? Image.network(
+                                        avatarUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => const Icon(
+                                          Icons.person_outline,
+                                          size: 32,
+                                        ),
+                                      )
+                                    : const Icon(Icons.person_outline, size: 32),
                           ),
                           const SizedBox(width: Space.s16),
                           Expanded(
                             child: TextField(
                               controller: _avatarController,
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => setState(() {
+                                _localPreviewBytes = null;
+                              }),
                               decoration: const InputDecoration(
                                 labelText: 'Profile picture URL',
                                 prefixIcon: Icon(Icons.image_outlined),
@@ -192,6 +248,23 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: Space.s12),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _uploadingPhoto ? null : _pickAndUploadPhoto,
+                        icon: _uploadingPhoto
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.upload_outlined),
+                        label: Text(
+                          _uploadingPhoto ? 'Uploading photo...' : 'Upload photo',
+                        ),
                       ),
                       const SizedBox(height: Space.s16),
                       TextField(

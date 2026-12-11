@@ -25,112 +25,139 @@ class WelcomeScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 448),
-            child: Padding(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(
                 horizontal: Space.s16,
                 vertical: Space.s24,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 448,
+                    minHeight: (constraints.maxHeight - Space.s48)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const MediConnectLogo(
-                            size: 32,
-                            borderRadius: Radii.full,
-                          ),
-                          const SizedBox(width: Space.s8),
-                          Text(s.appTitle, style: t.titleSmall),
-                        ],
-                      ),
-                      TextButton(
-                        onPressed: () =>
-                            context.read<AppSettingsCubit>().toggleLanguage(),
-                        child: Text(s.isAm ? 'EN' : 'አማ'),
-                      ),
-                    ],
-                  ),
-                  Column(
-                    children: [
-                      StitchCard(
-                        padding: const EdgeInsets.all(Space.s24),
-                        borderRadius: Radii.xl,
-                        child: Column(
-                          children: [
-                            const MediConnectLogo(
-                              size: 88,
-                              borderRadius: Radii.full,
-                            ),
-                            const SizedBox(height: Space.s16),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.s12,
-                                vertical: Space.s4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.primaryContainer,
-                                borderRadius: Radii.full,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.verified_user_outlined,
-                                    size: 16,
-                                    color: c.onPrimaryContainer,
-                                  ),
-                                  const SizedBox(width: Space.s4),
-                                  Text(
-                                    'Verified Healthcare Network',
-                                    style: t.labelMedium?.copyWith(
-                                      color: c.onPrimaryContainer,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: Space.s16),
-                            Text(
-                              'Trusted care across Ethiopia, in one place',
-                              style: t.displaySmall,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: Space.s12),
-                            Text(
-                              'Discover verified hospitals and clinics, book appointments directly with doctors, and check in smoothly with your digital QR ticket.',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      FilledButton(
-                        onPressed: onGetStarted,
-                        child: const Text('Get Started'),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const MediConnectLogo(
+                                  size: 32,
+                                  borderRadius: Radii.full,
+                                ),
+                                const SizedBox(width: Space.s8),
+                                Flexible(
+                                  child: Text(
+                                    s.appTitle,
+                                    style: t.titleSmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context
+                                .read<AppSettingsCubit>()
+                                .toggleLanguage(),
+                            child: Text(s.isAm ? 'EN' : 'አማ'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Space.s12),
-                      OutlinedButton(
-                        onPressed: onLogin,
-                        child: Text(s.signIn),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.s24,
+                        ),
+                        child: StitchCard(
+                          padding: const EdgeInsets.all(Space.s24),
+                          borderRadius: Radii.xl,
+                          child: Column(
+                            children: [
+                              const MediConnectLogo(
+                                size: 88,
+                                borderRadius: Radii.full,
+                              ),
+                              const SizedBox(height: Space.s16),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.s12,
+                                  vertical: Space.s4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.primaryContainer,
+                                  borderRadius: Radii.full,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.verified_user_outlined,
+                                      size: 16,
+                                      color: c.onPrimaryContainer,
+                                    ),
+                                    const SizedBox(width: Space.s4),
+                                    Flexible(
+                                      child: Text(
+                                        s.isAm
+                                            ? 'የተረጋገጠ የጤና አውታረ መረብ'
+                                            : 'Verified Healthcare Network',
+                                        style: t.labelMedium?.copyWith(
+                                          color: c.onPrimaryContainer,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: Space.s16),
+                              Text(
+                                s.isAm
+                                    ? 'በመላው ኢትዮጵያ የሚታመን የጤና እንክብካቤ በአንድ ቦታ'
+                                    : 'Trusted care across Ethiopia, in one place',
+                                style: t.displaySmall,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: Space.s12),
+                              Text(
+                                s.isAm
+                                    ? 'የተረጋገጡ ሆስፒታሎችንና ክሊኒኮችን ያግኙ፣ ከዶክተሮች ጋር ቀጥታ ቀጠሮ ይያዙ እና በዲጂታል QR ቲኬት በቀላሉ ይግቡ።'
+                                    : 'Discover verified hospitals and clinics, book appointments directly with doctors, and check in smoothly with your digital QR ticket.',
+                                style: t.bodyMedium?.copyWith(color: c.text2),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FilledButton(
+                            onPressed: onGetStarted,
+                            child: Text(s.isAm ? 'ይጀምሩ' : 'Get Started'),
+                          ),
+                          const SizedBox(height: Space.s12),
+                          OutlinedButton(
+                            onPressed: onLogin,
+                            child: Text(s.signIn),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

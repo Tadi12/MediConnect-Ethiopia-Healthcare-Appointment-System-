@@ -86,20 +86,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const MediConnectLogo(
-                                  size: 28,
-                                  borderRadius: Radii.full,
-                                ),
-                                const SizedBox(width: Space.s8),
-                                Text(
-                                  s.appTitle,
-                                  style: t.titleSmall,
-                                ),
-                              ],
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const MediConnectLogo(
+                                    size: 28,
+                                    borderRadius: Radii.full,
+                                  ),
+                                  const SizedBox(width: Space.s8),
+                                  Flexible(
+                                    child: Text(
+                                      s.appTitle,
+                                      style: t.titleSmall,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: Space.s8),
                             _LanguagePillToggle(
                               language: settings.language,
                               onChanged: (lang) {
@@ -224,9 +229,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                         : null,
                                   ),
                                   const SizedBox(height: Space.s12),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
+                                  Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: Space.s8,
+                                    runSpacing: Space.s4,
                                     children: [
                                       InkWell(
                                         borderRadius: Radii.sm,
@@ -248,12 +256,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                               ),
                                             ),
                                             const SizedBox(width: Space.s8),
-                                            Text(
-                                              s.isAm
-                                                  ? 'አስታውሰኝ'
-                                                  : 'Remember me',
-                                              style: t.bodyMedium?.copyWith(
-                                                color: c.text2,
+                                            Flexible(
+                                              child: Text(
+                                                s.isAm
+                                                    ? 'አስታውሰኝ'
+                                                    : 'Remember me',
+                                                style: t.bodyMedium?.copyWith(
+                                                  color: c.text2,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -296,14 +306,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: Space.s24),
 
                         // Footer link
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: Space.s4,
                           children: [
                             Text(
                               s.isAm
                                   ? 'ለሜዲኮኔክት ኢትዮጵያ አዲስ ነዎት?'
                                   : 'New to MediConnect Ethiopia?',
                               style: t.bodyMedium?.copyWith(color: c.text2),
+                              textAlign: TextAlign.center,
                             ),
                             TextButton(
                               onPressed:

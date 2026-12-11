@@ -286,6 +286,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                       prefixIcon:
                                           const Icon(Icons.lock_outline),
                                       suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'Show password'
+                                            : 'Hide password',
                                         onPressed: () => setState(
                                           () => _obscurePassword =
                                               !_obscurePassword,
@@ -352,6 +355,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                           )
                                         : const Text('Update Password'),
                                   ),
+                                  const SizedBox(height: Space.s8),
+                                  TextButton(
+                                    onPressed: _busy ? null : _sendResetCode,
+                                    child: const Text('Resend reset code'),
+                                  ),
                                 ],
                               ],
                             ),
@@ -360,12 +368,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                       const SizedBox(height: Space.s24),
 
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: Space.s4,
                         children: [
                           Text(
                             'Remembered your password?',
                             style: t.bodyMedium?.copyWith(color: c.text2),
+                            textAlign: TextAlign.center,
                           ),
                           TextButton(
                             onPressed: _busy ? null : widget.onDone,

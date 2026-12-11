@@ -105,16 +105,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               onPressed:
                                   isLoading ? null : widget.onBackToLogin,
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const MediConnectLogo(
-                                  size: 24,
-                                  borderRadius: Radii.full,
+                            Expanded(
+                              child: Center(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const MediConnectLogo(
+                                      size: 24,
+                                      borderRadius: Radii.full,
+                                    ),
+                                    const SizedBox(width: Space.s8),
+                                    Flexible(
+                                      child: Text(
+                                        'MediConnect',
+                                        style: t.titleSmall,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: Space.s8),
-                                Text('MediConnect', style: t.titleSmall),
-                              ],
+                              ),
                             ),
                             const SizedBox(width: 44),
                           ],
@@ -180,10 +190,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   hintText: '+251 911 234 567',
                                   prefixIcon: Icon(Icons.phone_outlined),
                                 ),
-                                validator: (v) =>
-                                    (v == null || v.trim().length < 9)
-                                        ? 'Enter a valid Ethiopian phone number.'
-                                        : null,
+                                validator: (v) {
+                                  final cleaned = (v ?? '')
+                                      .replaceAll(RegExp(r'[\s-]'), '');
+                                  final valid = RegExp(
+                                    r'^(?:\+251|251|0)[79]\d{8}$',
+                                  ).hasMatch(cleaned);
+                                  return valid
+                                      ? null
+                                      : 'Enter a valid Ethiopian phone (+2519... or 09...).';
+                                },
                               ),
                               const SizedBox(height: Space.s16),
                               Text(s.emailLabel, style: t.labelMedium),
@@ -302,14 +318,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         const SizedBox(height: Space.s16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: Space.s4,
                           children: [
                             Text(
                               s.isAm
                                   ? 'ቀድሞውኑ መለያ አለዎት?'
                                   : 'Already have an account?',
                               style: t.bodyMedium?.copyWith(color: c.text2),
+                              textAlign: TextAlign.center,
                             ),
                             TextButton(
                               onPressed:

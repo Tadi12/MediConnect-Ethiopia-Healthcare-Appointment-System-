@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -53,11 +54,14 @@ class QrTicketScreen extends StatelessWidget {
                             tooltip: 'Go back',
                             onPressed: () => Navigator.of(context).maybePop(),
                           ),
-                          Text(
-                            isAm
-                                ? 'የQR ቀጠሮ ቲኬት'
-                                : 'QR Appointment Ticket',
-                            style: t.titleMedium,
+                          Expanded(
+                            child: Text(
+                              isAm
+                                  ? 'የQR ቀጠሮ ቲኬት'
+                                  : 'QR Appointment Ticket',
+                              style: t.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                           const SizedBox(width: 44),
                         ],
@@ -87,21 +91,26 @@ class QrTicketScreen extends StatelessWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const MediConnectLogo(
-                                        size: 28,
-                                        borderRadius: Radii.full,
-                                      ),
-                                      const SizedBox(width: Space.s8),
-                                      Text(
-                                        'MediConnect Ethiopia',
-                                        style: t.titleSmall
-                                            ?.copyWith(color: c.onBrand),
-                                      ),
-                                    ],
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const MediConnectLogo(
+                                          size: 28,
+                                          borderRadius: Radii.full,
+                                        ),
+                                        const SizedBox(width: Space.s8),
+                                        Flexible(
+                                          child: Text(
+                                            'MediConnect Ethiopia',
+                                            style: t.titleSmall
+                                                ?.copyWith(color: c.onBrand),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: Space.s8),
                                   StitchStatusBadge.forStatus(
                                     appointment.status,
                                   ),
@@ -135,7 +144,39 @@ class QrTicketScreen extends StatelessWidget {
                                         ?.copyWith(color: c.text2),
                                   ),
                                   const SizedBox(height: Space.s4),
-                                  StitchMonoBadge(text: shortRef),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: Space.s8,
+                                    children: [
+                                      StitchMonoBadge(text: shortRef),
+                                      IconButton(
+                                        tooltip: isAm
+                                            ? 'ኮድ ቅዳ'
+                                            : 'Copy reference code',
+                                        onPressed: () {
+                                          Clipboard.setData(
+                                            ClipboardData(text: shortRef),
+                                          );
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                isAm
+                                                    ? 'የማጣቀሻ ቁጥር ተቀድቷል'
+                                                    : 'Reference code copied',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.copy_outlined,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
