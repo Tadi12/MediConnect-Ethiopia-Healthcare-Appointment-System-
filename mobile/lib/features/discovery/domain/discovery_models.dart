@@ -15,6 +15,7 @@ class FacilitySummary extends Equatable {
     this.distanceKm,
     this.operatingHours,
     this.phone,
+    this.email,
     this.services,
     this.about,
     this.verificationStatus,
@@ -38,6 +39,7 @@ class FacilitySummary extends Equatable {
   final double? distanceKm;
   final String? operatingHours;
   final String? phone;
+  final String? email;
   final String? services;
   final String? about;
   final String? verificationStatus;
@@ -62,6 +64,7 @@ class FacilitySummary extends Equatable {
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       operatingHours: json['operatingHours'] as String?,
       phone: json['phone'] as String?,
+      email: json['email'] as String?,
       services: json['services'] as String?,
       about: json['about'] as String?,
       verificationStatus: json['verificationStatus'] as String?,
@@ -77,6 +80,7 @@ class FacilitySummary extends Equatable {
   List<Object?> get props => [
         facilityId,
         name,
+        email,
         facilityType,
         city,
         subCity,

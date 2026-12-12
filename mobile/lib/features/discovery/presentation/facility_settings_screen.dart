@@ -248,7 +248,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
         ]),
         if (_facilityId != null) ...[
           const SizedBox(height: Space.s8),
-          Text('Facility ID: ' + _facilityId!, style: t.bodySmall?.copyWith(color: c.text3, fontFeatures: AppType.mono(context))),
+          Text('Facility ID: ' + _facilityId!, style: AppType.mono(context, color: c.text3)),
         ],
       ])),
     ]));

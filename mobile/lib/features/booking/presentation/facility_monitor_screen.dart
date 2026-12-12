@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
@@ -39,7 +40,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
   http.Client get _client => widget.client ?? (_ownedClient ??= http.Client());
   String get _baseUrl => widget.baseUrl ?? ApiConfig.baseUrl;
 
-  static const _filters = [
+  static const _statusFilters = [
     'All',
     'Pending',
     'Confirmed',
@@ -93,14 +94,6 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     if (selected == null || !mounted) return;
     setState(() => _dateYmd = _ymd(selected));
     _load();
-  }
-
-  String _formatTime(String raw) {
-    final pieces = raw.split(':');
-    if (pieces.length < 2) return raw;
-    final hour = int.tryParse(pieces.first);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${pieces[1]} ${hour >= 12 ? 'PM' : 'AM'}';
   }
 
   Future<void> _copyCsv() async {
@@ -220,7 +213,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
   Widget _filters(BuildContext context) {
     final c = context.colors;
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-      for (final filter in _filters)
+      for (final filter in _statusFilters)
         Padding(padding: const EdgeInsets.only(right: Space.s8), child: ChoiceChip(
           label: Text(filter),
           selected: _statusFilter == filter,

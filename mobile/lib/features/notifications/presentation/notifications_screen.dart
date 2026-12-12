@@ -209,7 +209,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   icon: Icons.notifications_none_rounded,
                   actionLabel: isAm ? 'ወደ መነሻ ተመለስ' : 'Return to Home',
                   onAction: () => Navigator.of(context).maybePop(),
-                  title: isAm ? 'ምንም ማሳወቂያ የለም' : 'You're all caught up',
+                  title: isAm ? 'ምንም ማሳወቂያ የለም' : "You're all caught up",
                   subtitle: isAm
                       ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።'
                       : 'Appointment approvals, reminders, and updates will appear here.',

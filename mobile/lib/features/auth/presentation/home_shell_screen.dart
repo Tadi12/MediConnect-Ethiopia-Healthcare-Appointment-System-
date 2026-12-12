@@ -644,20 +644,23 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           final isExpanded = constraints.maxWidth >= 840;
           final mainPane = Column(
             children: [
-              Flexible(
-                fit: FlexFit.loose,
-                child: SingleChildScrollView(
-                  child: SyncStatusBanner(
-                    onSyncNow: () =>
-                        _syncCubit.syncNow(widget.session.accessToken),
-                  ),
-                ),
+              SyncStatusBanner(
+                onSyncNow: () =>
+                    _syncCubit.syncNow(widget.session.accessToken),
               ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: AppMotion.fast,
                   switchInCurve: AppMotion.ease,
                   switchOutCurve: AppMotion.ease,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  ),
                   child: KeyedSubtree(
                     key: ValueKey(activeIndex),
                     child: bodyContent(),

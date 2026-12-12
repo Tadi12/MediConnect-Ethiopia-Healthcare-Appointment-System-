@@ -204,6 +204,14 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
+  String _timeLabel(String raw) {
+    final pieces = raw.split(':');
+    if (pieces.length < 2) return raw;
+    final hour = int.tryParse(pieces[0]);
+    if (hour == null) return raw;
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${pieces[1]} ${hour >= 12 ? 'PM' : 'AM'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;

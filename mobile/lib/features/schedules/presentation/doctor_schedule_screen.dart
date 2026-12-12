@@ -34,6 +34,7 @@ class DoctorScheduleScreen extends StatefulWidget {
 }
 
 class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
+  static const _durations = [15, 20, 30];
   static const _dayNames = [
     'Sunday',
     'Monday',
@@ -175,7 +176,15 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     final start = _startController.text.trim();
     final end = _endController.text.trim();
     final timePattern = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
-    if (!timePattern.hasMatch(start) || !timePattern.hasMatch(end) || start >= end) {
+    final startParts = start.split(':');
+    final endParts = end.split(':');
+    final startMinutes = startParts.length == 2
+        ? (int.tryParse(startParts[0]) ?? 0) * 60 + (int.tryParse(startParts[1]) ?? 0)
+        : 0;
+    final endMinutes = endParts.length == 2
+        ? (int.tryParse(endParts[0]) ?? 0) * 60 + (int.tryParse(endParts[1]) ?? 0)
+        : 0;
+    if (!timePattern.hasMatch(start) || !timePattern.hasMatch(end) || startMinutes >= endMinutes) {
       setState(() {
         _feedback = 'Enter a valid time range in 24-hour format.';
         _feedbackSuccess = false;
