@@ -1,20 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../core/l10n/app_strings.dart';
 import 'tokens.dart';
 
 /// Shared theme control for every MediConnect app bar.
+///
+/// Flips the theme that is actually on screen, so a single tap always changes
+/// the appearance even when the saved preference is still `system`.
 class MediConnectThemeToggle extends StatelessWidget {
   const MediConnectThemeToggle({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final mode = context.watch<AppSettingsCubit>().state.themeMode;
-    final isDark = mode == ThemeMode.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return StitchIconButton(
       icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
       tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-      onPressed: context.read<AppSettingsCubit>().toggleThemeMode,
+      visualSize: 34,
+      iconSize: 18,
+      onPressed: () {
+        final cubit = context.read<AppSettingsCubit>();
+        if (cubit.state.contrastMode != ContrastMode.standard) {
+          cubit.setContrastMode(
+            isDark
+                ? ContrastMode.highContrastLight
+                : ContrastMode.highContrastDark,
+          );
+          return;
+        }
+        cubit.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+      },
     );
   }
 }
@@ -89,35 +105,27 @@ class StitchStatusBadge extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final (Color bg, Color fg, Color dot) = switch (tone) {
       StitchBadgeTone.success => (
-          c.successContainer,
-          c.onSuccessContainer,
-          c.success,
-        ),
+        c.successContainer,
+        c.onSuccessContainer,
+        c.success,
+      ),
       StitchBadgeTone.warning => (
-          c.warningContainer,
-          c.onWarningContainer,
-          c.warning,
-        ),
-      StitchBadgeTone.error => (
-          c.errorContainer,
-          c.onErrorContainer,
-          c.danger,
-        ),
+        c.warningContainer,
+        c.onWarningContainer,
+        c.warning,
+      ),
+      StitchBadgeTone.error => (c.errorContainer, c.onErrorContainer, c.danger),
       StitchBadgeTone.teal => (
-          c.secondaryContainer,
-          c.onSecondaryContainer,
-          c.secondary,
-        ),
+        c.secondaryContainer,
+        c.onSecondaryContainer,
+        c.secondary,
+      ),
       StitchBadgeTone.info => (
-          c.primaryContainer,
-          c.onPrimaryContainer,
-          c.brand,
-        ),
-      StitchBadgeTone.neutral => (
-          c.surface2,
-          c.text2,
-          c.text3,
-        ),
+        c.primaryContainer,
+        c.onPrimaryContainer,
+        c.brand,
+      ),
+      StitchBadgeTone.neutral => (c.surface2, c.text2, c.text3),
     };
 
     return Container(
@@ -125,10 +133,7 @@ class StitchStatusBadge extends StatelessWidget {
         horizontal: Space.s12,
         vertical: Space.s4,
       ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: Radii.full,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: Radii.full),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -171,10 +176,7 @@ class StitchMonoBadge extends StatelessWidget {
         color: c.primaryContainer,
         borderRadius: Radii.sm,
       ),
-      child: Text(
-        text,
-        style: AppType.mono(context),
-      ),
+      child: Text(text, style: AppType.mono(context)),
     );
   }
 }
@@ -215,11 +217,7 @@ class StitchCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: box,
-      ),
+      child: InkWell(onTap: onTap, borderRadius: radius, child: box),
     );
   }
 }
@@ -240,8 +238,11 @@ class StitchAvatar extends StatelessWidget {
   final Color? foregroundColor;
 
   String get _initials {
-    final parts =
-        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -279,12 +280,18 @@ class StitchIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.showUnreadDot = false,
+    this.visualSize = 44,
+    this.iconSize = 22,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool showUnreadDot;
+
+  /// Diameter of the visible circle. The tap target stays 44×44.
+  final double visualSize;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -294,33 +301,39 @@ class StitchIconButton extends StatelessWidget {
       child: InkWell(
         onTap: onPressed,
         borderRadius: Radii.full,
-        child: Container(
+        child: SizedBox(
           width: 44,
           height: 44,
-          decoration: BoxDecoration(
-            color: c.surface1,
-            shape: BoxShape.circle,
-            border: Border.all(color: c.borderSubtle),
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(icon, size: 22, color: c.text1),
-              if (showUnreadDot)
-                Positioned(
-                  top: 9,
-                  right: 9,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: c.secondary,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.surface1, width: 1.5),
+          child: Center(
+            child: Container(
+              width: visualSize,
+              height: visualSize,
+              decoration: BoxDecoration(
+                color: c.surface1,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.borderSubtle),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(icon, size: iconSize, color: c.text1),
+                  if (showUnreadDot)
+                    Positioned(
+                      top: visualSize * 0.2,
+                      right: visualSize * 0.2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: c.secondary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.surface1, width: 1.5),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -377,10 +390,7 @@ class StitchEmptyState extends StatelessWidget {
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: Space.s16),
-            FilledButton(
-              onPressed: onAction,
-              child: Text(actionLabel!),
-            ),
+            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
           ],
           if (secondaryActionLabel != null && onSecondaryAction != null) ...[
             const SizedBox(height: Space.s8),

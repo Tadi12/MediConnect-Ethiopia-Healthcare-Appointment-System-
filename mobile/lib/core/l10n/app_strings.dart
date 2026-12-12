@@ -145,6 +145,8 @@ class AppSettingsCubit extends Cubit<AppSettingsState> {
     );
   }
 
+  void setThemeMode(ThemeMode mode) => _commit(state.copyWith(themeMode: mode));
+
   void setTextScale(double value) => _commit(state.copyWith(textScale: value));
 
   void setContrastMode(ContrastMode mode) =>
