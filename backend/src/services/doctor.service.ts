@@ -21,6 +21,9 @@ export class DoctorService {
   }
 
   async configureSchedule(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
+    scheduleId?: string;
     doctorId: string;
     dayOfWeek: number;
     startTime: string;
@@ -34,24 +37,32 @@ export class DoctorService {
     if (!doctor) {
       throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
     }
+    const canManage = input.role === 'DOCTOR'
+      ? doctor.userId === input.userId
+      : (await this.repo.findStaffFacilityId?.(input.userId)) === doctor.facilityId;
+    if (!canManage) {
+      throw new AppError(403, 'You cannot manage this doctor schedule', 'FORBIDDEN_DOCTOR_SCHEDULE');
+    }
 
     if (input.startTime >= input.endTime) {
       throw new AppError(400, 'startTime must be before endTime', 'INVALID_TIME_RANGE');
     }
 
     const existing = await this.repo.listSchedulesByDoctor(input.doctorId);
+    if (input.scheduleId && !existing.some(
+      (schedule) => schedule.scheduleId === input.scheduleId && schedule.dayOfWeek === input.dayOfWeek
+    )) {
+      throw new AppError(404, 'Schedule block not found', 'SCHEDULE_NOT_FOUND');
+    }
     const overlaps = existing.some(
-      (s) =>
-        s.dayOfWeek === input.dayOfWeek &&
-        input.startTime < s.endTime &&
-        input.endTime > s.startTime
+      (schedule) =>
+        schedule.dayOfWeek === input.dayOfWeek &&
+        schedule.scheduleId !== input.scheduleId &&
+        input.startTime < schedule.endTime &&
+        input.endTime > schedule.startTime
     );
     if (overlaps) {
-      throw new AppError(
-        409,
-        'Schedule overlaps with an existing working block for this day',
-        'SCHEDULE_OVERLAP'
-      );
+      throw new AppError(409, 'Schedule overlaps with an existing working block for this day', 'SCHEDULE_OVERLAP');
     }
 
     return this.repo.upsertWeeklySchedule({
@@ -60,7 +71,63 @@ export class DoctorService {
     });
   }
 
+  async setSlotBlocked(input: {
+    userId: string;
+    doctorId: string;
+    slotId: string;
+    isBlocked: boolean;
+  }) {
+    const doctor = await this.repo.findDoctorById(input.doctorId);
+    if (!doctor) {
+      throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+    }
+    if (doctor.userId !== input.userId) {
+      throw new AppError(
+        403,
+        'You can only manage your own appointment slots',
+        'FORBIDDEN_DOCTOR_SLOT'
+      );
+    }
+    if (!this.repo.setSlotBlocked) {
+      throw new AppError(501, 'Slot availability updates are not supported', 'NOT_SUPPORTED');
+    }
+    const updated = await this.repo.setSlotBlocked(input);
+    if (!updated) {
+      throw new AppError(
+        409,
+        'This slot is booked, unavailable, or has already started',
+        'SLOT_NOT_TOGGLEABLE'
+      );
+    }
+    return updated;
+  }
+
+  async setScheduleDayActive(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
+    doctorId: string;
+    dayOfWeek: number;
+    isActive: boolean;
+  }) {
+    const doctor = await this.repo.findDoctorById(input.doctorId);
+    if (!doctor) {
+      throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+    }
+    const canManage = input.role === 'DOCTOR'
+      ? doctor.userId === input.userId
+      : (await this.repo.findStaffFacilityId?.(input.userId)) === doctor.facilityId;
+    if (!canManage) {
+      throw new AppError(403, 'You cannot manage this doctor schedule', 'FORBIDDEN_DOCTOR_SCHEDULE');
+    }
+    if (!this.repo.setScheduleDayActive) {
+      throw new AppError(501, 'Schedule updates are not supported', 'NOT_SUPPORTED');
+    }
+    return this.repo.setScheduleDayActive(input);
+  }
+
   async addException(input: {
+    userId: string;
+    role: 'DOCTOR' | 'FACILITY_ADMIN';
     doctorId: string;
     exceptionDate: string;
     isAvailable: boolean;
@@ -71,6 +138,12 @@ export class DoctorService {
     const doctor = await this.repo.findDoctorById(input.doctorId);
     if (!doctor) {
       throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+    }
+    const canManage = input.role === 'DOCTOR'
+      ? doctor.userId === input.userId
+      : (await this.repo.findStaffFacilityId?.(input.userId)) === doctor.facilityId;
+    if (!canManage) {
+      throw new AppError(403, 'You cannot manage this doctor schedule', 'FORBIDDEN_DOCTOR_SCHEDULE');
     }
 
     const exception = await this.repo.createScheduleException(input);
@@ -124,16 +197,18 @@ export class DoctorService {
 
     return generated.map((slot) => {
       const persisted = persistedMap.get(slot.slotStartUtc);
-      const isBooked =
-        bookedStartTimesEat.has(slot.startTimeEat) ||
-        (persisted && persisted.status !== 'AVAILABLE');
+      const status = bookedStartTimesEat.has(slot.startTimeEat)
+        ? 'BOOKED'
+        : persisted?.status === 'BLOCKED'
+            ? 'BLOCKED'
+            : 'AVAILABLE';
       return {
         slotId: persisted?.slotId ?? slot.slotStartUtc,
         slotStartUtc: slot.slotStartUtc,
         slotEndUtc: slot.slotEndUtc,
         startTimeEat: slot.startTimeEat,
         endTimeEat: slot.endTimeEat,
-        status: isBooked ? 'BOOKED' : 'AVAILABLE',
+        status,
       };
     });
   }
@@ -152,7 +227,11 @@ export class DoctorService {
       throw new AppError(404, 'Doctor profile not found', 'DOCTOR_NOT_FOUND');
     }
     const schedules = await this.repo.listSchedulesByDoctor(doctor.doctorId);
-    return { ...doctor, schedules };
+    const notificationPreferences = await this.repo.getDoctorNotificationPreferences?.(userId) ?? {
+      appointmentRequests: true,
+      patientCheckinAlerts: true,
+    };
+    return { ...doctor, schedules, notificationPreferences };
   }
 
   async updateMyProfile(
@@ -164,14 +243,28 @@ export class DoctorService {
       consultationFeeEtb?: number;
       spokenLanguages?: string;
       profilePictureUrl?: string | null;
+      yearsExperience?: number;
+      notificationPreferences?: {
+        appointmentRequests: boolean;
+        patientCheckinAlerts: boolean;
+      };
     }
   ) {
     if (!this.repo.updateDoctorProfile) {
       throw new AppError(501, 'Not supported', 'NOT_SUPPORTED');
     }
-    const updated = await this.repo.updateDoctorProfile(userId, patch);
+    const { notificationPreferences, ...profilePatch } = patch;
+    const updated = await this.repo.updateDoctorProfile(userId, profilePatch);
     if (!updated) {
       throw new AppError(404, 'Doctor profile not found', 'DOCTOR_NOT_FOUND');
+    }
+    if (notificationPreferences) {
+      if (!this.repo.updateDoctorNotificationPreferences) {
+        throw new AppError(501, 'Notification preferences are not supported', 'NOT_SUPPORTED');
+      }
+      const preferences = await this.repo.updateDoctorNotificationPreferences(userId, notificationPreferences);
+      if (!preferences) throw new AppError(404, 'Doctor profile not found', 'DOCTOR_NOT_FOUND');
+      return { ...updated, notificationPreferences: preferences };
     }
     return updated;
   }

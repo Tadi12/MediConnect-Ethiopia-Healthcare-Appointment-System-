@@ -1,11 +1,11 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/checkin_api_client.dart';
+import 'checkin_result_screen.dart';
+import 'qr_camera_scanner_screen.dart';
 
 class StaffCheckInScreen extends StatefulWidget {
   const StaffCheckInScreen({
@@ -24,16 +24,15 @@ class StaffCheckInScreen extends StatefulWidget {
 }
 
 class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
-  final _manualIdController = TextEditingController();
-  final _qrPasteController = TextEditingController();
-  bool _scanning = false;
+  final _referenceController = TextEditingController();
   bool _busy = false;
-  String? _verifiedAppointmentId;
-  String? _verifiedSummary;
+  bool _loadingQueue = false;
+  List<Map<String, dynamic>> _queue = const [];
+  Map<String, dynamic>? _verifiedAppointment;
   String? _feedback;
   bool _feedbackSuccess = false;
-  List<Map<String, dynamic>> _queue = const [];
-  bool _loadingQueue = false;
+  String? _queueError;
+  String _verificationMethod = 'QR_SCAN';
 
   @override
   void initState() {
@@ -44,26 +43,42 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   @override
   void didUpdateWidget(covariant StaffCheckInScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.facilityId != widget.facilityId) {
-      _loadQueue();
-    }
+    if (oldWidget.facilityId != widget.facilityId) _loadQueue();
+  }
+
+  @override
+  void dispose() {
+    _referenceController.dispose();
+    super.dispose();
   }
 
   String _todayYmd() {
-    final now = toEatTime(DateTime.now().toUtc());
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final eat = toEatTime(DateTime.now().toUtc());
+    return '${eat.year}-${eat.month.toString().padLeft(2, '0')}-${eat.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _loadQueue() async {
-    final fid = widget.facilityId;
-    if (fid == null || fid.isEmpty || fid == '00000000-0000-0000-0000-000000000000') {
+    final facilityId = widget.facilityId;
+    if (facilityId == null ||
+        facilityId.isEmpty ||
+        facilityId == '00000000-0000-0000-0000-000000000000') {
+      if (mounted) {
+        setState(() {
+          _queue = const [];
+          _queueError = null;
+          _loadingQueue = false;
+        });
+      }
       return;
     }
-    setState(() => _loadingQueue = true);
+    setState(() {
+      _loadingQueue = true;
+      _queueError = null;
+    });
     try {
       final items = await widget.api.getDailyQueue(
         accessToken: widget.accessToken,
-        facilityId: fid,
+        facilityId: facilityId,
         dateYmd: _todayYmd(),
       );
       if (!mounted) return;
@@ -71,320 +86,256 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         _queue = items;
         _loadingQueue = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _loadingQueue = false);
+      setState(() {
+        _loadingQueue = false;
+        _queueError = error.toString().replaceFirst('Exception: ', '');
+      });
     }
   }
 
-  @override
-  void dispose() {
-    _manualIdController.dispose();
-    _qrPasteController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleQrRaw(String raw) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _scanning = false;
-      _feedback = null;
-    });
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final res = await widget.api.verifyQr(
-        accessToken: widget.accessToken,
-        payload: decoded,
-      );
-      final appt = res['appointment'] as Map<String, dynamic>;
-      setState(() {
-        _verifiedAppointmentId = appt['appointmentId'] as String;
-        _verifiedSummary =
-            '${appt['referenceCode']} · ${appt['appointmentDate']} ${appt['startTime']}';
-        _feedback = 'Verified confirmed appointment.';
-        _feedbackSuccess = true;
-      });
-    } catch (e) {
-      setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
-        _feedbackSuccess = false;
-      });
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _confirmCheckIn(String appointmentId, String method) async {
-    setState(() {
-      _busy = true;
-      _feedback = null;
-    });
-    try {
-      await widget.api.checkIn(
-        accessToken: widget.accessToken,
-        appointmentId: appointmentId,
-        method: method,
-      );
-      setState(() {
-        _verifiedAppointmentId = null;
-        _verifiedSummary = null;
-        _manualIdController.clear();
-        _feedback = 'Patient checked in.';
-        _feedbackSuccess = true;
-      });
+  Future<void> _openScanner() async {
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => QrCameraScannerScreen(
+          accessToken: widget.accessToken,
+          api: widget.api,
+          facilityId: widget.facilityId,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result['checkedIn'] == true) {
+      setState(() { _feedback = 'Patient checked in.'; _feedbackSuccess = true; _verifiedAppointment = null; });
       await _loadQueue();
-    } catch (e) {
+    }
+  }
+
+  Future<void> _verifyReference() async {
+    final reference = _referenceController.text.trim().toUpperCase();
+    if (reference.isEmpty) {
       setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = 'Enter the ticket reference ID.';
         _feedbackSuccess = false;
       });
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      return;
     }
+    Map<String, dynamic>? match;
+    for (final item in _queue) {
+      if ((item['referenceCode'] as String?)?.toUpperCase() == reference) {
+        match = item;
+        break;
+      }
+    }
+    if (match == null) {
+      await _showCheckInResult(CheckInResultType.invalid, message: 'No appointment with that reference was found in today’s queue.', scannedCode: reference);
+      return;
+    }
+    if (match['status'] != 'Confirmed') {
+      await _showCheckInResult(CheckInResultType.redeemed, appointment: match);
+      return;
+    }
+    final date = DateTime.tryParse('${match['appointmentDate'] ?? ''}');
+    final today = DateTime.parse(_todayYmd());
+    final type = date != null && date.isBefore(today) ? CheckInResultType.expired : date != null && date.isAfter(today) ? CheckInResultType.wrongDate : CheckInResultType.valid;
+    await _showCheckInResult(type, appointment: match, method: 'MANUAL_FALLBACK');
+  }
+
+  Future<void> _showCheckInResult(CheckInResultType type, {Map<String, dynamic>? appointment, String method = 'QR_SCAN', String? message, String? scannedCode}) async {
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute<Map<String, dynamic>>(
+      builder: (_) => CheckInResultScreen(type: type, accessToken: widget.accessToken, api: widget.api, method: method, appointment: appointment, message: message, scannedCode: scannedCode),
+    ));
+    if (!mounted) return;
+    if (result?['checkedIn'] == true) {
+      setState(() { _feedback = 'Patient checked in.'; _feedbackSuccess = true; _verifiedAppointment = null; });
+      await _loadQueue();
+    }
+  }
+
+  Future<void> _confirmCheckIn(Map<String, dynamic> appointment, String method) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await _showCheckInResult(CheckInResultType.valid, appointment: appointment, method: method);
+    if (mounted) setState(() { _busy = false; _verifiedAppointment = null; _referenceController.clear(); });
+  }
+
+  Widget _panel(BuildContext context, {required Widget child, EdgeInsetsGeometry? padding}) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface1,
+        borderRadius: Radii.lg,
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Padding(
+        padding: padding ?? const EdgeInsets.all(Space.s16),
+        child: child,
+      ),
+    );
+  }
+
+  String _timeLabel(String raw) {
+    final pieces = raw.split(':');
+    if (pieces.length < 2) return raw;
+    final hour = int.tryParse(pieces.first);
+    if (hour == null) return raw;
+    final suffix = hour >= 12 ? 'PM' : 'AM';
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${pieces[1]} $suffix';
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = context.colors;
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final checkedInCount = _queue.where((item) => item['status'] == 'Checked-In').length;
+    final facilityName = _queue
+        .map((item) => item['facilityName'] as String?)
+        .firstWhere((name) => name != null && name.isNotEmpty, orElse: () => null);
+    final verified = _verifiedAppointment;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(edge),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - edge * 2)
-                  .clamp(0.0, double.infinity),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Space.s16, Space.s16, Space.s16, Space.s32),
+          children: [
+            Text('Front Desk Check-In', style: text.headlineSmall),
+            const SizedBox(height: Space.s4),
+            Text(
+              '${facilityName ?? 'Reception desk'} · Reception',
+              style: text.bodyMedium?.copyWith(color: colors.text2),
             ),
-            child: Column(
+            const SizedBox(height: Space.s16),
+            Text('Check in a patient', style: text.titleMedium),
+            const SizedBox(height: Space.s8),
+            _panel(
+              context,
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Scan QR ticket', style: t.headlineSmall),
-                  const SizedBox(height: Space.s4),
-                  Text(
-                    'Align the QR code inside the frame or enter an appointment ID.',
-                    style: t.bodySmall?.copyWith(color: c.text2),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _openScanner,
+                    icon: const Icon(Icons.qr_code_scanner_outlined),
+                    label: const Text('Scan QR Ticket'),
                   ),
-                  const SizedBox(height: Space.s12),
-                  Container(
-                    padding: const EdgeInsets.all(Space.s12),
-                    decoration: BoxDecoration(
-                      color: c.primaryContainer,
-                      borderRadius: Radii.md,
+                  const SizedBox(height: Space.s16),
+                  TextField(
+                    controller: _referenceController,
+                    enabled: !_busy,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Ticket Reference ID',
+                      prefixIcon: Icon(Icons.confirmation_number_outlined),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.verified_user_outlined,
-                          size: 18,
-                          color: c.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: Space.s8),
-                        Expanded(
-                          child: Text(
-                            'Check-in only · receptionists cannot approve or reject requests',
-                            style: t.labelSmall
-                                ?.copyWith(color: c.onPrimaryContainer),
-                          ),
-                        ),
-                      ],
-                    ),
+                    onSubmitted: (_) => _verifyReference(),
                   ),
-                  AnimatedSwitcher(
-                    duration: AppMotion.fast,
-                    switchInCurve: AppMotion.ease,
-                    switchOutCurve: AppMotion.ease,
-                    child: _feedback != null
-                        ? Padding(
-                            key: ValueKey(_feedback),
-                            padding: const EdgeInsets.only(top: Space.s16),
-                            child: AuthFeedbackBanner(
-                              message: _feedback!,
-                              isSuccess: _feedbackSuccess,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
+                  const SizedBox(height: Space.s8),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _verifyReference,
+                    icon: const Icon(Icons.search_outlined),
+                    label: const Text('Verify Reference ID'),
                   ),
-                  const SizedBox(height: Space.s20),
-                  AnimatedSwitcher(
-                    duration: AppMotion.fast,
-                    switchInCurve: AppMotion.ease,
-                    switchOutCurve: AppMotion.ease,
-                    child: _scanning
-                        ? Card(
-                            key: const ValueKey('scanner'),
-                            child: Padding(
-                              padding: const EdgeInsets.all(Space.s12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.qr_code_scanner_outlined,
-                                        size: 20,
-                                        color: c.brand,
-                                      ),
-                                      const SizedBox(width: Space.s8),
-                                      Expanded(
-                                        child: Text(
-                                          'Point camera at patient QR ticket',
-                                          style: t.titleSmall,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: Space.s12),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: Radii.md,
-                                      border: Border.all(
-                                        color: c.brand,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: AspectRatio(
-                                      aspectRatio: 1.4,
-                                      child: ClipRRect(
-                                        borderRadius: Radii.sm,
-                                        child: MobileScanner(
-                                          onDetect: (capture) {
-                                            final code = capture
-                                                .barcodes.firstOrNull?.rawValue;
-                                            if (code != null) {
-                                              _handleQrRaw(code);
-                                            }
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: Space.s12),
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        setState(() => _scanning = false),
-                                    child: const Text('Close camera'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : Column(
-                            key: const ValueKey('manual-qr'),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: _busy
-                                    ? null
-                                    : () => setState(() => _scanning = true),
-                                icon: const Icon(Icons.qr_code_scanner_outlined),
-                                label: const Text('Scan QR ticket'),
-                              ),
-                              const SizedBox(height: Space.s12),
-                              TextField(
-                                controller: _qrPasteController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Or paste QR payload JSON',
-                                  prefixIcon: Icon(Icons.qr_code_outlined),
-                                ),
-                              ),
-                              const SizedBox(height: Space.s8),
-                              OutlinedButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () {
-                                        final raw =
-                                            _qrPasteController.text.trim();
-                                        if (raw.isNotEmpty) _handleQrRaw(raw);
-                                      },
-                                child: const Text('Verify pasted QR'),
-                              ),
-                            ],
-                          ),
-                  ),
-            if (_verifiedAppointmentId != null) ...[
-              const SizedBox(height: Space.s16),
-              StitchCard(
-                borderColor: c.success,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.verified_outlined,
-                            size: 20,
-                            color: c.success,
-                          ),
-                          const SizedBox(width: Space.s8),
-                          Expanded(
-                            child: Text('Valid appointment', style: t.titleMedium),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        _verifiedSummary ?? _verifiedAppointmentId!,
-                        style: t.bodyLarge?.copyWith(
-                          color: c.text2,
-                          fontFeatures: AppType.tabular,
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      FilledButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _confirmCheckIn(
-                                  _verifiedAppointmentId!,
-                                  'QR_SCAN',
-                                ),
-                        child: const Text('Check In Patient'),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-            const SizedBox(height: Space.s24),
-            Text('Manual fallback', style: t.titleMedium),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _manualIdController,
-              decoration: const InputDecoration(
-                labelText: 'Appointment ID (UUID)',
-                prefixIcon: Icon(Icons.edit_note_outlined),
+                ],
               ),
             ),
-            const SizedBox(height: Space.s12),
-            OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      final id = _manualIdController.text.trim();
-                      if (id.isNotEmpty) _confirmCheckIn(id, 'MANUAL_FALLBACK');
-                    },
-              child: const Text('Check in manually'),
-            ),
+            if (_feedback != null) ...[
+              const SizedBox(height: Space.s12),
+              Row(
+                children: [
+                  Icon(
+                    _feedbackSuccess ? Icons.check_circle_outline : Icons.info_outline,
+                    color: _feedbackSuccess ? colors.success : colors.danger,
+                    size: 20,
+                  ),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: Text(
+                      _feedback!,
+                      style: text.bodySmall?.copyWith(
+                        color: _feedbackSuccess ? colors.success : colors.danger,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (verified != null) ...[
+              const SizedBox(height: Space.s16),
+              _panel(
+                context,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.verified_outlined, color: colors.success, size: 20),
+                        const SizedBox(width: Space.s8),
+                        Expanded(child: Text('Confirmed appointment', style: text.titleSmall)),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s12),
+                    Text((verified['patientName'] as String?) ?? 'Patient', style: text.titleMedium),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      [
+                        (verified['doctorName'] as String?) ?? 'Doctor',
+                        (verified['departmentName'] as String?) ?? '',
+                      ].where((value) => value.isNotEmpty).join(' · '),
+                      style: text.bodyMedium?.copyWith(color: colors.text2),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    Text('Ticket reference', style: text.bodySmall?.copyWith(color: colors.text2)),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      (verified['referenceCode'] as String?) ?? '',
+                      style: text.titleSmall?.copyWith(fontFeatures: AppType.tabular),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      '${verified['appointmentDate'] ?? _todayYmd()} · ${_timeLabel((verified['startTime'] as String?) ?? '')}',
+                      style: text.bodyMedium?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
+                    ),
+                    const SizedBox(height: Space.s16),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : () => _confirmCheckIn(verified, _verificationMethod),
+                      icon: _busy
+                          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.how_to_reg_outlined),
+                      label: const Text('Check In Patient'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: Space.s24),
             Row(
               children: [
-                Expanded(
-                  child: Text("Today's confirmed queue", style: t.titleMedium),
-                ),
-                StitchIconButton(
+                Expanded(child: Text('Daily Queue', style: text.titleLarge)),
+                IconButton(
                   tooltip: 'Refresh queue',
                   onPressed: _loadingQueue ? null : _loadQueue,
-                  icon: Icons.refresh_rounded,
+                  icon: const Icon(Icons.refresh_outlined),
                 ),
               ],
             ),
+            Text(
+              '$checkedInCount of ${_queue.length} checked in today',
+              style: text.bodyMedium?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
+            ),
             const SizedBox(height: Space.s8),
             if (_loadingQueue)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s16),
-                child: Center(child: CircularProgressIndicator()),
+              const StitchSkeletonCard()
+            else if (_queueError != null)
+              _panel(
+                context,
+                child: Column(
+                  children: [
+                    Text(_queueError!, textAlign: TextAlign.center, style: text.bodyMedium),
+                    const SizedBox(height: Space.s8),
+                    OutlinedButton(onPressed: _loadQueue, child: const Text('Retry')),
+                  ],
+                ),
               )
             else if (_queue.isEmpty)
               const StitchEmptyState(
@@ -393,64 +344,60 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                 subtitle: 'Confirmed appointments for today will appear here.',
               )
             else
-              for (final item in _queue)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s12),
-                  child: StitchCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (item['patientName'] as String?) ??
-                                        (item['referenceCode'] as String?) ??
-                                        'Patient',
-                                    style: t.titleSmall,
-                                  ),
-                                  const SizedBox(height: Space.s4),
-                                  Text(
-                                    '${item['referenceCode'] ?? ''} · ${item['startTime'] ?? ''}',
-                                    style: t.bodySmall?.copyWith(
-                                      color: c.text2,
-                                      fontFeatures: AppType.tabular,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: Space.s8),
-                            StitchStatusBadge.forStatus(
-                              (item['status'] as String?) ?? 'Confirmed',
-                            ),
-                          ],
-                        ),
-                        if (item['status'] == 'Confirmed' &&
-                            item['appointmentId'] is String) ...[
-                          const SizedBox(height: Space.s12),
-                          OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _confirmCheckIn(
-                                      item['appointmentId'] as String,
-                                      'MANUAL_FALLBACK',
-                                    ),
-                            child: const Text('Check in patient'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+              for (var index = 0; index < _queue.length; index++) ...[
+                if (index > 0) const SizedBox(height: Space.s8),
+                _queueRow(context, _queue[index]),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _queueRow(BuildContext context, Map<String, dynamic> item) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final checkedIn = item['status'] == 'Checked-In';
+    return _panel(
+      context,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StitchAvatar(name: (item['patientName'] as String?) ?? 'Patient', size: 42),
+          const SizedBox(width: Space.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text((item['patientName'] as String?) ?? 'Patient', style: text.titleSmall),
+                const SizedBox(height: Space.s4),
+                Text(
+                  '${_timeLabel((item['startTime'] as String?) ?? '')} · ${(item['doctorName'] as String?) ?? 'Doctor'}',
+                  style: text.bodySmall?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
                 ),
+                const SizedBox(height: Space.s4),
+                Text((item['referenceCode'] as String?) ?? '', style: text.bodySmall?.copyWith(color: colors.text3)),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.s8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Icon(
+                checkedIn ? Icons.check_circle_outline : Icons.schedule_outlined,
+                color: checkedIn ? colors.success : colors.text3,
+                size: 20,
+              ),
+              const SizedBox(height: Space.s4),
+              Text(
+                checkedIn ? 'Checked-In' : 'Confirmed',
+                style: text.bodySmall?.copyWith(color: checkedIn ? colors.success : colors.text2),
+              ),
             ],
           ),
-        ),
-      );
-      },
+        ],
+      ),
     );
   }
 }

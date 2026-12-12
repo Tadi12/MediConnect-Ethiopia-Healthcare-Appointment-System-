@@ -207,7 +207,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               else if (visible.isEmpty)
                 StitchEmptyState(
                   icon: Icons.notifications_none_rounded,
-                  title: isAm ? 'ምንም ማሳወቂያ የለም' : 'No notifications yet',
+                  actionLabel: isAm ? 'ወደ መነሻ ተመለስ' : 'Return to Home',
+                  onAction: () => Navigator.of(context).maybePop(),
+                  title: isAm ? 'ምንም ማሳወቂያ የለም' : 'You're all caught up',
                   subtitle: isAm
                       ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።'
                       : 'Appointment approvals, reminders, and updates will appear here.',

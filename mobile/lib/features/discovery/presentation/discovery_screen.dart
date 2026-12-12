@@ -344,6 +344,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       return StitchEmptyState(
         key: const ValueKey('empty'),
         icon: Icons.local_hospital_outlined,
+        actionLabel: _savedOnly ? 'Browse Facilities' : 'Reset Search Filters',
+        onAction: () {
+          setState(() {
+            _savedOnly = false;
+            _searchController.clear();
+            _cityController.clear();
+            _typeFilter = 'All';
+          });
+          _triggerSearch();
+        },
         title: _savedOnly
             ? (isAm ? 'ምንም የተቀመጡ ተቋማት የሉም' : 'No saved facilities yet')
             : (isAm ? 'ምንም ተቋማት አልተገኙም' : 'No facilities found'),

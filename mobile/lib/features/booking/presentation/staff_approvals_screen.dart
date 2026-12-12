@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
+
+enum _RequestFilter { pending, approved, rejected }
 
 class StaffApprovalsScreen extends StatefulWidget {
   const StaffApprovalsScreen({
@@ -24,8 +28,10 @@ class StaffApprovalsScreen extends StatefulWidget {
 class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
   List<AppointmentItem> _items = [];
   bool _loading = true;
+  bool _updating = false;
   String? _feedback;
   bool _feedbackSuccess = false;
+  _RequestFilter _filter = _RequestFilter.pending;
 
   @override
   void initState() {
@@ -38,330 +44,469 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool clearFeedback = true}) async {
     setState(() {
       _loading = true;
-      _feedback = null;
+      if (clearFeedback) _feedback = null;
     });
     try {
-      final list = await widget.api.getStaffQueue(accessToken: widget.accessToken);
+      final list = await widget.api.getDoctorQueue(
+        accessToken: widget.accessToken,
+      );
       if (!mounted) return;
       setState(() {
         _items = list;
         _loading = false;
+        _updating = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _feedback = 'Could not load facility queue. Try again.';
+        _updating = false;
+        _feedback = 'Could not load appointment requests. Try again.';
         _feedbackSuccess = false;
       });
     }
   }
 
+  List<AppointmentItem> get _visibleItems => switch (_filter) {
+    _RequestFilter.pending =>
+      _items.where((item) => item.status == 'Pending').toList(),
+    _RequestFilter.approved =>
+      _items.where((item) => item.status == 'Confirmed').toList(),
+    _RequestFilter.rejected =>
+      _items.where((item) => item.status == 'Rejected').toList(),
+  };
+
+  int _count(_RequestFilter filter) => switch (filter) {
+    _RequestFilter.pending =>
+      _items.where((item) => item.status == 'Pending').length,
+    _RequestFilter.approved =>
+      _items.where((item) => item.status == 'Confirmed').length,
+    _RequestFilter.rejected =>
+      _items.where((item) => item.status == 'Rejected').length,
+  };
+
   Future<void> _updateStatus(
-    AppointmentItem appt,
+    AppointmentItem appointment,
     String status, {
     String? rejectionReason,
   }) async {
+    setState(() => _updating = true);
     try {
       await widget.api.updateStatus(
         accessToken: widget.accessToken,
-        appointmentId: appt.appointmentId,
+        appointmentId: appointment.appointmentId,
         status: status,
         rejectionReason: rejectionReason,
       );
       if (!mounted) return;
       setState(() {
-        _feedback = 'Appointment updated to $status.';
+        _feedback = status == 'Confirmed'
+            ? 'Appointment approved. The patient’s QR ticket is ready.'
+            : status == 'Rejected'
+            ? 'Appointment request rejected.'
+            : 'Appointment updated to $status.';
         _feedbackSuccess = true;
       });
-      await _load();
-    } catch (e) {
+      await _load(clearFeedback: false);
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _updating = false;
+        _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
     }
   }
 
-  Future<void> _openRejectSheet(AppointmentItem appt) async {
-    final reasonController = TextEditingController();
-    final confirmed = await showModalBottomSheet<bool>(
+  Future<void> _openRejectSheet(AppointmentItem appointment) async {
+    final controller = TextEditingController();
+    final reason = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (sheetCtx) {
-        final t = Theme.of(sheetCtx).textTheme;
-        final c = sheetCtx.colors;
+      builder: (sheetContext) {
+        final colors = sheetContext.colors;
+        final text = Theme.of(sheetContext).textTheme;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             Space.s16,
-            0,
+            Space.s16,
             Space.s16,
             Space.s16 +
-                MediaQuery.viewPaddingOf(sheetCtx).bottom +
-                MediaQuery.viewInsetsOf(sheetCtx).bottom,
+                MediaQuery.viewPaddingOf(sheetContext).bottom +
+                MediaQuery.viewInsetsOf(sheetContext).bottom,
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Reject this request?', style: t.titleLarge),
-                const SizedBox(height: Space.s4),
-                Text(
-                  '${appt.patientName ?? appt.referenceCode} · ${appt.appointmentDate} ${appt.startTime}',
-                  style: t.bodySmall?.copyWith(
-                    color: c.text2,
-                    fontFeatures: AppType.tabular,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Reject this request?', style: text.titleLarge),
+              const SizedBox(height: Space.s4),
+              Text(
+                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime)}',
+                style: text.bodySmall?.copyWith(color: colors.text2),
+              ),
+              const SizedBox(height: Space.s16),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for rejection',
+                  hintText: 'Let the patient know why this request cannot be accepted',
                 ),
-                const SizedBox(height: Space.s16),
-                TextField(
-                  controller: reasonController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Rejection reason (optional)',
-                    hintText: 'e.g. Slot unavailable, please pick another day',
-                  ),
-                ),
-                const SizedBox(height: Space.s16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(sheetCtx).pop(false),
-                        child: const Text('Keep request'),
-                      ),
+              ),
+              const SizedBox(height: Space.s16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Keep request'),
                     ),
-                    const SizedBox(width: Space.s12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(sheetCtx).pop(true),
-                        child: const Text('Reject'),
-                      ),
+                  ),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        final value = controller.text.trim();
+                        if (value.isNotEmpty)
+                          Navigator.pop(sheetContext, value);
+                      },
+                      child: const Text('Reject'),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },
     );
-    final reason = reasonController.text.trim();
-    reasonController.dispose();
-    if (confirmed == true && mounted) {
-      await _updateStatus(
-        appt,
-        'Rejected',
-        rejectionReason: reason.isEmpty ? 'Slot unavailable' : reason,
-      );
+    controller.dispose();
+    if (reason != null && reason.isNotEmpty && mounted) {
+      await _updateStatus(appointment, 'Rejected', rejectionReason: reason);
     }
+  }
+
+  String _dateLabel(String raw) {
+    final date = DateTime.tryParse(raw);
+    if (date == null) return raw;
+    final today = toEatTime(DateTime.now().toUtc());
+    final localDate = DateTime(date.year, date.month, date.day);
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final days = localDate.difference(todayDate).inDays;
+    if (days == 0) return 'Today';
+    if (days == 1) return 'Tomorrow';
+    return '${date.day}/${date.month}/${date.year}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final colors = context.colors;
+    final visible = _visibleItems;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return ListView(
-          padding: EdgeInsets.all(edge),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.s16,
+          Space.s12,
+          Space.s16,
+          Space.s24,
+        ),
+        children: [
+          Text('Appointment Requests', style: text.headlineSmall),
+          const SizedBox(height: Space.s4),
+          Text(
+            'Approve to issue the patient’s QR ticket.',
+            style: text.bodyMedium?.copyWith(color: colors.text2),
+          ),
+          const SizedBox(height: Space.s16),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Pending requests', style: t.headlineSmall),
-                      const SizedBox(height: Space.s2),
-                      Text(
-                        'Showing only requests assigned to you',
-                        style: t.bodySmall?.copyWith(color: c.text2),
-                      ),
-                    ],
-                  ),
+                _RequestFilterChip(
+                  label: 'Pending',
+                  count: _count(_RequestFilter.pending),
+                  selected: _filter == _RequestFilter.pending,
+                  onTap: () => setState(() => _filter = _RequestFilter.pending),
                 ),
+                const SizedBox(width: Space.s8),
+                _RequestFilterChip(
+                  label: 'Approved',
+                  count: _count(_RequestFilter.approved),
+                  selected: _filter == _RequestFilter.approved,
+                  onTap: () =>
+                      setState(() => _filter = _RequestFilter.approved),
+                ),
+                const SizedBox(width: Space.s8),
+                _RequestFilterChip(
+                  label: 'Rejected',
+                  count: _count(_RequestFilter.rejected),
+                  selected: _filter == _RequestFilter.rejected,
+                  onTap: () =>
+                      setState(() => _filter = _RequestFilter.rejected),
+                ),
+                const SizedBox(width: Space.s8),
                 StitchIconButton(
-                  tooltip: 'Refresh',
-                  onPressed: _load,
+                  tooltip: 'Refresh requests',
                   icon: Icons.refresh_rounded,
+                  onPressed: _loading ? null : _load,
                 ),
               ],
             ),
-            const SizedBox(height: Space.s12),
-            AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.ease,
-              switchOutCurve: AppMotion.ease,
-              child: _feedback != null
-                  ? Padding(
-                      key: ValueKey(_feedback),
-                      padding: const EdgeInsets.only(bottom: Space.s12),
-                      child: AuthFeedbackBanner(
-                        message: _feedback!,
-                        isSuccess: _feedbackSuccess,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+          ),
+          const SizedBox(height: Space.s16),
+          if (_feedback != null) ...[
+            AuthFeedbackBanner(
+              message: _feedback!,
+              isSuccess: _feedbackSuccess,
             ),
-            AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.ease,
-              switchOutCurve: AppMotion.ease,
-              child: _loading
-                  ? const Column(
-                      key: ValueKey('loading'),
-                      children: [
-                        StitchSkeletonCard(),
-                        SizedBox(height: Space.s12),
-                        StitchSkeletonCard(),
-                      ],
-                    )
-                  : _items.isEmpty
-                      ? const StitchEmptyState(
-                          key: ValueKey('empty'),
-                          icon: Icons.inbox_outlined,
-                          title: 'No pending requests',
-                          subtitle:
-                              'No pending approvals or checked-in visits assigned to you.',
-                        )
-                      : Column(
-                          key: ValueKey('items-${_items.length}'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: _items
-                              .map(
-                                (appt) => Padding(
-                                  padding:
-                                      const EdgeInsets.only(bottom: Space.s12),
-                                  child: StitchCard(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            StitchAvatar(
-                                              name: appt.patientName ??
-                                                  appt.referenceCode,
-                                              size: 44,
-                                            ),
-                                            const SizedBox(width: Space.s12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    appt.patientName ??
-                                                        appt.referenceCode,
-                                                    style: t.titleSmall,
-                                                  ),
-                                                  const SizedBox(
-                                                    height: Space.s2,
-                                                  ),
-                                                  Row(
-                                                    children: [
-                                                      StitchMonoBadge(
-                                                        text:
-                                                            appt.referenceCode,
-                                                      ),
-                                                      const SizedBox(
-                                                        width: Space.s8,
-                                                      ),
-                                                      Flexible(
-                                                        child: Text(
-                                                          appt.visitType,
-                                                          style: t.bodySmall
-                                                              ?.copyWith(
-                                                            color: c.text2,
-                                                          ),
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: Space.s8),
-                                            StitchStatusBadge.forStatus(
-                                              appt.status,
-                                            ),
-                                          ],
-                                        ),
-                                          const SizedBox(height: Space.s12),
-                          Text(
-                            '${appt.appointmentDate} · ${appt.startTime} - ${appt.endTime}',
-                            style: t.bodyLarge?.copyWith(
-                              fontFeatures: AppType.tabular,
-                            ),
-                          ),
-                          if (appt.reasonForVisit != null &&
-                              appt.reasonForVisit!.isNotEmpty) ...[
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              'Reason: ${appt.reasonForVisit}',
-                              style: t.bodySmall?.copyWith(color: c.text2),
-                            ),
-                          ],
-                          const SizedBox(height: Space.s12),
-                          Wrap(
-                            spacing: Space.s8,
-                            runSpacing: Space.s8,
-                            children: [
-                              if (appt.status == 'Pending') ...[
-                                FilledButton(
-                                  onPressed: () =>
-                                      _updateStatus(appt, 'Confirmed'),
-                                  child: const Text('Approve'),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () => _openRejectSheet(appt),
-                                  child: const Text('Reject'),
-                                ),
-                              ],
-                              if (appt.status == 'Confirmed') ...[
-                                OutlinedButton(
-                                  onPressed: () =>
-                                      _updateStatus(appt, 'Missed'),
-                                  child: const Text('Mark no-show'),
-                                ),
-                              ],
-                              if (appt.status == 'Checked-In') ...[
-                                FilledButton(
-                                  onPressed: () =>
-                                      _updateStatus(appt, 'Completed'),
-                                  child: const Text('Mark completed'),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () =>
-                                      _updateStatus(appt, 'Missed'),
-                                  child: const Text('Mark no-show'),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
+            const SizedBox(height: Space.s12),
+          ],
+          if (_loading)
+            const Column(
+              children: [
+                StitchSkeletonCard(),
+                SizedBox(height: Space.s12),
+                StitchSkeletonCard(),
+              ],
+            )
+          else if (visible.isEmpty)
+            StitchEmptyState(
+              icon: switch (_filter) {
+                _RequestFilter.pending => Icons.inbox_outlined,
+                _RequestFilter.approved => Icons.event_available_outlined,
+                _RequestFilter.rejected => Icons.event_busy_outlined,
+              },
+              title: switch (_filter) {
+                _RequestFilter.pending => 'No pending requests',
+                _RequestFilter.approved => 'No approved appointments',
+                _RequestFilter.rejected => 'No rejected requests',
+              },
+              subtitle: switch (_filter) {
+                _RequestFilter.pending =>
+                  'New requests assigned to you will appear here.',
+                _RequestFilter.approved =>
+                  'Approved appointments will appear here.',
+                _RequestFilter.rejected =>
+                  'Rejected requests will appear here.',
+              },
+            )
+          else
+            ...visible.map(
+              (appointment) => Padding(
+                padding: const EdgeInsets.only(bottom: Space.s12),
+                child: _AppointmentRequestCard(
+                  appointment: appointment,
+                  updating: _updating,
+                  onApprove: () => _updateStatus(appointment, 'Confirmed'),
+                  onReject: () => _openRejectSheet(appointment),
+                  onMissed: () => _updateStatus(appointment, 'Missed'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestFilterChip extends StatelessWidget {
+  const _RequestFilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, $count appointments',
+      child: ChoiceChip(
+        selected: selected,
+        onSelected: (_) => onTap(),
+        label: Text('$label ($count)'),
+        selectedColor: colors.primaryContainer,
+        labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: selected ? colors.onPrimaryContainer : colors.text2,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+        side: BorderSide(color: selected ? colors.brand : colors.borderSubtle),
+        showCheckmark: false,
+      ),
+    );
+  }
+}
+
+class _AppointmentRequestCard extends StatelessWidget {
+  const _AppointmentRequestCard({
+    required this.appointment,
+    required this.updating,
+    required this.onApprove,
+    required this.onReject,
+    required this.onMissed,
+  });
+
+  final AppointmentItem appointment;
+  final bool updating;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+  final VoidCallback onMissed;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = context.colors;
+    final date = _RequestCardFormat.date(appointment.appointmentDate);
+    final time = _RequestCardFormat.time(appointment.startTime);
+    final visit = appointment.visitType == 'FOLLOW_UP'
+        ? 'Follow-Up'
+        : 'Initial Visit';
+
+    return StitchCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              StitchAvatar(
+                name: appointment.patientName ?? appointment.referenceCode,
+                size: 48,
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appointment.patientName ?? 'Patient',
+                      style: text.titleMedium,
                     ),
+                    const SizedBox(height: Space.s2),
+                    Text(
+                      visit,
+                      style: text.bodySmall?.copyWith(color: colors.text2),
+                    ),
+                  ],
+                ),
+              ),
+              StitchStatusBadge.forStatus(appointment.status),
+            ],
+          ),
+          const SizedBox(height: Space.s16),
+          Text(
+            'Requested Slot',
+            style: text.labelMedium?.copyWith(color: colors.text2),
+          ),
+          const SizedBox(height: Space.s4),
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: colors.brand,
+              ),
+              const SizedBox(width: Space.s8),
+              Expanded(child: Text('$date · $time', style: text.bodyLarge)),
+            ],
+          ),
+          const SizedBox(height: Space.s8),
+          Row(
+            children: [
+              Icon(
+                Icons.confirmation_number_outlined,
+                size: 18,
+                color: colors.text3,
+              ),
+              const SizedBox(width: Space.s8),
+              Text(
+                'Reference ID ',
+                style: text.bodySmall?.copyWith(color: colors.text2),
+              ),
+              Flexible(child: StitchMonoBadge(text: appointment.referenceCode)),
+            ],
+          ),
+          if (appointment.reasonForVisit?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: Space.s12),
+            Text(
+              'Reason',
+              style: text.labelMedium?.copyWith(color: colors.text2),
+            ),
+            const SizedBox(height: Space.s4),
+            Text(appointment.reasonForVisit!, style: text.bodyMedium),
+          ],
+          if (appointment.status == 'Pending') ...[
+            const SizedBox(height: Space.s16),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: updating ? null : onApprove,
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Approve'),
                   ),
-                              )
-                              .toList(),
-                        ),
+                ),
+                const SizedBox(width: Space.s8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: updating ? null : onReject,
+                    icon: const Icon(Icons.close_rounded),
+                    label: const Text('Reject'),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (appointment.status == 'Confirmed') ...[
+            const SizedBox(height: Space.s12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: updating ? null : onMissed,
+                child: const Text('Mark no-show'),
+              ),
             ),
           ],
-        );
-      },
+        ],
+      ),
     );
+  }
+}
+
+abstract final class _RequestCardFormat {
+  static String date(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    final now = toEatTime(DateTime.now().toUtc());
+    final current = DateTime(now.year, now.month, now.day);
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final offset = day.difference(current).inDays;
+    if (offset == 0) return 'Today';
+    if (offset == 1) return 'Tomorrow';
+    return '${parsed.day}/${parsed.month}/${parsed.year}';
+  }
+
+  static String time(String raw) {
+    final parts = raw.split(':');
+    if (parts.length < 2) return raw;
+    final hour = int.tryParse(parts[0]);
+    if (hour == null) return raw;
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
   }
 }

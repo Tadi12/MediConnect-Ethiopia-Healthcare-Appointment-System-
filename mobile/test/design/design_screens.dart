@@ -107,11 +107,16 @@ class _PreviewBookingGateway implements BookingGateway {
   Future<List<AppointmentItem>> getStaffQueue({required String accessToken}) async =>
       const [];
   @override
+  Future<List<AppointmentItem>> getDoctorQueue({required String accessToken}) async =>
+      const [];
+  @override
   Future<AppointmentItem> updateStatus({
     required String accessToken,
     required String appointmentId,
     required String status,
     String? rejectionReason,
+    String? consultationSummary,
+    String? followUpRecommendation,
   }) async =>
       throw UnimplementedError();
   @override
@@ -187,17 +192,36 @@ class _PreviewReportGateway implements ReportGateway {
     required String accessToken,
     required String facilityId,
     required String format,
+    String? fromDate,
+    String? toDate,
   }) async =>
       'csv';
   @override
   Future<FacilityReportSummary> getFacilitySummary({
     required String accessToken,
     required String facilityId,
+    String? fromDate,
+    String? toDate,
   }) async =>
       throw UnimplementedError();
 }
 
 class _PreviewScheduleGateway implements ScheduleGateway {
+  @override
+  Future<void> removeWeeklySchedule({
+    required String accessToken,
+    required String doctorId,
+    required int dayOfWeek,
+  }) async {}
+
+  @override
+  Future<void> setSlotBlocked({
+    required String accessToken,
+    required String doctorId,
+    required String slotId,
+    required bool isBlocked,
+  }) async {}
+
   @override
   Future<bool> addScheduleException({
     required String accessToken,
@@ -215,6 +239,7 @@ class _PreviewScheduleGateway implements ScheduleGateway {
     required String startTime,
     required String endTime,
     required int slotDurationMin,
+    String? scheduleId,
   }) async {}
 }
 
@@ -420,6 +445,7 @@ final Map<String, Widget Function()> designScreens = {
               accessToken: 'preview',
               doctorId: 'd1',
               api: _PreviewScheduleGateway(),
+              bookingApi: _PreviewBookingGateway(),
             ),
           ),
         ),

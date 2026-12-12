@@ -19,6 +19,7 @@ const listDoctorsQuerySchema = z.object({
 });
 
 const scheduleBodySchema = z.object({
+  scheduleId: z.string().uuid().optional(),
   dayOfWeek: z.number().int().min(0).max(6),
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
@@ -40,6 +41,10 @@ const slotsQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+const slotAvailabilitySchema = z.object({
+  isBlocked: z.boolean(),
+});
+
 const updateMyProfileSchema = z.object({
   fullName: z.string().min(2).max(150).optional(),
   qualification: z.string().max(150).nullable().optional(),
@@ -47,6 +52,11 @@ const updateMyProfileSchema = z.object({
   consultationFeeEtb: z.number().nonnegative().optional(),
   spokenLanguages: z.string().max(150).optional(),
   profilePictureUrl: z.string().max(2000).nullable().optional(),
+  yearsExperience: z.number().int().min(0).max(80).optional(),
+  notificationPreferences: z.object({
+    appointmentRequests: z.boolean(),
+    patientCheckinAlerts: z.boolean(),
+  }).optional(),
 });
 
 const uploadAvatarSchema = z.object({
@@ -307,14 +317,61 @@ export function createDoctorRouter(doctorService: DoctorService): Router {
     }
   );
 
+  router.patch(
+    '/:id/slots/:slotId',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = slotAvailabilitySchema.parse(req.body);
+        const result = await doctorService.setSlotBlocked({
+          userId: req.user!.sub,
+          doctorId: String(req.params.id),
+          slotId: String(req.params.slotId),
+          isBlocked: body.isBlocked,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/:id/schedules/:dayOfWeek',
+    requireAuth,
+    requireRole('DOCTOR', 'FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const dayOfWeek = Number(req.params.dayOfWeek);
+        if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) {
+          res.status(400).json({ error: 'Invalid day of week' });
+          return;
+        }
+        const result = await doctorService.setScheduleDayActive({
+          userId: req.user!.sub,
+          role: req.user!.role as 'DOCTOR' | 'FACILITY_ADMIN',
+          doctorId: String(req.params.id),
+          dayOfWeek,
+          isActive: false,
+        });
+        res.status(200).json({ updated: result });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.put(
     '/:id/schedules',
     requireAuth,
     requireRole('DOCTOR', 'FACILITY_ADMIN'),
-    async (req: Request, res: Response, next: NextFunction) => {
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = scheduleBodySchema.parse(req.body);
         const created = await doctorService.configureSchedule({
+          userId: req.user!.sub,
+          role: req.user!.role as 'DOCTOR' | 'FACILITY_ADMIN',
           doctorId: String(req.params.id),
           ...body,
         });
@@ -329,10 +386,12 @@ export function createDoctorRouter(doctorService: DoctorService): Router {
     '/:id/exceptions',
     requireAuth,
     requireRole('DOCTOR', 'FACILITY_ADMIN'),
-    async (req: Request, res: Response, next: NextFunction) => {
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = exceptionBodySchema.parse(req.body);
         const result = await doctorService.addException({
+          userId: req.user!.sub,
+          role: req.user!.role as 'DOCTOR' | 'FACILITY_ADMIN',
           doctorId: String(req.params.id),
           ...body,
         });

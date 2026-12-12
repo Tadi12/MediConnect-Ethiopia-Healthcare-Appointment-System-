@@ -13,6 +13,8 @@ class BookingsScreen extends StatefulWidget {
     required this.onOpenTicket,
     required this.onCancelAppointment,
     required this.onRefresh,
+    this.onBookAppointment,
+    this.onBrowseFacilities,
     this.onRescheduleAppointment,
     this.onSubmitReview,
   });
@@ -20,6 +22,8 @@ class BookingsScreen extends StatefulWidget {
   final void Function(AppointmentItem appointment) onOpenTicket;
   final void Function(AppointmentItem appointment) onCancelAppointment;
   final VoidCallback onRefresh;
+  final VoidCallback? onBookAppointment;
+  final VoidCallback? onBrowseFacilities;
   final void Function(AppointmentItem appointment)? onRescheduleAppointment;
   final void Function(AppointmentItem appointment, int rating, String comment)?
       onSubmitReview;
@@ -526,8 +530,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
         ],
         if (visible.isEmpty)
           StitchEmptyState(
-            icon: Icons.event_busy_outlined,
-            title: isAm ? 'እስካሁን ምንም ቀጠሮ የለም' : 'No appointments in this view',
+            icon: state.appointments.isEmpty
+                ? Icons.calendar_today_outlined
+                : Icons.event_busy_outlined,
+            actionLabel:
+                state.appointments.isEmpty ? 'Book Appointment' : null,
+            onAction:
+                state.appointments.isEmpty ? widget.onBookAppointment : null,
+            secondaryActionLabel:
+                state.appointments.isEmpty ? 'Browse Facilities' : null,
+            onSecondaryAction:
+                state.appointments.isEmpty ? widget.onBrowseFacilities : null,
+            title: isAm
+                ? 'እስካሁን ምንም ቀጠሮ የለም'
+                : state.appointments.isEmpty
+                    ? 'No appointments yet'
+                    : 'No appointments in this view',
             subtitle: isAm
                 ? 'ሆስፒታል ወይም ሐኪም በመፈለግ አዲስ ቀጠሮ ይያዙ።'
                 : 'Search for a healthcare facility or doctor to request a new appointment.',

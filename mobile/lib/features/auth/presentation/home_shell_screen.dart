@@ -15,6 +15,7 @@ import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
+import '../../booking/presentation/doctor_appointment_queue_screen.dart';
 import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
@@ -24,6 +25,7 @@ import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
 import '../../discovery/presentation/discovery_screen.dart';
 import '../../discovery/presentation/facility_settings_screen.dart';
+import '../../discovery/presentation/department_management_screen.dart';
 import '../../discovery/presentation/system_admin_facilities_screen.dart';
 import '../../notifications/data/notification_api_client.dart';
 import '../../notifications/presentation/notifications_screen.dart';
@@ -34,6 +36,7 @@ import '../../reports/presentation/facility_reports_screen.dart';
 import '../../schedules/data/doctor_management_api_client.dart';
 import '../../schedules/data/schedule_api_client.dart';
 import '../../schedules/presentation/doctor_profile_editor_screen.dart';
+import '../../schedules/presentation/doctor_dashboard_screen.dart';
 import '../../schedules/presentation/doctor_schedule_screen.dart';
 import '../../schedules/presentation/facility_doctors_screen.dart';
 import '../../sync/data/local_cache_store.dart';
@@ -302,7 +305,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             : '00000000-0000-0000-0000-000000000000';
     final assignedFacilityId = _myFacilityId ?? firstFacilityId;
 
-    Widget buildProfileTab() => ListView(
+    Widget buildProfileTab() {
+      if (widget.session.user.role == UserRole.doctor) {
+        return DoctorProfileEditorScreen(
+          accessToken: widget.session.accessToken,
+          email: widget.session.user.email,
+          api: _doctorMgmtApi,
+          onSignOut: () => context.read<AuthBloc>().add(const AuthLogoutRequested()),
+        );
+      }
+      return ListView(
           padding: const EdgeInsets.all(Space.s16),
           children: [
             StitchCard(
@@ -342,32 +354,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               padding: const EdgeInsets.symmetric(vertical: Space.s4),
               child: Column(
                 children: [
-                  if (widget.session.user.role == UserRole.doctor) ...[
-                    ListTile(
-                      leading: const Icon(Icons.manage_accounts_outlined),
-                      title: const Text('Edit doctor profile & picture'),
-                      trailing: const Icon(Icons.chevron_right_outlined),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => DoctorProfileEditorScreen(
-                            accessToken: widget.session.accessToken,
-                            api: _doctorMgmtApi,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                  ],
                   if (widget.session.user.role == UserRole.facilityAdmin) ...[
                     ListTile(
                       leading: const Icon(Icons.settings_outlined),
-                      title: const Text('Facility settings & departments'),
+                      title: const Text('Facility profile'),
                       trailing: const Icon(Icons.chevron_right_outlined),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => Scaffold(
                             appBar: AppBar(
-                              title: const Text('Facility settings'),
+                              title: const Text('Facility profile'),
                             ),
                             body: SafeArea(
                               child: FacilitySettingsScreen(
@@ -432,6 +428,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             ),
           ],
         );
+    }
 
     final role = widget.session.user.role;
     final tabs = <({NavigationDestination nav, Widget Function() build})>[
@@ -450,10 +447,33 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       else if (role == UserRole.doctor) ...[
         (
           nav: const NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            label: 'Dashboard',
+          ),
+          build: () => DoctorDashboardScreen(
+                accessToken: widget.session.accessToken,
+                bookingApi: _bookingApi,
+                doctorApi: _doctorMgmtApi,
+                onOpenRequests: () => setState(() => _selectedIndex = 1),
+                onOpenSchedule: () => setState(() => _selectedIndex = 3),
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
             icon: Icon(Icons.fact_check_outlined),
-            label: 'Visits',
+            label: 'Requests',
           ),
           build: () => StaffApprovalsScreen(
+                accessToken: widget.session.accessToken,
+                api: _bookingApi,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.queue_outlined),
+            label: 'Queue',
+          ),
+          build: () => DoctorAppointmentQueueScreen(
                 accessToken: widget.session.accessToken,
                 api: _bookingApi,
               ),
@@ -467,6 +487,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 accessToken: widget.session.accessToken,
                 doctorId: widget.session.user.userId,
                 api: _scheduleApi,
+                bookingApi: _bookingApi,
                 managementApi: _doctorMgmtApi,
               ),
         ),
@@ -500,6 +521,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 facilityId: assignedFacilityId,
                 api: _doctorMgmtApi,
                 scheduleApi: _scheduleApi,
+              ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.domain_outlined),
+            label: 'Departments',
+          ),
+          build: () => DepartmentManagementScreen(
+                accessToken: widget.session.accessToken,
+                facilityId: assignedFacilityId,
               ),
         ),
         (
@@ -564,6 +595,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: s.bookingsTab,
           ),
           build: () => BookingsScreen(
+                onBookAppointment: () => setState(() => _selectedIndex = 0),
+                onBrowseFacilities: () => setState(() => _selectedIndex = 0),
                 onRefresh: () => _bookingBloc
                     .add(BookingLoadMyRequested(widget.session.accessToken)),
                 onCancelAppointment: (appt) =>

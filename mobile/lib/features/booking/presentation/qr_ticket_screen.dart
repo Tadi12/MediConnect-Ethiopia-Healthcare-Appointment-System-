@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,8 +30,10 @@ class QrTicketScreen extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final shortRef = appointment.referenceCode;
-    final resolvedToken =
-        qrToken ?? appointment.qrTokenHash ?? appointment.referenceCode;
+    final resolvedToken = qrToken ??
+        (appointment.qrPayload != null
+            ? jsonEncode(appointment.qrPayload)
+            : appointment.qrTokenHash ?? appointment.referenceCode);
 
     return Scaffold(
       body: SafeArea(

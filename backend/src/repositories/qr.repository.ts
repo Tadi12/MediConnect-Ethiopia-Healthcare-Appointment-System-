@@ -74,13 +74,28 @@ export class PostgresQrRepository implements QrRepository {
       rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
       status: row.status as AppointmentRecord['status'],
       qrTokenHash: row.qr_token_hash ? String(row.qr_token_hash) : null,
+      doctorName: row.doctor_name ? String(row.doctor_name) : null,
+      facilityName: row.facility_name ? String(row.facility_name) : null,
+      patientName: row.patient_name ? String(row.patient_name) : null,
+      patientGender: row.patient_gender ? String(row.patient_gender) : null,
+      departmentName: row.department_name ? String(row.department_name) : null,
+      checkedInAt: row.checked_in_at
+        ? new Date(String(row.checked_in_at)).toISOString()
+        : null,
       createdAt: new Date(String(row.created_at)),
     };
   }
 
   async findAppointmentWithQr(appointmentId: string) {
     const apptRes = await this.pool.query(
-      `SELECT * FROM appointments WHERE appointment_id = $1 LIMIT 1`,
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name,
+              p.full_name AS patient_name, dep.name AS department_name
+       FROM appointments a
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       LEFT JOIN departments dep ON dep.department_id = d.department_id
+       WHERE a.appointment_id = $1 LIMIT 1`,
       [appointmentId]
     );
     if (!apptRes.rowCount) return null;
@@ -200,14 +215,26 @@ export class PostgresQrRepository implements QrRepository {
     dateYmd: string
   ): Promise<AppointmentRecord[]> {
     const res = await this.pool.query(
-      `SELECT * FROM appointments
-       WHERE facility_id = $1
-         AND appointment_date = $2
-         AND status IN ('Confirmed', 'Checked-In')
-       ORDER BY start_time ASC`,
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name,
+              p.full_name AS patient_name, p.gender AS patient_gender,
+              dep.name AS department_name, ci.checked_in_at
+       FROM appointments a
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       LEFT JOIN departments dep ON dep.department_id = d.department_id
+       LEFT JOIN check_in_records ci ON ci.appointment_id = a.appointment_id
+       WHERE a.facility_id = $1
+         AND a.appointment_date = $2
+         AND a.status IN ('Confirmed', 'Checked-In')
+       ORDER BY a.start_time ASC`,
       [facilityId, dateYmd]
     );
-    return res.rows.map((r) => this.mapAppointment(r));
+    return res.rows.map((row) => ({
+      ...this.mapAppointment(row),
+      departmentName: row.department_name ? String(row.department_name) : null,
+      checkedInAt: row.checked_in_at ? new Date(String(row.checked_in_at)).toISOString() : null,
+    }));
   }
 
   async logSecurityAudit(input: {

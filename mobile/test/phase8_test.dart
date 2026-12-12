@@ -97,11 +97,17 @@ class _FakeBookingApi implements BookingGateway {
       const [];
 
   @override
+  Future<List<AppointmentItem>> getDoctorQueue({required String accessToken}) async =>
+      const [];
+
+  @override
   Future<AppointmentItem> updateStatus({
     required String accessToken,
     required String appointmentId,
     required String status,
     String? rejectionReason,
+    String? consultationSummary,
+    String? followUpRecommendation,
   }) async =>
       throw UnimplementedError();
 

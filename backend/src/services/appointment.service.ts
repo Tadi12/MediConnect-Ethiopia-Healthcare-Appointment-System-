@@ -5,13 +5,15 @@ import {
   VisitType,
 } from '../repositories/appointment.repository';
 import { hashSha256 } from '../utils/crypto';
+import { DoctorRepository } from '../repositories/doctor.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 
 export class AppointmentService {
   constructor(
     private readonly repo: AppointmentRepository,
-    private readonly notificationService?: NotificationService
+    private readonly notificationService?: NotificationService,
+    private readonly doctorRepo?: DoctorRepository
   ) {}
 
   private async notifySafely(input: {
@@ -20,9 +22,14 @@ export class AppointmentService {
     titleAm: string;
     bodyEn: string;
     bodyAm: string;
+    doctorPreference?: 'appointmentRequests' | 'patientCheckinAlerts';
   }) {
     if (!this.notificationService) return;
     try {
+      if (input.doctorPreference && this.doctorRepo?.getDoctorNotificationPreferences) {
+        const preferences = await this.doctorRepo.getDoctorNotificationPreferences(input.userId);
+        if (!preferences[input.doctorPreference]) return;
+      }
       await this.notificationService.dispatch({
         recipientUserId: input.userId,
         titleEn: input.titleEn,
@@ -94,6 +101,9 @@ export class AppointmentService {
         if (err.message === 'SLOT_IN_PAST') {
           throw new AppError(400, 'Cannot book a slot in the past', 'PAST_SLOT');
         }
+        if (err.message === 'DEPARTMENT_INACTIVE') {
+          throw new AppError(409, 'This department is not currently accepting appointments', 'DEPARTMENT_UNAVAILABLE');
+        }
       }
       throw err;
     }
@@ -108,6 +118,7 @@ export class AppointmentService {
           titleEn: 'New appointment request',
           titleAm: 'አዲስ የቀጠሮ ጥያቄ',
           bodyEn: `Appointment ${result.appointment.referenceCode} is awaiting your approval.`,
+          doctorPreference: 'appointmentRequests',
           bodyAm: `ቀጠሮ ${result.appointment.referenceCode} የእርስዎን ማረጋገጫ እየጠበቀ ነው።`,
         });
       }
@@ -153,6 +164,7 @@ export class AppointmentService {
     departmentId?: string;
     date?: string;
     status?: AppointmentStatus;
+    q?: string;
   }) {
     if (this.repo.expirePendingNow) {
       await this.repo.expirePendingNow();
@@ -167,8 +179,29 @@ export class AppointmentService {
     appointmentId: string;
     nextStatus: 'Confirmed' | 'Rejected' | 'Completed' | 'Missed';
     rejectionReason?: string;
+    consultationSummary?: string;
+    followUpRecommendation?: 'NONE' | '2_WEEKS' | '1_MONTH';
     actorUserId: string;
   }) {
+    if (input.nextStatus === 'Completed' && !input.consultationSummary?.trim()) {
+      throw new AppError(
+        400,
+        'Consultation summary is required to complete an appointment',
+        'CONSULTATION_SUMMARY_REQUIRED'
+      );
+    }
+    if (
+      input.nextStatus !== 'Completed' &&
+      (input.consultationSummary !== undefined ||
+        input.followUpRecommendation !== undefined)
+    ) {
+      throw new AppError(
+        400,
+        'Consultation details can only be saved when completing an appointment',
+        'INVALID_CONSULTATION_UPDATE'
+      );
+    }
+
     const existing = await this.repo.findById(input.appointmentId);
     if (!existing) {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
@@ -199,7 +232,7 @@ export class AppointmentService {
       Pending: ['Confirmed', 'Rejected'],
       Approved: ['Confirmed', 'Rejected'],
       Confirmed: ['Missed'],
-      'Checked-In': ['Completed'],
+      'Checked-In': ['Completed', 'Missed'],
     };
 
     const allowed = validTransitions[existing.status] ?? [];
@@ -222,6 +255,8 @@ export class AppointmentService {
       rejectionReason: input.rejectionReason,
       releaseSlot: input.nextStatus === 'Rejected',
       qrTokenHash,
+      consultationSummary: input.consultationSummary,
+      followUpRecommendation: input.followUpRecommendation,
       actorUserId: input.actorUserId,
     });
 

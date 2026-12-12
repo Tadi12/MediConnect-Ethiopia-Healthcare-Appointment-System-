@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/doctor_management_api_client.dart';
@@ -30,6 +31,12 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
   bool _loading = true;
   String? _feedback;
   bool _feedbackSuccess = false;
+  String _roleFilter = 'ALL';
+
+  List<FacilityStaffItem> get _filteredStaff {
+    if (_roleFilter == 'ALL') return _staff;
+    return _staff.where((member) => member.role == _roleFilter).toList();
+  }
 
   @override
   void initState() {
@@ -418,174 +425,245 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        return ListView(
-          padding: EdgeInsets.all(edge),
-          children: [
-            Row(
+        final wide = constraints.maxWidth >= 800;
+        final edge = wide ? Space.s24 : Space.s16;
+        final doctors = _staff.where((member) => member.role == 'DOCTOR').length;
+        final receptionists = _staff.where((member) => member.role == 'CHECK_IN_STAFF').length;
+        final active = _staff.where((member) => member.isActive).length;
+        final members = _filteredStaff;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: ListView(
+              padding: EdgeInsets.all(edge),
               children: [
-                Expanded(
-                  child: Text('Facility staff', style: t.headlineSmall),
-                ),
-                Semantics(
-                  label: 'Refresh staff',
-                  button: true,
-                  child: IconButton(
-                    tooltip: 'Refresh',
-                    onPressed: _load,
-                    icon: const Icon(Icons.refresh_outlined),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.s12),
-            TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _load(),
-              decoration: const InputDecoration(
-                labelText: 'Search staff by name or email',
-                prefixIcon: Icon(Icons.search_outlined),
-              ),
-            ),
-            const SizedBox(height: Space.s12),
-            Wrap(
-              spacing: Space.s8,
-              runSpacing: Space.s8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _openCreateDoctorSheet,
-                  icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Add doctor'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _openCreateReceptionistSheet,
-                  icon: const Icon(Icons.badge_outlined),
-                  label: const Text('Add receptionist'),
-                ),
-              ],
-            ),
-            AnimatedSwitcher(
-              duration: AppMotion.fast,
-              switchInCurve: AppMotion.ease,
-              switchOutCurve: AppMotion.ease,
-              child: _feedback != null
-                  ? Padding(
-                      key: ValueKey(_feedback),
-                      padding: const EdgeInsets.only(top: Space.s12),
-                      child: AuthFeedbackBanner(
-                        message: _feedback!,
-                        isSuccess: _feedbackSuccess,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            const SizedBox(height: Space.s16),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Space.s32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_staff.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: Text(
-                    'No staff members registered in this facility yet.',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
-                  ),
-                ),
-              )
-            else
-              for (final member in _staff)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.s16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  member.fullName.isNotEmpty
-                                      ? member.fullName
-                                      : member.email,
-                                  style: t.titleMedium,
-                                ),
-                              ),
-                              Text(
-                                member.isActive ? 'Active' : 'Inactive',
-                                style: t.bodySmall?.copyWith(
-                                  color: member.isActive ? c.success : c.text3,
-                                ),
-                              ),
-                            ],
-                          ),
+                          Text('Staff management', style: t.headlineSmall),
                           const SizedBox(height: Space.s4),
-                          Text(
-                            '${member.role == "DOCTOR" ? "Doctor" : member.role == "CHECK_IN_STAFF" ? "Receptionist" : "Facility Admin"} · ${member.email}',
-                            style: t.bodyMedium?.copyWith(color: c.text2),
-                          ),
-                          if (member.qualification != null) ...[
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              member.qualification!,
-                              style: t.bodySmall?.copyWith(color: c.text2),
-                            ),
-                          ],
-                          const SizedBox(height: Space.s12),
-                          Wrap(
-                            spacing: Space.s8,
-                            runSpacing: Space.s8,
-                            children: [
-                              OutlinedButton(
-                                onPressed: () => _toggleActive(member),
-                                child: Text(
-                                  member.isActive ? 'Deactivate' : 'Activate',
-                                ),
-                              ),
-                              if (member.role == 'DOCTOR' &&
-                                  member.doctorId != null)
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => Scaffold(
-                                          appBar: AppBar(
-                                            title: Text(
-                                              member.fullName.isNotEmpty
-                                                  ? '${member.fullName} schedule'
-                                                  : 'Doctor schedule',
-                                            ),
-                                          ),
-                                          body: SafeArea(
-                                            child: DoctorScheduleScreen(
-                                              accessToken: widget.accessToken,
-                                              doctorId: member.doctorId!,
-                                              api: widget.scheduleApi ??
-                                                  ScheduleApiClient(),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.schedule_outlined),
-                                  label: const Text('Schedule'),
-                                ),
-                            ],
-                          ),
+                          Text('Manage doctor and front-desk accounts for your facility.', style: t.bodyMedium?.copyWith(color: c.text2)),
                         ],
                       ),
                     ),
-                  ),
+                    Semantics(
+                      label: 'Refresh staff list',
+                      button: true,
+                      child: IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined)),
+                    ),
+                  ],
                 ),
-          ],
+                const SizedBox(height: Space.s20),
+                Wrap(
+                  spacing: Space.s12,
+                  runSpacing: Space.s12,
+                  children: [
+                    _metric(context, 'Team members', _staff.length.toString(), Icons.groups_outlined),
+                    _metric(context, 'Doctors', doctors.toString(), Icons.medical_services_outlined),
+                    _metric(context, 'Receptionists', receptionists.toString(), Icons.badge_outlined),
+                    _metric(context, 'Active accounts', '$active / ${_staff.length}', Icons.verified_user_outlined),
+                  ],
+                ),
+                const SizedBox(height: Space.s20),
+                Wrap(
+                  spacing: Space.s8,
+                  runSpacing: Space.s8,
+                  children: [
+                    FilledButton.icon(onPressed: _openCreateDoctorSheet, icon: const Icon(Icons.person_add_outlined), label: const Text('Add doctor')),
+                    OutlinedButton.icon(onPressed: _openCreateReceptionistSheet, icon: const Icon(Icons.badge_outlined), label: const Text('Add receptionist')),
+                  ],
+                ),
+                AnimatedSwitcher(
+                  duration: AppMotion.fast,
+                  switchInCurve: AppMotion.ease,
+                  switchOutCurve: AppMotion.ease,
+                  child: _feedback != null && (_feedbackSuccess || _staff.isNotEmpty)
+                      ? Padding(key: ValueKey(_feedback), padding: const EdgeInsets.only(top: Space.s12), child: AuthFeedbackBanner(message: _feedback!, isSuccess: _feedbackSuccess))
+                      : const SizedBox.shrink(),
+                ),
+                const SizedBox(height: Space.s20),
+                Row(
+                  children: [
+                    Expanded(child: Text('Facility team', style: t.titleLarge)),
+                    Text('${members.length} shown', style: t.bodySmall?.copyWith(color: c.text2, fontFeatures: AppType.tabular)),
+                  ],
+                ),
+                const SizedBox(height: Space.s12),
+                if (wide)
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: _searchController,
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) => _load(),
+                          decoration: const InputDecoration(labelText: 'Search by name or email', prefixIcon: Icon(Icons.search_outlined)),
+                        ),
+                      ),
+                      const SizedBox(width: Space.s16),
+                      _roleFilters(context),
+                    ],
+                  )
+                else ...[
+                  TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: const InputDecoration(labelText: 'Search by name or email', prefixIcon: Icon(Icons.search_outlined)),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  _roleFilters(context),
+                ],
+                const SizedBox(height: Space.s12),
+                if (_loading)
+                  const Column(children: [StitchSkeletonCard(height: 132), SizedBox(height: Space.s12), StitchSkeletonCard(height: 132), SizedBox(height: Space.s12), StitchSkeletonCard(height: 132)])
+                else if (_feedback != null && _staff.isEmpty)
+                  Card(child: Padding(padding: const EdgeInsets.all(Space.s20), child: Column(children: [
+                    Text('Staff list could not be loaded', style: t.titleMedium),
+                    const SizedBox(height: Space.s4),
+                    Text(_feedback!, textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.text2)),
+                    const SizedBox(height: Space.s12),
+                    OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_outlined), label: const Text('Try again')),
+                  ])))
+                else if (members.isEmpty)
+                  StitchEmptyState(
+                    icon: _staff.isEmpty ? Icons.groups_outlined : Icons.search_off_outlined,
+                    title: _staff.isEmpty ? 'No staff accounts yet' : 'No matching team members',
+                    subtitle: _staff.isEmpty ? 'Add a doctor or receptionist to get started.' : 'Try a different search or role filter.',
+                  )
+                else if (wide)
+                  _staffTable(context, members)
+                else
+                  for (final member in members) ...[
+                    _staffCard(context, member),
+                    const SizedBox(height: Space.s8),
+                  ],
+              ],
+            ),
+          ),
         );
       },
     );
   }
+
+  Widget _metric(BuildContext context, String label, String value, IconData icon) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 168),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: c.surface1, borderRadius: Radii.md, border: Border.all(color: c.borderSubtle)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 20, color: c.brand),
+            const SizedBox(width: Space.s12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(value, style: t.titleMedium?.copyWith(fontFeatures: AppType.tabular)),
+              Text(label, style: t.bodySmall?.copyWith(color: c.text2)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _roleFilters(BuildContext context) {
+    final c = context.colors;
+    final options = <(String, String)>[
+      ('ALL', 'All'),
+      ('DOCTOR', 'Doctors'),
+      ('CHECK_IN_STAFF', 'Receptionists'),
+      if (_staff.any((member) => member.role == 'FACILITY_ADMIN'))
+        ('FACILITY_ADMIN', 'Admins'),
+    ];
+    return Wrap(spacing: Space.s8, children: [
+      for (final item in options)
+        ChoiceChip(
+          label: Text(item.$2),
+          selected: _roleFilter == item.$1,
+          onSelected: (_) => setState(() => _roleFilter = item.$1),
+          side: BorderSide(color: _roleFilter == item.$1 ? c.brand : c.borderSubtle),
+        ),
+    ]);
+  }
+
+  Widget _staffCard(BuildContext context, FacilityStaffItem member) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    return Card(child: Padding(padding: const EdgeInsets.all(Space.s16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        StitchAvatar(name: member.fullName.isNotEmpty ? member.fullName : member.email, size: 44),
+        const SizedBox(width: Space.s12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(member.fullName.isNotEmpty ? member.fullName : member.email, style: t.titleMedium),
+          const SizedBox(height: Space.s4),
+          Text(_roleLabel(member.role), style: t.bodySmall?.copyWith(color: c.text2)),
+        ])),
+        _activeLabel(context, member.isActive),
+      ]),
+      const SizedBox(height: Space.s12),
+      Text(member.email, style: t.bodyMedium),
+      if (member.phoneE164.isNotEmpty) ...[const SizedBox(height: Space.s4), Text(member.phoneE164, style: t.bodySmall?.copyWith(color: c.text2))],
+      if (member.qualification != null || member.licenseNumber != null) ...[
+        const SizedBox(height: Space.s4),
+        Text([member.qualification, member.licenseNumber].whereType<String>().where((value) => value.isNotEmpty).join(' · '), style: t.bodySmall?.copyWith(color: c.text2)),
+      ],
+      const SizedBox(height: Space.s12),
+      _memberActions(context, member),
+    ])));
+  }
+
+  Widget _staffTable(BuildContext context, List<FacilityStaffItem> members) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    return Card(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
+      columnSpacing: 22,
+      columns: const [DataColumn(label: Text('TEAM MEMBER')), DataColumn(label: Text('ROLE')), DataColumn(label: Text('CONTACT')), DataColumn(label: Text('CREDENTIALS')), DataColumn(label: Text('STATUS')), DataColumn(label: Text('ACTIONS'))],
+      rows: members.map((member) => DataRow(cells: [
+        DataCell(Row(mainAxisSize: MainAxisSize.min, children: [StitchAvatar(name: member.fullName.isNotEmpty ? member.fullName : member.email, size: 36), const SizedBox(width: Space.s8), Text(member.fullName.isNotEmpty ? member.fullName : member.email, style: t.titleSmall)])),
+        DataCell(Text(_roleLabel(member.role))),
+        DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(member.email), if (member.phoneE164.isNotEmpty) Text(member.phoneE164, style: t.bodySmall?.copyWith(color: c.text2))])),
+        DataCell(Text([member.qualification, member.licenseNumber].whereType<String>().where((value) => value.isNotEmpty).join(' · '), style: t.bodySmall)),
+        DataCell(_activeLabel(context, member.isActive)),
+        DataCell(_memberActions(context, member)),
+      ])).toList(),
+    )));
+  }
+
+  Widget _activeLabel(BuildContext context, bool active) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Row(mainAxisSize: MainAxisSize.min, children: [Icon(active ? Icons.circle : Icons.circle_outlined, size: 9, color: active ? c.success : c.text3), const SizedBox(width: Space.s4), Text(active ? 'Active' : 'Inactive', style: t.bodySmall?.copyWith(color: active ? c.success : c.text2))]);
+  }
+
+  Widget _memberActions(BuildContext context, FacilityStaffItem member) {
+    if (member.role == 'FACILITY_ADMIN') {
+      return const Text('Admin account');
+    }
+    return Wrap(spacing: Space.s4, runSpacing: Space.s4, children: [
+      OutlinedButton(onPressed: () => _toggleActive(member), child: Text(member.isActive ? 'Deactivate' : 'Activate')),
+      if (member.role == 'DOCTOR' && member.doctorId != null)
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(member.fullName.isNotEmpty ? '${member.fullName} schedule' : 'Doctor schedule')),
+            body: SafeArea(child: DoctorScheduleScreen(accessToken: widget.accessToken, doctorId: member.doctorId!, api: widget.scheduleApi ?? ScheduleApiClient(), managementApi: widget.api, loadOwnProfile: false, allowSlotToggle: false)),
+          ))),
+          icon: const Icon(Icons.schedule_outlined),
+          label: const Text('Schedule'),
+        ),
+    ]);
+  }
+
+  String _roleLabel(String role) => switch (role) {
+        'DOCTOR' => 'Doctor',
+        'CHECK_IN_STAFF' => 'Receptionist',
+        'FACILITY_ADMIN' => 'Facility admin',
+        _ => 'Staff member',
+      };
 }

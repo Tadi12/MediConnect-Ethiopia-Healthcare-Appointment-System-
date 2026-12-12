@@ -11,6 +11,7 @@ export interface FacilitySummaryReport {
   approvalRatePct: number;
   checkInRatePct: number;
   noShowRatePct: number;
+  departmentBreakdown: Array<{ name: string; appointmentCount: number }>;
 }
 
 export interface ReportRepository {
@@ -66,6 +67,20 @@ export class PostgresReportRepository implements ReportRepository {
     const missed = Number(row.missed ?? 0);
     const cancelled = Number(row.cancelled ?? 0);
 
+    const departmentConds = ['a.facility_id = $1'];
+    if (fromDate) departmentConds.push(`a.appointment_date >= $2`);
+    if (toDate) departmentConds.push(`a.appointment_date <= $${params.length}`);
+    const departmentRes = await this.pool.query<{ name: string; appointment_count: number }>(
+      `SELECT dep.name, COUNT(*)::int AS appointment_count
+       FROM appointments a
+       JOIN doctors doc ON doc.doctor_id = a.doctor_id
+       JOIN departments dep ON dep.department_id = doc.department_id AND dep.facility_id = a.facility_id
+       WHERE ${departmentConds.join(' AND ')}
+       GROUP BY dep.department_id, dep.name
+       ORDER BY appointment_count DESC, dep.name ASC`,
+      params
+    );
+
     return {
       facilityId,
       totalBookings: total,
@@ -81,6 +96,10 @@ export class PostgresReportRepository implements ReportRepository {
           : 0,
       noShowRatePct:
         confirmedAll > 0 ? Number(((missed / confirmedAll) * 100).toFixed(1)) : 0,
+      departmentBreakdown: departmentRes.rows.map((department) => ({
+        name: department.name,
+        appointmentCount: Number(department.appointment_count),
+      })),
     };
   }
 
@@ -133,7 +152,7 @@ export class ReportService {
 
     if (input.format === 'csv') {
       const header =
-        'facilityId,totalBookings,confirmedCount,checkedInCount,completedCount,missedCount,cancelledCount,approvalRatePct,checkInRatePct,noShowRatePct';
+      'facilityId,totalBookings,confirmedCount,checkedInCount,completedCount,missedCount,cancelledCount,approvalRatePct,checkInRatePct,noShowRatePct';
       const row = [
         summary.facilityId,
         summary.totalBookings,

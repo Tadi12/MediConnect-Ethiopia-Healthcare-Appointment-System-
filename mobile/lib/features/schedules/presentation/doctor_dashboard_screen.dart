@@ -1,0 +1,512 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/stitch_widgets.dart';
+import '../../../design/tokens.dart';
+import '../../booking/data/booking_api_client.dart';
+import '../../booking/domain/booking_models.dart';
+import '../data/doctor_management_api_client.dart';
+
+class DoctorDashboardScreen extends StatefulWidget {
+  const DoctorDashboardScreen({
+    super.key,
+    required this.accessToken,
+    required this.bookingApi,
+    required this.doctorApi,
+    required this.onOpenRequests,
+    required this.onOpenSchedule,
+  });
+
+  final String accessToken;
+  final BookingGateway bookingApi;
+  final DoctorManagementGateway doctorApi;
+  final VoidCallback onOpenRequests;
+  final VoidCallback onOpenSchedule;
+
+  @override
+  State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
+}
+
+class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
+  DoctorProfileDetail? _profile;
+  List<AppointmentItem> _requests = const [];
+  List<AppointmentItem> _appointments = const [];
+  bool _loading = true;
+  bool _failed = false;
+  String? _actionMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final values = await Future.wait<Object>([
+        widget.doctorApi.getMyProfile(accessToken: widget.accessToken),
+        widget.bookingApi.getDoctorQueue(accessToken: widget.accessToken),
+        widget.bookingApi.getMyAppointments(accessToken: widget.accessToken),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _profile = values[0] as DoctorProfileDetail;
+        _requests = values[1] as List<AppointmentItem>;
+        _appointments = values[2] as List<AppointmentItem>;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  String get _today {
+    final now = toEatTime(DateTime.now().toUtc());
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  List<AppointmentItem> get _todaySchedule =>
+      _appointments
+          .where(
+            (item) =>
+                item.appointmentDate == _today &&
+                (item.status == 'Confirmed' || item.status == 'Checked-In'),
+          )
+          .toList()
+        ..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+  Future<void> _setRequestStatus(AppointmentItem item, String status) async {
+    String? reason;
+    if (status == 'Rejected') {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reject appointment?'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Reason for rejection',
+              hintText: 'Tell the patient why this request cannot be accepted',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Reject request'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (reason == null || reason.isEmpty) return;
+    }
+
+    try {
+      await widget.bookingApi.updateStatus(
+        accessToken: widget.accessToken,
+        appointmentId: item.appointmentId,
+        status: status,
+        rejectionReason: reason,
+      );
+      if (!mounted) return;
+      setState(() => _actionMessage = 'Request ${status.toLowerCase()}.');
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _actionMessage = error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
+  String _time(String raw) {
+    final parts = raw.split(':');
+    if (parts.length < 2) return raw;
+    final hour = int.tryParse(parts[0]);
+    if (hour == null) return raw;
+    final suffix = hour >= 12 ? 'PM' : 'AM';
+    final shown = hour % 12 == 0 ? 12 : hour % 12;
+    return '$shown:${parts[1]} $suffix';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final profile = _profile;
+    final pending = _requests
+        .where((item) => item.status == 'Pending')
+        .toList();
+    final today = _todaySchedule;
+    final checkedIn = today.where((item) => item.status == 'Checked-In').length;
+
+    if (_loading && profile == null) {
+      return const SingleChildScrollView(
+        padding: EdgeInsets.all(Space.s20),
+        child: Column(
+          children: [
+            StitchSkeletonCard(height: 156),
+            SizedBox(height: Space.s16),
+            StitchSkeletonCard(height: 112),
+            SizedBox(height: Space.s16),
+            StitchSkeletonCard(height: 112),
+          ],
+        ),
+      );
+    }
+    if (_failed && profile == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s24),
+          child: StitchErrorState(
+            title: 'Could not load your dashboard',
+            message: 'Check your connection and try again.',
+            icon: Icons.wifi_off_rounded,
+            retryLabel: 'Retry connection',
+            onRetry: _load,
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.s16,
+          Space.s12,
+          Space.s16,
+          Space.s24,
+        ),
+        children: [
+          Row(
+            children: [
+              StitchAvatar(name: profile?.fullName ?? 'Doctor', size: 52),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile?.fullName ?? 'Doctor', style: text.titleLarge),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      (profile?.qualification?.trim().isNotEmpty ?? false)
+                          ? profile!.qualification!
+                          : 'MediConnect clinician',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: colors.text2),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.verified_outlined, color: colors.brand),
+            ],
+          ),
+          const SizedBox(height: Space.s20),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 360;
+              final cards = [
+                _MetricCard(
+                  label: 'Pending Requests',
+                  value: '${pending.length}',
+                  icon: Icons.pending_actions_outlined,
+                  tone: colors.warning,
+                ),
+                _MetricCard(
+                  label: "Today's Visits",
+                  value: '${today.length}',
+                  icon: Icons.calendar_month_outlined,
+                  tone: colors.brand,
+                ),
+                _MetricCard(
+                  label: 'Checked-In',
+                  value: '$checkedIn',
+                  icon: Icons.how_to_reg_outlined,
+                  tone: colors.secondary,
+                ),
+              ];
+              if (compact) {
+                return Column(
+                  children: [
+                    for (final card in cards) ...[
+                      card,
+                      const SizedBox(height: Space.s8),
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    Expanded(child: cards[i]),
+                    if (i != cards.length - 1) const SizedBox(width: Space.s8),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: Space.s24),
+          _SectionHeading(
+            title: 'Pending Requests',
+            actionLabel: 'Review all (${pending.length})',
+            onAction: widget.onOpenRequests,
+          ),
+          const SizedBox(height: Space.s12),
+          if (_actionMessage != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.s8),
+              child: Text(
+                _actionMessage!,
+                style: text.bodySmall?.copyWith(color: colors.text2),
+              ),
+            ),
+          ],
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (pending.isEmpty)
+            const StitchEmptyState(
+              icon: Icons.inbox_outlined,
+              title: "You're all caught up",
+              subtitle: 'New appointment requests will appear here.',
+            )
+          else
+            _RequestCard(
+              item: pending.first,
+              onApprove: () => _setRequestStatus(pending.first, 'Confirmed'),
+              onReject: () => _setRequestStatus(pending.first, 'Rejected'),
+            ),
+          const SizedBox(height: Space.s24),
+          _SectionHeading(
+            title: "Today's Schedule",
+            actionLabel: 'Full schedule',
+            onAction: widget.onOpenSchedule,
+          ),
+          const SizedBox(height: Space.s12),
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (today.isEmpty)
+            const StitchEmptyState(
+              icon: Icons.event_available_outlined,
+              title: 'No visits scheduled today',
+              subtitle: 'Your confirmed appointments will appear here.',
+            )
+          else
+            StitchCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < today.length; i++) ...[
+                    _ScheduleRow(
+                      item: today[i],
+                      time: _time(today[i].startTime),
+                    ),
+                    if (i != today.length - 1) const Divider(height: 1),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.tone,
+  });
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return StitchCard(
+      padding: const EdgeInsets.all(Space.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: tone, size: 20),
+          const SizedBox(height: Space.s8),
+          Text(
+            value,
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelSmall?.copyWith(color: colors.text2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+  });
+  final String title;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: text.titleLarge)),
+        TextButton(onPressed: onAction, child: Text(actionLabel)),
+      ],
+    );
+  }
+}
+
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({
+    required this.item,
+    required this.onApprove,
+    required this.onReject,
+  });
+  final AppointmentItem item;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return StitchCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              StitchAvatar(
+                name: item.patientName ?? item.referenceCode,
+                size: 42,
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.patientName ?? 'Patient',
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      '${item.visitType == 'FOLLOW_UP' ? 'Follow-Up' : 'Initial Visit'} · Today, ${_formatTime(item.startTime)}',
+                      style: text.bodySmall?.copyWith(color: colors.text2),
+                    ),
+                  ],
+                ),
+              ),
+              const StitchStatusBadge(
+                label: 'Pending',
+                tone: StitchBadgeTone.warning,
+              ),
+            ],
+          ),
+          if (item.reasonForVisit?.isNotEmpty == true) ...[
+            const SizedBox(height: Space.s12),
+            Text(
+              'Clinical reason: ${item.reasonForVisit}',
+              style: text.bodyMedium?.copyWith(color: colors.text2),
+            ),
+          ],
+          const SizedBox(height: Space.s16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: onApprove,
+                  child: const Text('Approve'),
+                ),
+              ),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onReject,
+                  child: const Text('Reject'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleRow extends StatelessWidget {
+  const _ScheduleRow({required this.item, required this.time});
+  final AppointmentItem item;
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.all(Space.s16),
+      child: Row(
+        children: [
+          SizedBox(width: 76, child: Text(time, style: text.labelLarge)),
+          const SizedBox(width: Space.s8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.patientName ?? 'Patient', style: text.titleMedium),
+                Text(
+                  item.visitType == 'FOLLOW_UP' ? 'Follow-Up' : 'Initial Visit',
+                  style: text.bodySmall?.copyWith(color: colors.text2),
+                ),
+              ],
+            ),
+          ),
+          StitchStatusBadge.forStatus(item.status),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatTime(String raw) {
+  final parts = raw.split(':');
+  if (parts.length < 2) return raw;
+  final hour = int.tryParse(parts[0]);
+  if (hour == null) return raw;
+  return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
+}

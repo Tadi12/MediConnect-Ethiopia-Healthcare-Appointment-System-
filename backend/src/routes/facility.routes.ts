@@ -23,6 +23,8 @@ const listQuerySchema = z.object({
 
 const createFacilitySchema = z.object({
   name: z.string().min(2).max(200),
+  nameAmharic: z.string().max(200).optional(),
+  efdaLicenseNumber: z.string().max(100).optional(),
   facilityType: z.string().min(2).max(80),
   region: z.string().min(2).max(100).default('Addis Ababa'),
   city: z.string().min(2).max(100).default('Addis Ababa'),
@@ -36,11 +38,13 @@ const createFacilitySchema = z.object({
   about: z.string().max(3000).optional(),
   email: z.string().email().optional(),
   services: z.string().max(2000).optional(),
+  departments: z.array(z.object({ name: z.string().min(2).max(150) })).max(30).optional(),
   approvalPolicy: z.enum(['MANUAL', 'AUTO_CONFIRM']).optional(),
   cancelWindowHours: z.number().int().min(0).max(168).optional(),
   admin: z
     .object({
       fullName: z.string().min(2).max(150),
+      title: z.string().max(100).optional(),
       email: z.string().email(),
       phone: z.string().min(9).max(20),
       password: z.string().min(8),
@@ -69,6 +73,7 @@ const activeSchema = z.object({
 
 const assignAdminSchema = z.object({
   fullName: z.string().min(2).max(150),
+  title: z.string().max(100).optional(),
   email: z.string().email(),
   phone: z.string().min(9).max(20),
   password: z.string().min(8),
@@ -80,7 +85,15 @@ const verifySchema = z.object({
 
 const createDepartmentSchema = z.object({
   name: z.string().min(2).max(150),
-  description: z.string().optional(),
+  description: z.string().max(1000).optional(),
+});
+
+const updateDepartmentSchema = z.object({
+  name: z.string().min(2).max(150).optional(),
+  description: z.string().max(1000).nullable().optional(),
+  isActive: z.boolean().optional(),
+}).refine((body) => Object.keys(body).length > 0, {
+  message: 'At least one department field must be provided',
 });
 
 export function createFacilityRouter(facilityService: FacilityService): Router {
@@ -109,6 +122,29 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
       try {
         const result = await facilityService.getMyFacility(req.user!.sub);
         res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/:id/departments',
+    requireAuth,
+    requireRole('FACILITY_ADMIN', 'SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        if (req.user!.role === 'SYSTEM_ADMIN') {
+          const departments = await facilityService.listFacilityDepartmentsForSystemAdmin(String(req.params.id));
+          res.status(200).json({ items: departments });
+          return;
+        }
+        const data = await facilityService.listDepartmentsForAdmin(req.user!.sub);
+        if (String(req.params.id) !== data.facilityId) {
+          res.status(403).json({ error: 'You can only view departments for your assigned facility', code: 'FORBIDDEN_FACILITY' });
+          return;
+        }
+        res.status(200).json({ items: data.departments });
       } catch (err) {
         next(err);
       }
@@ -184,6 +220,25 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
     }
   );
 
+  router.patch(
+    '/:id/departments/:departmentId',
+    requireAuth,
+    requireRole('FACILITY_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = updateDepartmentSchema.parse(req.body);
+        const department = await facilityService.updateDepartment({
+          facilityId: String(req.params.id),
+          departmentId: String(req.params.departmentId),
+          ...body,
+        }, req.user!.sub);
+        res.status(200).json(department);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   return router;
 }
 
@@ -198,6 +253,20 @@ export function createAdminFacilityRouter(facilityService: FacilityService): Rou
       try {
         const items = await facilityService.listAllForAdmin();
         res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/facilities/:id/overview',
+    requireAuth,
+    requireRole('SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const overview = await facilityService.getFacilityAdminOverview(String(req.params.id));
+        res.status(200).json(overview);
       } catch (err) {
         next(err);
       }

@@ -45,6 +45,12 @@ class AppointmentItem extends Equatable {
     this.qrTokenHash,
     this.qrPayload,
     this.reasonForVisit,
+    this.consultationSummary,
+    this.followUpRecommendation,
+    this.patientPhone,
+    this.patientGender,
+    this.patientAge,
+    this.departmentName,
   });
 
   final String appointmentId;
@@ -62,6 +68,12 @@ class AppointmentItem extends Equatable {
   final String? qrTokenHash;
   final Map<String, dynamic>? qrPayload;
   final String? reasonForVisit;
+  final String? consultationSummary;
+  final String? followUpRecommendation;
+  final String? patientPhone;
+  final String? patientGender;
+  final int? patientAge;
+  final String? departmentName;
 
   factory AppointmentItem.fromJson(Map<String, dynamic> json) {
     return AppointmentItem(
@@ -80,25 +92,37 @@ class AppointmentItem extends Equatable {
       qrTokenHash: json['qrTokenHash'] as String?,
       qrPayload: json['qrPayload'] as Map<String, dynamic>?,
       reasonForVisit: json['reasonForVisit'] as String?,
+      consultationSummary: json['consultationSummary'] as String?,
+      followUpRecommendation: json['followUpRecommendation'] as String?,
+      patientPhone: json['patientPhone'] as String?,
+      patientGender: json['patientGender'] as String?,
+      patientAge: (json['patientAge'] as num?)?.toInt(),
+      departmentName: json['departmentName'] as String?,
     );
   }
 
   @override
   List<Object?> get props => [
-        appointmentId,
-        referenceCode,
-        doctorId,
-        facilityId,
-        appointmentDate,
-        startTime,
-        endTime,
-        status,
-        visitType,
-        doctorName,
-        facilityName,
-        patientName,
-        qrTokenHash,
-        qrPayload,
-        reasonForVisit,
-      ];
+    appointmentId,
+    referenceCode,
+    doctorId,
+    facilityId,
+    appointmentDate,
+    startTime,
+    endTime,
+    status,
+    visitType,
+    doctorName,
+    facilityName,
+    patientName,
+    qrTokenHash,
+    qrPayload,
+    reasonForVisit,
+    consultationSummary,
+    followUpRecommendation,
+    patientPhone,
+    patientGender,
+    patientAge,
+    departmentName,
+  ];
 }

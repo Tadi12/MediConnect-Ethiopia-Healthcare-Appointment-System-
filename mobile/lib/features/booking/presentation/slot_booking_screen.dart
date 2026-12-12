@@ -251,14 +251,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           child: Center(child: CircularProgressIndicator()),
                         )
                       else if (_slots.isEmpty)
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(Space.s16),
-                            child: Text(
-                              'No slots available for this date.',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                            ),
-                          ),
+                        const StitchEmptyState(
+                          icon: Icons.event_busy_outlined,
+                          title: 'No slots available',
+                          subtitle: 'Choose another date to see available appointment times.',
                         )
                       else
                         Wrap(

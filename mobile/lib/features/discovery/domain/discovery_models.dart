@@ -17,6 +17,12 @@ class FacilitySummary extends Equatable {
     this.phone,
     this.services,
     this.about,
+    this.verificationStatus,
+    this.isActive,
+    this.region,
+    this.doctorCount,
+    this.nameAmharic,
+    this.efdaLicenseNumber,
   });
 
   final String facilityId;
@@ -34,6 +40,12 @@ class FacilitySummary extends Equatable {
   final String? phone;
   final String? services;
   final String? about;
+  final String? verificationStatus;
+  final bool? isActive;
+  final String? region;
+  final int? doctorCount;
+  final String? nameAmharic;
+  final String? efdaLicenseNumber;
 
   factory FacilitySummary.fromJson(Map<String, dynamic> json) {
     return FacilitySummary(
@@ -52,6 +64,12 @@ class FacilitySummary extends Equatable {
       phone: json['phone'] as String?,
       services: json['services'] as String?,
       about: json['about'] as String?,
+      verificationStatus: json['verificationStatus'] as String?,
+      isActive: json['isActive'] as bool?,
+      region: json['region'] as String?,
+      doctorCount: (json['doctorCount'] as num?)?.toInt(),
+      nameAmharic: json['nameAmharic'] as String?,
+      efdaLicenseNumber: json['efdaLicenseNumber'] as String?,
     );
   }
 
@@ -68,6 +86,12 @@ class FacilitySummary extends Equatable {
         latitude,
         longitude,
         distanceKm,
+        verificationStatus,
+        isActive,
+        region,
+        doctorCount,
+        nameAmharic,
+        efdaLicenseNumber,
       ];
 }
 

@@ -1,0 +1,6 @@
+ALTER TABLE healthcare_facilities
+  ADD COLUMN IF NOT EXISTS name_am VARCHAR(200),
+  ADD COLUMN IF NOT EXISTS efda_license_number VARCHAR(100) UNIQUE;
+
+ALTER TABLE facility_staff
+  ADD COLUMN IF NOT EXISTS title VARCHAR(100);

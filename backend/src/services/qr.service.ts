@@ -1,9 +1,15 @@
 import { CheckInMethod, QrRepository } from '../repositories/qr.repository';
 import { QrPayload, verifyQrSignature } from '../utils/qr';
 import { AppError } from './auth.service';
+import { NotificationService } from './notification.service';
+import { DoctorRepository } from '../repositories/doctor.repository';
 
 export class QrService {
-  constructor(private readonly repo: QrRepository) {}
+  constructor(
+    private readonly repo: QrRepository,
+    private readonly notificationService?: NotificationService,
+    private readonly doctorRepo?: DoctorRepository
+  ) {}
 
   async verifyQr(input: {
     payload: QrPayload;
@@ -89,6 +95,10 @@ export class QrService {
         patientId: appointment.patientId,
         doctorId: appointment.doctorId,
         facilityId: appointment.facilityId,
+        facilityName: appointment.facilityName,
+        patientName: appointment.patientName,
+        doctorName: appointment.doctorName,
+        departmentName: appointment.departmentName,
         appointmentDate: appointment.appointmentDate,
         startTime: appointment.startTime,
         endTime: appointment.endTime,
@@ -132,13 +142,34 @@ export class QrService {
       throw new AppError(400, `QR token is ${qr.status}`, 'QR_NOT_ACTIVE');
     }
 
-    return this.repo.executeCheckInTx({
+    const result = await this.repo.executeCheckInTx({
       appointmentId: appointment.appointmentId,
       facilityId: appointment.facilityId,
       staffId: input.staffUserId,
       method: input.method,
       qrId: qr?.qrId,
     });
+    if (this.notificationService && this.doctorRepo?.findDoctorById) {
+      try {
+        const doctor = await this.doctorRepo.findDoctorById(appointment.doctorId);
+        const preferences = doctor
+          ? await this.doctorRepo.getDoctorNotificationPreferences?.(doctor.userId)
+          : null;
+        if (doctor && (preferences?.patientCheckinAlerts ?? true)) {
+          await this.notificationService.dispatch({
+            recipientUserId: doctor.userId,
+            appointmentId: appointment.appointmentId,
+            titleEn: 'Patient checked in',
+            titleAm: 'ታካሚው ተመዝግቧል',
+            bodyEn: `Appointment ${appointment.referenceCode} has checked in at reception.`,
+            bodyAm: `ቀጠሮ ${appointment.referenceCode} በመቀበያ ተመዝግቧል።`,
+          });
+        }
+      } catch {
+        // A notification failure must not undo a completed check-in.
+      }
+    }
+    return result;
   }
 
   async getDailyQueue(facilityId: string, dateYmd: string) {

@@ -30,6 +30,8 @@ export interface AppointmentRecord {
   endTime: string;
   visitType: VisitType;
   reasonForVisit: string | null;
+  consultationSummary?: string | null;
+  followUpRecommendation?: 'NONE' | '2_WEEKS' | '1_MONTH' | null;
   rejectionReason: string | null;
   status: AppointmentStatus;
   qrTokenHash: string | null;
@@ -37,6 +39,11 @@ export interface AppointmentRecord {
   doctorName?: string | null;
   facilityName?: string | null;
   patientName?: string | null;
+  patientPhone?: string | null;
+  patientGender?: string | null;
+  patientAge?: number | null;
+  departmentName?: string | null;
+  checkedInAt?: string | null;
   createdAt: Date;
 }
 
@@ -91,6 +98,7 @@ export interface AppointmentRepository {
     departmentId?: string;
     date?: string;
     status?: AppointmentStatus;
+    q?: string;
   }): Promise<{
     counts: Record<string, number>;
     items: AppointmentRecord[];
@@ -115,6 +123,8 @@ export interface AppointmentRepository {
     rejectionReason?: string | null;
     releaseSlot?: boolean;
     qrTokenHash?: string | null;
+    consultationSummary?: string | null;
+    followUpRecommendation?: 'NONE' | '2_WEEKS' | '1_MONTH' | null;
     actorUserId: string;
   }): Promise<AppointmentRecord | null>;
   rescheduleAtomically(input: {
@@ -152,12 +162,25 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       endTime: String(row.end_time).slice(0, 5),
       visitType: row.visit_type as VisitType,
       reasonForVisit: row.reason_for_visit ? String(row.reason_for_visit) : null,
+      consultationSummary: row.consultation_summary
+        ? String(row.consultation_summary)
+        : null,
+      followUpRecommendation: row.follow_up_recommendation
+        ? (String(row.follow_up_recommendation) as 'NONE' | '2_WEEKS' | '1_MONTH')
+        : null,
       rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
       status: row.status as AppointmentStatus,
       qrTokenHash: row.qr_token_hash ? String(row.qr_token_hash) : null,
       doctorName: row.doctor_name ? String(row.doctor_name) : null,
       facilityName: row.facility_name ? String(row.facility_name) : null,
       patientName: row.patient_name ? String(row.patient_name) : null,
+      patientPhone: row.patient_phone ? String(row.patient_phone) : null,
+      patientGender: row.patient_gender ? String(row.patient_gender) : null,
+      patientAge: row.patient_age == null ? null : Number(row.patient_age),
+      departmentName: row.department_name ? String(row.department_name) : null,
+      checkedInAt: row.checked_in_at
+        ? new Date(String(row.checked_in_at)).toISOString()
+        : null,
       createdAt: new Date(String(row.created_at)),
     };
   }
@@ -296,9 +319,10 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       }
 
       const slotRes = await client.query(
-        `SELECT s.*, d.facility_id AS doctor_facility_id, f.approval_policy
+        `SELECT s.*, d.facility_id AS doctor_facility_id, dep.is_active AS department_active, f.approval_policy
          FROM appointment_slots s
          JOIN doctors d ON d.doctor_id = s.doctor_id
+         JOIN departments dep ON dep.department_id = d.department_id
          JOIN healthcare_facilities f ON f.facility_id = d.facility_id
          WHERE s.slot_id = $1
          FOR UPDATE OF s`,
@@ -317,6 +341,9 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       }
       if (slotRow.status !== 'AVAILABLE') {
         throw new Error('SLOT_UNAVAILABLE');
+      }
+      if (!slotRow.department_active) {
+        throw new Error('DEPARTMENT_INACTIVE');
       }
 
       const slotStartUtc = new Date(String(slotRow.slot_start_utc));
@@ -433,6 +460,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
          SET status = $2,
              rejection_reason = COALESCE($3, rejection_reason),
              qr_token_hash = CASE WHEN $4::text IS NOT NULL THEN $4 ELSE qr_token_hash END,
+             consultation_summary = COALESCE($5, consultation_summary),
+             follow_up_recommendation = COALESCE($6, follow_up_recommendation),
              updated_at = NOW()
          WHERE appointment_id = $1
          RETURNING *`,
@@ -441,6 +470,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           input.status,
           input.rejectionReason ?? null,
           input.qrTokenHash ?? null,
+          input.consultationSummary ?? null,
+          input.followUpRecommendation ?? null,
         ]
       );
       if (!res.rowCount) {
@@ -676,11 +707,15 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       );
     }
     const res = await this.pool.query(
-      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name, p.full_name AS patient_name
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name,
+              p.full_name AS patient_name, p.gender AS patient_gender,
+              EXTRACT(YEAR FROM age(CURRENT_DATE, p.date_of_birth))::int AS patient_age,
+              u.phone_e164 AS patient_phone
        FROM appointments a
        JOIN doctors d ON d.doctor_id = a.doctor_id
        JOIN healthcare_facilities f ON f.facility_id = a.facility_id
        JOIN patients p ON p.patient_id = a.patient_id
+       JOIN users u ON u.user_id = p.user_id
        WHERE ${conds.join(' AND ')}
        ORDER BY a.appointment_date ASC, a.start_time ASC`,
       params
@@ -694,6 +729,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     departmentId?: string;
     date?: string;
     status?: AppointmentStatus;
+    q?: string;
   }): Promise<{
     counts: Record<string, number>;
     items: AppointmentRecord[];
@@ -719,6 +755,12 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     }
     const facilityId = facRes.rows[0].facility_id;
 
+    const countParams: unknown[] = [facilityId];
+    let countDateFilter = '';
+    if (input.date) {
+      countParams.push(input.date);
+      countDateFilter = ` AND appointment_date = $${countParams.length}`;
+    }
     const countRes = await this.pool.query<{
       total: string;
       pending: string;
@@ -738,8 +780,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
               COUNT(*) FILTER (WHERE status = 'Expired')::text AS expired,
               COUNT(*) FILTER (WHERE status = 'Missed')::text AS missed
        FROM appointments
-       WHERE facility_id = $1`,
-      [facilityId]
+       WHERE facility_id = $1${countDateFilter}`,
+      countParams
     );
 
     const params: unknown[] = [facilityId];
@@ -760,13 +802,21 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       params.push(input.status);
       conds.push(`a.status = $${params.length}`);
     }
+    if (input.q?.trim()) {
+      params.push(`%${input.q.trim()}%`);
+      conds.push(`(a.reference_code ILIKE $${params.length} OR p.full_name ILIKE $${params.length} OR pu.phone_e164 ILIKE $${params.length})`);
+    }
 
     const res = await this.pool.query(
-      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name, p.full_name AS patient_name
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name,
+              p.full_name AS patient_name, pu.phone_e164 AS patient_phone,
+              dep.name AS department_name
        FROM appointments a
        JOIN doctors d ON d.doctor_id = a.doctor_id
        JOIN healthcare_facilities f ON f.facility_id = a.facility_id
        JOIN patients p ON p.patient_id = a.patient_id
+       JOIN users pu ON pu.user_id = p.user_id
+       LEFT JOIN departments dep ON dep.department_id = d.department_id
        WHERE ${conds.join(' AND ')}
        ORDER BY a.appointment_date DESC, a.start_time DESC
        LIMIT 100`,

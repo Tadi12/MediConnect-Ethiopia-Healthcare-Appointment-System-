@@ -13,7 +13,13 @@ export interface DoctorRecord {
   bio: string | null;
   spokenLanguages: string;
   profilePictureUrl?: string | null;
+  yearsExperience?: number;
   isActive: boolean;
+}
+
+export interface DoctorNotificationPreferences {
+  appointmentRequests: boolean;
+  patientCheckinAlerts: boolean;
 }
 
 export interface DoctorScheduleRecord {
@@ -84,8 +90,14 @@ export interface DoctorRepository {
       consultationFeeEtb?: number;
       spokenLanguages?: string;
       profilePictureUrl?: string | null;
+      yearsExperience?: number;
     }
   ): Promise<DoctorRecord | null>;
+  getDoctorNotificationPreferences?(userId: string): Promise<DoctorNotificationPreferences>;
+  updateDoctorNotificationPreferences?(
+    userId: string,
+    preferences: DoctorNotificationPreferences
+  ): Promise<DoctorNotificationPreferences | null>;
   createDoctorWithUser?(input: {
     email: string;
     phoneE164: string;
@@ -117,6 +129,7 @@ export interface DoctorRepository {
   ): Promise<boolean>;
   listSchedulesByDoctor(doctorId: string): Promise<DoctorScheduleRecord[]>;
   upsertWeeklySchedule(input: {
+    scheduleId?: string;
     doctorId: string;
     facilityId: string;
     dayOfWeek: number;
@@ -144,6 +157,16 @@ export interface DoctorRepository {
     doctorId: string,
     slots: { scheduleId: string; slotStartUtc: string; slotEndUtc: string }[]
   ): Promise<Map<string, { slotId: string; status: string }>>;
+  setSlotBlocked?(input: {
+    doctorId: string;
+    slotId: string;
+    isBlocked: boolean;
+  }): Promise<{ slotId: string; status: 'BLOCKED' | 'AVAILABLE' } | null>;
+  setScheduleDayActive?(input: {
+    doctorId: string;
+    dayOfWeek: number;
+    isActive: boolean;
+  }): Promise<boolean>;
 }
 
 export class PostgresDoctorRepository implements DoctorRepository {
@@ -165,6 +188,7 @@ export class PostgresDoctorRepository implements DoctorRepository {
       profilePictureUrl: row.profile_picture_url
         ? String(row.profile_picture_url)
         : null,
+      yearsExperience: Number(row.years_experience ?? 0),
       isActive: Boolean(row.is_active),
     };
   }
@@ -190,6 +214,7 @@ export class PostgresDoctorRepository implements DoctorRepository {
       `d.is_active = TRUE`,
       `d.deleted_at IS NULL`,
       `f.verification_status = 'VERIFIED'`,
+      `EXISTS (SELECT 1 FROM departments dep WHERE dep.department_id = d.department_id AND dep.is_active = TRUE)`,
     ];
     const params: unknown[] = [];
 
@@ -257,6 +282,7 @@ export class PostgresDoctorRepository implements DoctorRepository {
   }
 
   async upsertWeeklySchedule(input: {
+    scheduleId?: string;
     doctorId: string;
     facilityId: string;
     dayOfWeek: number;
@@ -267,6 +293,32 @@ export class PostgresDoctorRepository implements DoctorRepository {
     slotDurationMin: number;
     maxPatients?: number;
   }): Promise<DoctorScheduleRecord> {
+    if (input.scheduleId) {
+      const updated = await this.pool.query(
+        `UPDATE doctor_schedules
+         SET start_time = $3,
+             end_time = $4,
+             break_start = $5,
+             break_end = $6,
+             slot_duration_min = $7,
+             max_patients = $8
+         WHERE schedule_id = $1 AND doctor_id = $2 AND is_active = TRUE
+         RETURNING *`,
+        [
+          input.scheduleId,
+          input.doctorId,
+          input.startTime,
+          input.endTime,
+          input.breakStart || null,
+          input.breakEnd || null,
+          input.slotDurationMin,
+          input.maxPatients ?? null,
+        ]
+      );
+      if (updated.rowCount) return this.mapSchedule(updated.rows[0]);
+      throw new Error('SCHEDULE_NOT_FOUND');
+    }
+
     const res = await this.pool.query(
       `INSERT INTO doctor_schedules (
         doctor_id, facility_id, day_of_week, start_time, end_time,
@@ -286,6 +338,44 @@ export class PostgresDoctorRepository implements DoctorRepository {
       ]
     );
     return this.mapSchedule(res.rows[0]);
+  }
+
+  async setSlotBlocked(input: {
+    doctorId: string;
+    slotId: string;
+    isBlocked: boolean;
+  }): Promise<{ slotId: string; status: 'BLOCKED' | 'AVAILABLE' } | null> {
+    const expectedStatus = input.isBlocked ? 'AVAILABLE' : 'BLOCKED';
+    const nextStatus = input.isBlocked ? 'BLOCKED' : 'AVAILABLE';
+    const res = await this.pool.query(
+      `UPDATE appointment_slots
+       SET status = $4::slot_status, version = version + 1
+       WHERE slot_id = $1
+         AND doctor_id = $2
+         AND slot_start_utc > NOW()
+         AND status = $3::slot_status
+       RETURNING slot_id, status`,
+      [input.slotId, input.doctorId, expectedStatus, nextStatus]
+    );
+    if (!res.rowCount) return null;
+    return {
+      slotId: String(res.rows[0].slot_id),
+      status: String(res.rows[0].status) as 'BLOCKED' | 'AVAILABLE',
+    };
+  }
+
+  async setScheduleDayActive(input: {
+    doctorId: string;
+    dayOfWeek: number;
+    isActive: boolean;
+  }): Promise<boolean> {
+    const res = await this.pool.query(
+      `UPDATE doctor_schedules
+       SET is_active = $3
+       WHERE doctor_id = $1 AND day_of_week = $2 AND is_active = $4`,
+      [input.doctorId, input.dayOfWeek, input.isActive, !input.isActive]
+    );
+    return Boolean(res.rowCount);
   }
 
   async createScheduleException(input: {
@@ -432,6 +522,7 @@ export class PostgresDoctorRepository implements DoctorRepository {
       consultationFeeEtb?: number;
       spokenLanguages?: string;
       profilePictureUrl?: string | null;
+      yearsExperience?: number;
     }
   ): Promise<DoctorRecord | null> {
     const res = await this.pool.query(
@@ -442,6 +533,7 @@ export class PostgresDoctorRepository implements DoctorRepository {
            consultation_fee_etb = COALESCE($5, consultation_fee_etb),
            spoken_languages = COALESCE($6, spoken_languages),
            profile_picture_url = COALESCE($7, profile_picture_url),
+           years_experience = COALESCE($8, years_experience),
            updated_at = NOW()
        WHERE user_id = $1 AND deleted_at IS NULL
        RETURNING *`,
@@ -453,10 +545,52 @@ export class PostgresDoctorRepository implements DoctorRepository {
         patch.consultationFeeEtb ?? null,
         patch.spokenLanguages ?? null,
         patch.profilePictureUrl ?? null,
+        patch.yearsExperience ?? null,
       ]
     );
     if (res.rowCount === 0) return null;
     return this.mapDoctor(res.rows[0]);
+  }
+
+  async getDoctorNotificationPreferences(userId: string): Promise<DoctorNotificationPreferences> {
+    const res = await this.pool.query(
+      `SELECT COALESCE(p.appointment_requests, TRUE) AS appointment_requests,
+              COALESCE(p.patient_checkin_alerts, TRUE) AS patient_checkin_alerts
+       FROM doctors d
+       LEFT JOIN doctor_notification_preferences p ON p.doctor_id = d.doctor_id
+       WHERE d.user_id = $1 AND d.deleted_at IS NULL
+       LIMIT 1`,
+      [userId]
+    );
+    if (!res.rowCount) throw new Error('DOCTOR_NOT_FOUND');
+    return {
+      appointmentRequests: Boolean(res.rows[0].appointment_requests),
+      patientCheckinAlerts: Boolean(res.rows[0].patient_checkin_alerts),
+    };
+  }
+
+  async updateDoctorNotificationPreferences(
+    userId: string,
+    preferences: DoctorNotificationPreferences
+  ): Promise<DoctorNotificationPreferences | null> {
+    const res = await this.pool.query(
+      `INSERT INTO doctor_notification_preferences (
+         doctor_id, appointment_requests, patient_checkin_alerts
+       )
+       SELECT doctor_id, $2, $3 FROM doctors
+       WHERE user_id = $1 AND deleted_at IS NULL
+       ON CONFLICT (doctor_id) DO UPDATE SET
+         appointment_requests = EXCLUDED.appointment_requests,
+         patient_checkin_alerts = EXCLUDED.patient_checkin_alerts,
+         updated_at = NOW()
+       RETURNING appointment_requests, patient_checkin_alerts`,
+      [userId, preferences.appointmentRequests, preferences.patientCheckinAlerts]
+    );
+    if (!res.rowCount) return null;
+    return {
+      appointmentRequests: Boolean(res.rows[0].appointment_requests),
+      patientCheckinAlerts: Boolean(res.rows[0].patient_checkin_alerts),
+    };
   }
 
   async createDoctorWithUser(input: {

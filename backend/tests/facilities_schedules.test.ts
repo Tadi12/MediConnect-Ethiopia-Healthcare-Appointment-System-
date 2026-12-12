@@ -165,10 +165,15 @@ class InMemoryDoctorRepository implements DoctorRepository {
   }
 
   async listSchedulesByDoctor(doctorId: string): Promise<DoctorScheduleRecord[]> {
-    return this.schedules.filter((s) => s.doctorId === doctorId);
+    return this.schedules.filter((s) => s.doctorId === doctorId && s.isActive);
+  }
+
+  async findStaffFacilityId(): Promise<string | null> {
+    return this.doctors[0]?.facilityId ?? null;
   }
 
   async upsertWeeklySchedule(input: {
+    scheduleId?: string;
     doctorId: string;
     facilityId: string;
     dayOfWeek: number;
@@ -179,6 +184,18 @@ class InMemoryDoctorRepository implements DoctorRepository {
     slotDurationMin: number;
     maxPatients?: number;
   }): Promise<DoctorScheduleRecord> {
+    const existing = input.scheduleId
+      ? this.schedules.find((schedule) => schedule.scheduleId === input.scheduleId)
+      : undefined;
+    if (existing) {
+      existing.startTime = input.startTime;
+      existing.endTime = input.endTime;
+      existing.breakStart = input.breakStart ?? null;
+      existing.breakEnd = input.breakEnd ?? null;
+      existing.slotDurationMin = input.slotDurationMin;
+      existing.maxPatients = input.maxPatients ?? null;
+      return existing;
+    }
     const rec: DoctorScheduleRecord = {
       scheduleId: crypto.randomUUID(),
       doctorId: input.doctorId,
@@ -194,6 +211,18 @@ class InMemoryDoctorRepository implements DoctorRepository {
     };
     this.schedules.push(rec);
     return rec;
+  }
+
+  async setScheduleDayActive(input: {
+    doctorId: string;
+    dayOfWeek: number;
+    isActive: boolean;
+  }): Promise<boolean> {
+    const matches = this.schedules.filter(
+      (schedule) => schedule.doctorId === input.doctorId && schedule.dayOfWeek === input.dayOfWeek,
+    );
+    matches.forEach((schedule) => schedule.isActive = input.isActive);
+    return matches.length > 0;
   }
 
   async createScheduleException(input: {

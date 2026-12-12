@@ -1,20 +1,26 @@
 import 'dart:typed_data';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../design/mediconnect_logo.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/doctor_management_api_client.dart';
 
 class DoctorProfileEditorScreen extends StatefulWidget {
   const DoctorProfileEditorScreen({
     super.key,
     required this.accessToken,
+    required this.email,
     required this.api,
+    required this.onSignOut,
   });
 
   final String accessToken;
+  final String email;
   final DoctorManagementGateway api;
+  final VoidCallback onSignOut;
 
   @override
   State<DoctorProfileEditorScreen> createState() =>
@@ -24,6 +30,7 @@ class DoctorProfileEditorScreen extends StatefulWidget {
 class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
   final _nameController = TextEditingController();
   final _qualificationController = TextEditingController();
+  final _yearsController = TextEditingController();
   final _languagesController = TextEditingController();
   final _feeController = TextEditingController();
   final _bioController = TextEditingController();
@@ -31,10 +38,14 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _savingPreferences = false;
   bool _uploadingPhoto = false;
+  bool _appointmentRequests = true;
+  bool _checkInAlerts = true;
   Uint8List? _localPreviewBytes;
   String? _feedback;
   bool _feedbackSuccess = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -46,6 +57,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
   void dispose() {
     _nameController.dispose();
     _qualificationController.dispose();
+    _yearsController.dispose();
     _languagesController.dispose();
     _feeController.dispose();
     _bioController.dispose();
@@ -56,33 +68,35 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
   Future<void> _load() async {
     setState(() {
       _loading = true;
-      _feedback = null;
+      _loadError = null;
     });
     try {
-      final profile =
-          await widget.api.getMyProfile(accessToken: widget.accessToken);
+      final profile = await widget.api.getMyProfile(accessToken: widget.accessToken);
       if (!mounted) return;
       _nameController.text = profile.fullName;
       _qualificationController.text = profile.qualification ?? '';
+      _yearsController.text = profile.yearsExperience.toString();
       _languagesController.text = profile.spokenLanguages;
       _feeController.text = profile.consultationFeeEtb.toStringAsFixed(0);
       _bioController.text = profile.bio ?? '';
       _avatarController.text = profile.profilePictureUrl ?? '';
-      setState(() => _loading = false);
-    } catch (e) {
+      setState(() {
+        _appointmentRequests = profile.notificationPreferences.appointmentRequests;
+        _checkInAlerts = profile.notificationPreferences.patientCheckinAlerts;
+        _loading = false;
+      });
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _feedback = e.toString().replaceFirst('Exception: ', '');
-        _feedbackSuccess = false;
+        _loadError = error.toString().replaceFirst('Exception: ', '');
       });
     }
   }
 
   Future<void> _pickAndUploadPhoto() async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         maxWidth: 800,
         maxHeight: 800,
@@ -114,27 +128,42 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         _feedback = 'Profile picture uploaded.';
         _feedbackSuccess = true;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _uploadingPhoto = false;
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _localPreviewBytes = null;
+        _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _saveProfile() async {
+    final years = int.tryParse(_yearsController.text.trim());
+    final fee = double.tryParse(_feeController.text.trim());
+    if (_nameController.text.trim().length < 2 ||
+        years == null ||
+        years < 0 ||
+        years > 80 ||
+        fee == null ||
+        fee < 0) {
+      setState(() {
+        _feedback = 'Check the name, experience, and consultation fee fields.';
+        _feedbackSuccess = false;
+      });
+      return;
+    }
     setState(() {
       _saving = true;
       _feedback = null;
     });
     try {
-      final fee = double.tryParse(_feeController.text.trim()) ?? 0;
-      await widget.api.updateMyProfile(
+      final updated = await widget.api.updateMyProfile(
         accessToken: widget.accessToken,
         fullName: _nameController.text.trim(),
         qualification: _qualificationController.text.trim(),
+        yearsExperience: years,
         spokenLanguages: _languagesController.text.trim(),
         consultationFeeEtb: fee,
         bio: _bioController.text.trim(),
@@ -145,187 +174,285 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _feedback = 'Doctor profile updated.';
+        _nameController.text = updated.fullName;
+        _yearsController.text = updated.yearsExperience.toString();
+        _feedback = 'Profile changes saved.';
         _feedbackSuccess = true;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
     }
   }
 
+  Future<void> _savePreferences({
+    required bool appointmentRequests,
+    required bool value,
+  }) async {
+    final previousAppointments = _appointmentRequests;
+    final previousCheckIns = _checkInAlerts;
+    setState(() {
+      _savingPreferences = true;
+      if (appointmentRequests) {
+        _appointmentRequests = value;
+      } else {
+        _checkInAlerts = value;
+      }
+      _feedback = null;
+    });
+    try {
+      await widget.api.updateMyProfile(
+        accessToken: widget.accessToken,
+        notificationPreferences: DoctorNotificationPreferences(
+          appointmentRequests: _appointmentRequests,
+          patientCheckinAlerts: _checkInAlerts,
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _savingPreferences = false;
+        _feedback = 'Notification preferences saved.';
+        _feedbackSuccess = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _savingPreferences = false;
+        _appointmentRequests = previousAppointments;
+        _checkInAlerts = previousCheckIns;
+        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedbackSuccess = false;
+      });
+    }
+  }
+
+  Widget _sectionCard({required Widget child}) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface1,
+        border: Border.all(color: colors.borderSubtle),
+        borderRadius: Radii.lg,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s16),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final colors = context.colors;
+    final settings = context.watch<AppSettingsCubit>().state;
     final avatarUrl = _avatarController.text.trim();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            MediConnectLogo(size: 24),
-            SizedBox(width: Space.s8),
-            Expanded(child: Text('Edit doctor profile')),
-          ],
+    if (_loading) {
+      return const Center(child: StitchSkeletonCard());
+    }
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s24),
+          child: StitchErrorState(
+            title: 'Could not load your profile',
+            message: _loadError!,
+            icon: Icons.wifi_off_rounded,
+            retryLabel: 'Retry connection',
+            onRetry: _load,
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            if (_loading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - edge * 2)
-                      .clamp(0.0, double.infinity),
-                ),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AnimatedSwitcher(
-                        duration: AppMotion.fast,
-                        switchInCurve: AppMotion.ease,
-                        switchOutCurve: AppMotion.ease,
-                        child: _feedback != null
-                            ? Padding(
-                                key: ValueKey(_feedback),
-                                padding:
-                                    const EdgeInsets.only(bottom: Space.s16),
-                                child: AuthFeedbackBanner(
-                                  message: _feedback!,
-                                  isSuccess: _feedbackSuccess,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      Row(
-                        children: [
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: c.surface1,
-                              borderRadius: Radii.md,
-                              border: Border.all(color: c.borderSubtle),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: _localPreviewBytes != null
-                                ? Image.memory(
-                                    _localPreviewBytes!,
+      );
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Space.s16, Space.s16, Space.s16, Space.s32),
+          children: [
+            Text('Profile & Settings', style: text.headlineSmall),
+            const SizedBox(height: Space.s4),
+            Text('Manage your public profile, language, and alerts.', style: text.bodyMedium?.copyWith(color: colors.text2)),
+            const SizedBox(height: Space.s16),
+            _sectionCard(
+              child: Row(
+                children: [
+                  Semantics(
+                    label: 'Doctor profile picture',
+                    image: true,
+                    child: ClipRRect(
+                      borderRadius: Radii.full,
+                      child: SizedBox.square(
+                        dimension: 68,
+                        child: _localPreviewBytes != null
+                            ? Image.memory(_localPreviewBytes!, fit: BoxFit.cover)
+                            : avatarUrl.isNotEmpty
+                                ? Image.network(
+                                    avatarUrl,
                                     fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(Icons.person_outline),
                                   )
-                                : avatarUrl.isNotEmpty
-                                    ? Image.network(
-                                        avatarUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => const Icon(
-                                          Icons.person_outline,
-                                          size: 32,
-                                        ),
-                                      )
-                                    : const Icon(Icons.person_outline, size: 32),
-                          ),
-                          const SizedBox(width: Space.s16),
-                          Expanded(
-                            child: TextField(
-                              controller: _avatarController,
-                              onChanged: (_) => setState(() {
-                                _localPreviewBytes = null;
-                              }),
-                              decoration: const InputDecoration(
-                                labelText: 'Profile picture URL',
-                                prefixIcon: Icon(Icons.image_outlined),
-                              ),
-                            ),
-                          ),
-                        ],
+                                : StitchAvatar(name: _nameController.text, size: 68),
                       ),
-                      const SizedBox(height: Space.s12),
-                      OutlinedButton.icon(
-                        onPressed:
-                            _uploadingPhoto ? null : _pickAndUploadPhoto,
-                        icon: _uploadingPhoto
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.upload_outlined),
-                        label: Text(
-                          _uploadingPhoto ? 'Uploading photo...' : 'Upload photo',
-                        ),
-                      ),
-                      const SizedBox(height: Space.s16),
-                      TextField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Full name',
-                          prefixIcon: Icon(Icons.badge_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      TextField(
-                        controller: _qualificationController,
-                        decoration: const InputDecoration(
-                          labelText: 'Qualification',
-                          prefixIcon: Icon(Icons.school_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      TextField(
-                        controller: _languagesController,
-                        decoration: const InputDecoration(
-                          labelText: 'Spoken languages',
-                          prefixIcon: Icon(Icons.translate_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      TextField(
-                        controller: _feeController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Consultation fee (ETB)',
-                          prefixIcon: Icon(Icons.payments_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s12),
-                      TextField(
-                        controller: _bioController,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Clinical bio',
-                        ),
-                      ),
-                      const SizedBox(height: Space.s24),
-                      FilledButton(
-                        onPressed: _saving ? null : _save,
-                        child: _saving
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: c.onBrand,
-                                ),
-                              )
-                            : Text('Save profile', style: t.labelLarge),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-          },
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_nameController.text, style: text.titleMedium),
+                        const SizedBox(height: Space.s4),
+                        Text(_qualificationController.text, style: text.bodyMedium?.copyWith(color: colors.text2)),
+                        const SizedBox(height: Space.s4),
+                        Text(widget.email, style: text.bodySmall?.copyWith(color: colors.text2)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.s20),
+            Text('Public doctor profile', style: text.titleMedium),
+            const SizedBox(height: Space.s8),
+            _sectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _nameController,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(labelText: 'Full name'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _qualificationController,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(labelText: 'Clinical title'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _yearsController,
+                    enabled: !_saving,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Years of experience'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _languagesController,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(labelText: 'Spoken languages'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _feeController,
+                    enabled: !_saving,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Consultation fee (ETB)'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  TextField(
+                    controller: _bioController,
+                    enabled: !_saving,
+                    maxLines: 4,
+                    maxLength: 2000,
+                    decoration: const InputDecoration(labelText: 'Professional biography'),
+                  ),
+                  const SizedBox(height: Space.s8),
+                  OutlinedButton.icon(
+                    onPressed: _uploadingPhoto ? null : _pickAndUploadPhoto,
+                    icon: _uploadingPhoto
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.photo_camera_outlined),
+                    label: Text(_uploadingPhoto ? 'Uploading photo…' : 'Change profile photo'),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  FilledButton(
+                    onPressed: _saving ? null : _saveProfile,
+                    child: _saving
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Save Profile Changes'),
+                  ),
+                ],
+              ),
+            ),
+            if (_feedback != null) ...[
+              const SizedBox(height: Space.s12),
+              Row(
+                children: [
+                  Icon(
+                    _feedbackSuccess ? Icons.check_circle_outline : Icons.info_outline,
+                    color: _feedbackSuccess ? colors.success : colors.danger,
+                    size: 20,
+                  ),
+                  const SizedBox(width: Space.s8),
+                  Expanded(child: Text(_feedback!, style: text.bodySmall?.copyWith(color: _feedbackSuccess ? colors.success : colors.danger))),
+                ],
+              ),
+            ],
+            const SizedBox(height: Space.s20),
+            Text('Language / ቋንቋ', style: text.titleMedium),
+            const SizedBox(height: Space.s8),
+            _sectionCard(
+              child: SegmentedButton<AppLanguage>(
+                segments: const [
+                  ButtonSegment(value: AppLanguage.en, label: Text('English')),
+                  ButtonSegment(value: AppLanguage.am, label: Text('አማርኛ')),
+                ],
+                selected: {settings.language},
+                onSelectionChanged: (selection) {
+                  if (selection.isNotEmpty && selection.first != settings.language) {
+                    context.read<AppSettingsCubit>().toggleLanguage();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: Space.s20),
+            Text('Notifications', style: text.titleMedium),
+            const SizedBox(height: Space.s8),
+            _sectionCard(
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('New appointment requests'),
+                    subtitle: const Text('Alert when a patient requests a slot.'),
+                    value: _appointmentRequests,
+                    onChanged: _savingPreferences
+                        ? null
+                        : (value) => _savePreferences(appointmentRequests: true, value: value),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Patient check-in alerts'),
+                    subtitle: const Text('Alert when reception checks in a patient.'),
+                    value: _checkInAlerts,
+                    onChanged: _savingPreferences
+                        ? null
+                        : (value) => _savePreferences(appointmentRequests: false, value: value),
+                  ),
+                  if (_savingPreferences)
+                    const Padding(
+                      padding: EdgeInsets.only(top: Space.s8),
+                      child: LinearProgressIndicator(),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.s24),
+            OutlinedButton.icon(
+              onPressed: widget.onSignOut,
+              icon: const Icon(Icons.logout_outlined),
+              label: const Text('Sign out'),
+            ),
+          ],
         ),
       ),
     );

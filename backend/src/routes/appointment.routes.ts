@@ -37,6 +37,8 @@ const myQuerySchema = z.object({
 const statusUpdateSchema = z.object({
   status: z.enum(['Confirmed', 'Rejected', 'Completed', 'Missed']),
   rejectionReason: z.string().max(500).optional(),
+  consultationSummary: z.string().trim().min(3).max(5000).optional(),
+  followUpRecommendation: z.enum(['NONE', '2_WEEKS', '1_MONTH']).optional(),
 });
 
 const rescheduleSchema = z.object({
@@ -126,6 +128,7 @@ export function createAppointmentRouter(
             typeof req.query.status === 'string' && req.query.status.length > 0
               ? (req.query.status as never)
               : undefined,
+          q: typeof req.query.q === 'string' ? req.query.q : undefined,
           date:
             typeof req.query.date === 'string' && req.query.date.length === 10
               ? req.query.date
@@ -135,7 +138,6 @@ export function createAppointmentRouter(
             req.query.visitType === 'FOLLOW_UP'
               ? req.query.visitType
               : undefined,
-          q: typeof req.query.q === 'string' ? req.query.q : undefined,
         });
         res.status(200).json({ items });
       } catch (err) {
@@ -168,6 +170,7 @@ export function createAppointmentRouter(
             typeof req.query.status === 'string' && req.query.status.length > 0
               ? (req.query.status as never)
               : undefined,
+          q: typeof req.query.q === 'string' ? req.query.q : undefined,
         });
         res.status(200).json(data);
       } catch (err) {
@@ -187,6 +190,8 @@ export function createAppointmentRouter(
           appointmentId: String(req.params.id),
           nextStatus: body.status,
           rejectionReason: body.rejectionReason,
+          consultationSummary: body.consultationSummary,
+          followUpRecommendation: body.followUpRecommendation,
           actorUserId: req.user!.sub,
         });
         res.status(200).json(updated);

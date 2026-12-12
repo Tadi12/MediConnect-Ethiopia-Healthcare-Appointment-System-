@@ -2,6 +2,28 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
 
+class CheckInApiException implements Exception {
+  const CheckInApiException({required this.message, this.code});
+
+  final String message;
+  final String? code;
+
+  @override
+  String toString() => message;
+}
+
+CheckInApiException _apiException(String body, String fallback) {
+  try {
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    return CheckInApiException(
+      message: (data['error'] as String?) ?? fallback,
+      code: data['code'] as String?,
+    );
+  } catch (_) {
+    return CheckInApiException(message: fallback);
+  }
+}
+
 abstract class CheckInGateway {
   Future<Map<String, dynamic>> verifyQr({
     required String accessToken,
@@ -44,7 +66,10 @@ class CheckInApiClient implements CheckInGateway {
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'QR could not be verified.');
+      throw CheckInApiException(
+        message: (data['error'] as String?) ?? 'QR could not be verified.',
+        code: data['code'] as String?,
+      );
     }
     return data;
   }
@@ -67,8 +92,7 @@ class CheckInApiClient implements CheckInGateway {
       }),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      throw Exception((data['error'] as String?) ?? 'Check-in could not be completed.');
+      throw _apiException(res.body, 'Check-in could not be completed.');
     }
   }
 
@@ -90,8 +114,10 @@ class CheckInApiClient implements CheckInGateway {
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception(
-          (data['error'] as String?) ?? 'Could not load daily queue.');
+      throw CheckInApiException(
+        message: (data['error'] as String?) ?? 'Could not load daily queue.',
+        code: data['code'] as String?,
+      );
     }
     final raw = (data['items'] as List<dynamic>?) ?? const [];
     return raw.whereType<Map<String, dynamic>>().toList();

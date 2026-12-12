@@ -24,12 +24,14 @@ class SpecializationItem {
 
 class DoctorScheduleBlock {
   const DoctorScheduleBlock({
+    required this.scheduleId,
     required this.dayOfWeek,
     required this.startTime,
     required this.endTime,
     required this.slotDurationMin,
   });
 
+  final String scheduleId;
   final int dayOfWeek;
   final String startTime;
   final String endTime;
@@ -37,6 +39,7 @@ class DoctorScheduleBlock {
 
   factory DoctorScheduleBlock.fromJson(Map<String, dynamic> json) {
     return DoctorScheduleBlock(
+      scheduleId: json['scheduleId'] as String,
       dayOfWeek: (json['dayOfWeek'] as num).toInt(),
       startTime: json['startTime'] as String,
       endTime: json['endTime'] as String,
@@ -58,6 +61,8 @@ class DoctorProfileDetail {
     this.bio,
     this.profilePictureUrl,
     this.schedules = const [],
+    this.yearsExperience = 0,
+    this.notificationPreferences = const DoctorNotificationPreferences(),
   });
 
   final String doctorId;
@@ -71,6 +76,8 @@ class DoctorProfileDetail {
   final String? profilePictureUrl;
   final bool isActive;
   final List<DoctorScheduleBlock> schedules;
+  final int yearsExperience;
+  final DoctorNotificationPreferences notificationPreferences;
 
   factory DoctorProfileDetail.fromJson(Map<String, dynamic> json) {
     final rawSchedules = (json['schedules'] as List<dynamic>?) ?? const [];
@@ -89,6 +96,27 @@ class DoctorProfileDetail {
           .whereType<Map<String, dynamic>>()
           .map(DoctorScheduleBlock.fromJson)
           .toList(),
+      yearsExperience: (json['yearsExperience'] as num?)?.toInt() ?? 0,
+      notificationPreferences: DoctorNotificationPreferences.fromJson(
+        (json['notificationPreferences'] as Map<String, dynamic>?) ?? const {},
+      ),
+    );
+  }
+}
+
+class DoctorNotificationPreferences {
+  const DoctorNotificationPreferences({
+    this.appointmentRequests = true,
+    this.patientCheckinAlerts = true,
+  });
+
+  final bool appointmentRequests;
+  final bool patientCheckinAlerts;
+
+  factory DoctorNotificationPreferences.fromJson(Map<String, dynamic> json) {
+    return DoctorNotificationPreferences(
+      appointmentRequests: json['appointmentRequests'] as bool? ?? true,
+      patientCheckinAlerts: json['patientCheckinAlerts'] as bool? ?? true,
     );
   }
 }
@@ -137,6 +165,8 @@ class FacilityStaffItem {
 abstract class DoctorManagementGateway {
   Future<DoctorProfileDetail> getMyProfile({required String accessToken});
 
+  Future<DoctorProfileDetail> getDoctorProfile({required String doctorId});
+
   Future<DoctorProfileDetail> updateMyProfile({
     required String accessToken,
     String? fullName,
@@ -145,6 +175,8 @@ abstract class DoctorManagementGateway {
     double? consultationFeeEtb,
     String? spokenLanguages,
     String? profilePictureUrl,
+    int? yearsExperience,
+    DoctorNotificationPreferences? notificationPreferences,
   });
 
   Future<DoctorProfileDetail> uploadMyAvatar({
@@ -221,6 +253,16 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
   }
 
   @override
+  Future<DoctorProfileDetail> getDoctorProfile({required String doctorId}) async {
+    final res = await _client.get(Uri.parse('$_baseUrl/doctors/$doctorId'));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not load doctor schedule.');
+    }
+    return DoctorProfileDetail.fromJson(data);
+  }
+
+  @override
   Future<DoctorProfileDetail> updateMyProfile({
     required String accessToken,
     String? fullName,
@@ -229,6 +271,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     double? consultationFeeEtb,
     String? spokenLanguages,
     String? profilePictureUrl,
+    int? yearsExperience,
+    DoctorNotificationPreferences? notificationPreferences,
   }) async {
     final res = await _client.patch(
       Uri.parse('$_baseUrl/doctors/me'),
@@ -243,6 +287,12 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
         'consultationFeeEtb': ?consultationFeeEtb,
         'spokenLanguages': ?spokenLanguages,
         'profilePictureUrl': ?profilePictureUrl,
+        'yearsExperience': ?yearsExperience,
+        if (notificationPreferences != null)
+          'notificationPreferences': {
+            'appointmentRequests': notificationPreferences.appointmentRequests,
+            'patientCheckinAlerts': notificationPreferences.patientCheckinAlerts,
+          },
       }),
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;

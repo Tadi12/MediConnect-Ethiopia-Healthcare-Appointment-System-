@@ -138,12 +138,13 @@ export function createApp(deps?: AppDependencies) {
     deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
   const appointmentService = new AppointmentService(
     appointmentRepo,
-    notificationService
+    notificationService,
+    doctorRepo
   );
   app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
 
   const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
-  const qrService = new QrService(qrRepo);
+  const qrService = new QrService(qrRepo, notificationService, doctorRepo);
   app.use('/api/v1/qr', createQrRouter(qrService));
   app.use('/api/v1/check-ins', createCheckInRouter(qrService));
 

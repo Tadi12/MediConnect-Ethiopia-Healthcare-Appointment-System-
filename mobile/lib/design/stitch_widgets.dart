@@ -319,6 +319,8 @@ class StitchEmptyState extends StatelessWidget {
     required this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   final IconData icon;
@@ -326,6 +328,8 @@ class StitchEmptyState extends StatelessWidget {
   final String subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -360,6 +364,13 @@ class StitchEmptyState extends StatelessWidget {
               child: Text(actionLabel!),
             ),
           ],
+          if (secondaryActionLabel != null && onSecondaryAction != null) ...[
+            const SizedBox(height: Space.s8),
+            OutlinedButton(
+              onPressed: onSecondaryAction,
+              child: Text(secondaryActionLabel!),
+            ),
+          ],
         ],
       ),
     );
@@ -375,6 +386,9 @@ class StitchErrorState extends StatelessWidget {
     this.retryLabel = 'Try Again',
     this.onRetry,
     this.icon = Icons.error_outline_rounded,
+    this.codeLabel,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   final String title;
@@ -382,6 +396,9 @@ class StitchErrorState extends StatelessWidget {
   final String retryLabel;
   final VoidCallback? onRetry;
   final IconData icon;
+  final String? codeLabel;
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -410,12 +427,28 @@ class StitchErrorState extends StatelessWidget {
             style: t.bodyMedium?.copyWith(color: c.text2),
             textAlign: TextAlign.center,
           ),
+          if (codeLabel != null) ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              codeLabel!,
+              style: t.labelSmall?.copyWith(color: c.text2),
+              textAlign: TextAlign.center,
+            ),
+          ],
           if (onRetry != null) ...[
             const SizedBox(height: Space.s16),
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(retryLabel),
+            ),
+          ],
+          if (onSecondaryAction != null && secondaryActionLabel != null) ...[
+            const SizedBox(height: Space.s8),
+            TextButton.icon(
+              onPressed: onSecondaryAction,
+              icon: const Icon(Icons.confirmation_number_outlined, size: 18),
+              label: Text(secondaryActionLabel!),
             ),
           ],
         ],

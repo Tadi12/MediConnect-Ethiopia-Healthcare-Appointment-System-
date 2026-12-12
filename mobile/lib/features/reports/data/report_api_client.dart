@@ -15,6 +15,7 @@ class FacilityReportSummary extends Equatable {
     required this.approvalRatePct,
     required this.checkInRatePct,
     required this.noShowRatePct,
+    this.departmentBreakdown = const [],
   });
 
   final String facilityId;
@@ -27,6 +28,7 @@ class FacilityReportSummary extends Equatable {
   final double approvalRatePct;
   final double checkInRatePct;
   final double noShowRatePct;
+  final List<FacilityDepartmentReport> departmentBreakdown;
 
   factory FacilityReportSummary.fromJson(Map<String, dynamic> json) {
     return FacilityReportSummary(
@@ -40,6 +42,10 @@ class FacilityReportSummary extends Equatable {
       approvalRatePct: (json['approvalRatePct'] as num).toDouble(),
       checkInRatePct: (json['checkInRatePct'] as num).toDouble(),
       noShowRatePct: (json['noShowRatePct'] as num).toDouble(),
+      departmentBreakdown: ((json['departmentBreakdown'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(FacilityDepartmentReport.fromJson)
+          .toList(growable: false),
     );
   }
 
@@ -55,19 +61,39 @@ class FacilityReportSummary extends Equatable {
         approvalRatePct,
         checkInRatePct,
         noShowRatePct,
+        departmentBreakdown,
       ];
+}
+
+class FacilityDepartmentReport extends Equatable {
+  const FacilityDepartmentReport({required this.name, required this.appointmentCount});
+  final String name;
+  final int appointmentCount;
+
+  factory FacilityDepartmentReport.fromJson(Map<String, dynamic> json) =>
+      FacilityDepartmentReport(
+        name: json['name'] as String,
+        appointmentCount: (json['appointmentCount'] as num).toInt(),
+      );
+
+  @override
+  List<Object?> get props => [name, appointmentCount];
 }
 
 abstract class ReportGateway {
   Future<FacilityReportSummary> getFacilitySummary({
     required String accessToken,
     required String facilityId,
+    String? fromDate,
+    String? toDate,
   });
 
   Future<String> exportReport({
     required String accessToken,
     required String facilityId,
     required String format, // 'csv' | 'pdf'
+    String? fromDate,
+    String? toDate,
   });
 }
 
@@ -83,9 +109,16 @@ class ReportApiClient implements ReportGateway {
   Future<FacilityReportSummary> getFacilitySummary({
     required String accessToken,
     required String facilityId,
+    String? fromDate,
+    String? toDate,
   }) async {
     final res = await _client.get(
-      Uri.parse('$_baseUrl/reports/facility/$facilityId/summary'),
+      Uri.parse('$_baseUrl/reports/facility/$facilityId/summary').replace(
+        queryParameters: {
+          if (fromDate != null) 'from': fromDate,
+          if (toDate != null) 'to': toDate,
+        },
+      ),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {
@@ -101,10 +134,16 @@ class ReportApiClient implements ReportGateway {
     required String accessToken,
     required String facilityId,
     required String format,
+    String? fromDate,
+    String? toDate,
   }) async {
     final res = await _client.get(
       Uri.parse('$_baseUrl/reports/facility/$facilityId/export')
-          .replace(queryParameters: {'format': format}),
+          .replace(queryParameters: {
+        'format': format,
+        if (fromDate != null) 'from': fromDate,
+        if (toDate != null) 'to': toDate,
+      }),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {

@@ -3,6 +3,19 @@ import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
 
 abstract class ScheduleGateway {
+  Future<void> removeWeeklySchedule({
+    required String accessToken,
+    required String doctorId,
+    required int dayOfWeek,
+  });
+
+  Future<void> setSlotBlocked({
+    required String accessToken,
+    required String doctorId,
+    required String slotId,
+    required bool isBlocked,
+  });
+
   Future<void> saveWeeklySchedule({
     required String accessToken,
     required String doctorId,
@@ -10,6 +23,7 @@ abstract class ScheduleGateway {
     required String startTime,
     required String endTime,
     required int slotDurationMin,
+    String? scheduleId,
   });
 
   Future<bool> addScheduleException({
@@ -30,6 +44,43 @@ class ScheduleApiClient implements ScheduleGateway {
   final String _baseUrl;
 
   @override
+  Future<void> removeWeeklySchedule({
+    required String accessToken,
+    required String doctorId,
+    required int dayOfWeek,
+  }) async {
+    final res = await _client.delete(
+      Uri.parse('$_baseUrl/doctors/$doctorId/schedules/$dayOfWeek'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception((data['error'] as String?) ?? 'Could not update working days.');
+    }
+  }
+
+  @override
+  Future<void> setSlotBlocked({
+    required String accessToken,
+    required String doctorId,
+    required String slotId,
+    required bool isBlocked,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/doctors/$doctorId/slots/$slotId'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({'isBlocked': isBlocked}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception((data['error'] as String?) ?? 'Could not update slot availability.');
+    }
+  }
+
+  @override
   Future<void> saveWeeklySchedule({
     required String accessToken,
     required String doctorId,
@@ -37,6 +88,7 @@ class ScheduleApiClient implements ScheduleGateway {
     required String startTime,
     required String endTime,
     required int slotDurationMin,
+    String? scheduleId,
   }) async {
     final res = await _client.put(
       Uri.parse('$_baseUrl/doctors/$doctorId/schedules'),
@@ -45,6 +97,7 @@ class ScheduleApiClient implements ScheduleGateway {
         'Authorization': 'Bearer $accessToken',
       },
       body: jsonEncode({
+        if (scheduleId != null) 'scheduleId': scheduleId,
         'dayOfWeek': dayOfWeek,
         'startTime': startTime,
         'endTime': endTime,
