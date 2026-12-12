@@ -1,9 +1,69 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'tokens.dart';
 
 abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
   static final dark = _build(AppColors.dark, Brightness.dark);
+  static final highContrastLight = _build(
+    AppColors.highContrastLight,
+    Brightness.light,
+  );
+  static final highContrastDark = _build(
+    AppColors.highContrastDark,
+    Brightness.dark,
+  );
+
+  /// Applies global accessibility overrides such as 56dp touch targets and
+  /// instant transitions when reduced motion is enabled.
+  static ThemeData withAccessibility(
+    ThemeData base, {
+    required bool largeTouchTargets,
+    required bool reduceAnimations,
+  }) {
+    if (!largeTouchTargets && !reduceAnimations) return base;
+
+    final minButton = largeTouchTargets ? const Size(56, 56) : null;
+    final iconStyle = largeTouchTargets
+        ? IconButton.styleFrom(minimumSize: const Size(56, 56))
+        : base.iconButtonTheme.style;
+
+    return base.copyWith(
+      filledButtonTheme: largeTouchTargets
+          ? FilledButtonThemeData(
+              style: base.filledButtonTheme.style?.copyWith(
+                minimumSize: WidgetStatePropertyAll(minButton),
+              ),
+            )
+          : base.filledButtonTheme,
+      outlinedButtonTheme: largeTouchTargets
+          ? OutlinedButtonThemeData(
+              style: base.outlinedButtonTheme.style?.copyWith(
+                minimumSize: WidgetStatePropertyAll(minButton),
+              ),
+            )
+          : base.outlinedButtonTheme,
+      textButtonTheme: largeTouchTargets
+          ? TextButtonThemeData(
+              style: base.textButtonTheme.style?.copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(56, 56)),
+              ),
+            )
+          : base.textButtonTheme,
+      iconButtonTheme: IconButtonThemeData(style: iconStyle),
+      pageTransitionsTheme: reduceAnimations
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _NoAnimationPageTransitionsBuilder(),
+                TargetPlatform.iOS: _NoAnimationPageTransitionsBuilder(),
+                TargetPlatform.windows: _NoAnimationPageTransitionsBuilder(),
+                TargetPlatform.linux: _NoAnimationPageTransitionsBuilder(),
+                TargetPlatform.macOS: _NoAnimationPageTransitionsBuilder(),
+              },
+            )
+          : base.pageTransitionsTheme,
+    );
+  }
 
   static const String _family = 'Inter';
 
@@ -13,15 +73,14 @@ abstract final class AppTheme {
       double lh,
       FontWeight w, {
       double letterSpacing = 0,
-    }) =>
-        TextStyle(
-          fontFamily: _family,
-          fontSize: size,
-          height: lh / size,
-          fontWeight: w,
-          letterSpacing: letterSpacing,
-          color: c.text1,
-        );
+    }) => TextStyle(
+      fontFamily: _family,
+      fontSize: size,
+      height: lh / size,
+      fontWeight: w,
+      letterSpacing: letterSpacing,
+      color: c.text1,
+    );
     return TextTheme(
       displayLarge: s(36, 44, FontWeight.w700, letterSpacing: -0.5),
       displaySmall: s(28, 36, FontWeight.w700, letterSpacing: -0.25),
@@ -78,11 +137,10 @@ abstract final class AppTheme {
       surfaceTint: Colors.transparent,
     );
     final controlShape = RoundedRectangleBorder(borderRadius: Radii.md);
-    OutlineInputBorder field(Color color, [double w = 1]) =>
-        OutlineInputBorder(
-          borderRadius: Radii.md,
-          borderSide: BorderSide(color: color, width: w),
-        );
+    OutlineInputBorder field(Color color, [double w = 1]) => OutlineInputBorder(
+      borderRadius: Radii.md,
+      borderSide: BorderSide(color: color, width: w),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -98,8 +156,11 @@ abstract final class AppTheme {
       highlightColor: Colors.transparent,
       hoverColor: c.overlay,
       focusColor: c.overlay,
-      dividerTheme:
-          DividerThemeData(color: c.borderSubtle, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: c.borderSubtle,
+        thickness: 1,
+        space: 1,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: c.bg,
         foregroundColor: c.text1,
@@ -190,10 +251,7 @@ abstract final class AppTheme {
         indicatorColor: c.primaryContainer,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: active ? c.brand : c.text3,
-            size: 22,
-          );
+          return IconThemeData(color: active ? c.brand : c.text3, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
@@ -209,4 +267,17 @@ abstract final class AppTheme {
       ),
     );
   }
+}
+
+class _NoAnimationPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoAnimationPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

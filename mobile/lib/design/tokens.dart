@@ -123,6 +123,78 @@ class AppColors extends ThemeExtension<AppColors> {
     scrim: Color(0xAA000000),
   );
 
+  // High contrast light — maximum legibility for low-vision users.
+  static const highContrastLight = AppColors(
+    brand: Color(0xFF0B4A8F),
+    onBrand: Color(0xFFFFFFFF),
+    brandNavy: Color(0xFF000000),
+    brandCyan: Color(0xFF0B4A8F),
+    secondary: Color(0xFF00513F),
+    onSecondary: Color(0xFFFFFFFF),
+    primaryContainer: Color(0xFFFFFFFF),
+    onPrimaryContainer: Color(0xFF000000),
+    secondaryContainer: Color(0xFFFFFFFF),
+    onSecondaryContainer: Color(0xFF000000),
+    bg: Color(0xFFFFFFFF),
+    surface1: Color(0xFFFFFFFF),
+    surface2: Color(0xFFF2F2F2),
+    surface3: Color(0xFFE0E0E0),
+    borderSubtle: Color(0xFF767676),
+    borderStrong: Color(0xFF000000),
+    borderControl: Color(0xFF000000),
+    text1: Color(0xFF000000),
+    text2: Color(0xFF1A1A1A),
+    text3: Color(0xFF333333),
+    selected: Color(0xFFE0E0E0),
+    danger: Color(0xFF9E0000),
+    errorContainer: Color(0xFFF2F2F2),
+    onErrorContainer: Color(0xFF000000),
+    success: Color(0xFF005C2B),
+    successContainer: Color(0xFFF2F2F2),
+    onSuccessContainer: Color(0xFF000000),
+    warning: Color(0xFF6B3A00),
+    warningContainer: Color(0xFFF2F2F2),
+    onWarningContainer: Color(0xFF000000),
+    overlay: Color(0x1F000000),
+    scrim: Color(0x99000000),
+  );
+
+  // High contrast dark — deep black surfaces with bright, legible text.
+  static const highContrastDark = AppColors(
+    brand: Color(0xFF8CCBFF),
+    onBrand: Color(0xFF00121F),
+    brandNavy: Color(0xFF8CCBFF),
+    brandCyan: Color(0xFF8CCBFF),
+    secondary: Color(0xFF7BFFC4),
+    onSecondary: Color(0xFF00120B),
+    primaryContainer: Color(0xFF1A1A1A),
+    onPrimaryContainer: Color(0xFFFFFFFF),
+    secondaryContainer: Color(0xFF1A1A1A),
+    onSecondaryContainer: Color(0xFFFFFFFF),
+    bg: Color(0xFF000000),
+    surface1: Color(0xFF0A0A0A),
+    surface2: Color(0xFF1A1A1A),
+    surface3: Color(0xFF2A2A2A),
+    borderSubtle: Color(0xFF9A9A9A),
+    borderStrong: Color(0xFFFFFFFF),
+    borderControl: Color(0xFFFFFFFF),
+    text1: Color(0xFFFFFFFF),
+    text2: Color(0xFFE6E6E6),
+    text3: Color(0xFFCCCCCC),
+    selected: Color(0xFF2A2A2A),
+    danger: Color(0xFFFF9B9B),
+    errorContainer: Color(0xFF1A1A1A),
+    onErrorContainer: Color(0xFFFFFFFF),
+    success: Color(0xFF7BFFA8),
+    successContainer: Color(0xFF1A1A1A),
+    onSuccessContainer: Color(0xFFFFFFFF),
+    warning: Color(0xFFFFC46B),
+    warningContainer: Color(0xFF1A1A1A),
+    onWarningContainer: Color(0xFFFFFFFF),
+    overlay: Color(0x33FFFFFF),
+    scrim: Color(0xCC000000),
+  );
+
   @override
   AppColors copyWith() => this;
 
@@ -201,18 +273,10 @@ abstract final class Radii {
 abstract final class AppShadow {
   // Subtle navy-tinted ambient shadow from Stitch design system
   static const s1 = [
-    BoxShadow(
-      color: Color(0x0F172B4D),
-      blurRadius: 16,
-      offset: Offset(0, 4),
-    ),
+    BoxShadow(color: Color(0x0F172B4D), blurRadius: 16, offset: Offset(0, 4)),
   ];
   static const s2 = [
-    BoxShadow(
-      color: Color(0x1F172B4D),
-      blurRadius: 32,
-      offset: Offset(0, 12),
-    ),
+    BoxShadow(color: Color(0x1F172B4D), blurRadius: 32, offset: Offset(0, 12)),
   ];
 }
 

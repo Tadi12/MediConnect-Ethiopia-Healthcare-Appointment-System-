@@ -1,8 +1,10 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
@@ -10,11 +12,7 @@ import '../../../design/tokens.dart';
 import '../domain/booking_models.dart';
 
 class QrTicketScreen extends StatelessWidget {
-  const QrTicketScreen({
-    super.key,
-    required this.appointment,
-    this.qrToken,
-  });
+  const QrTicketScreen({super.key, required this.appointment, this.qrToken});
 
   final AppointmentItem appointment;
   final String? qrToken;
@@ -30,7 +28,8 @@ class QrTicketScreen extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final shortRef = appointment.referenceCode;
-    final resolvedToken = qrToken ??
+    final resolvedToken =
+        qrToken ??
         (appointment.qrPayload != null
             ? jsonEncode(appointment.qrPayload)
             : appointment.qrTokenHash ?? appointment.referenceCode);
@@ -59,9 +58,7 @@ class QrTicketScreen extends StatelessWidget {
                           ),
                           Expanded(
                             child: Text(
-                              isAm
-                                  ? 'የQR ቀጠሮ ቲኬት'
-                                  : 'QR Appointment Ticket',
+                              isAm ? 'የQR ቀጠሮ ቲኬት' : 'QR Appointment Ticket',
                               style: t.titleMedium,
                               textAlign: TextAlign.center,
                             ),
@@ -105,8 +102,9 @@ class QrTicketScreen extends StatelessWidget {
                                         Flexible(
                                           child: Text(
                                             'MediConnect Ethiopia',
-                                            style: t.titleSmall
-                                                ?.copyWith(color: c.onBrand),
+                                            style: t.titleSmall?.copyWith(
+                                              color: c.onBrand,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -114,8 +112,10 @@ class QrTicketScreen extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: Space.s8),
-                                  StitchStatusBadge.forStatus(
-                                    appointment.status,
+                                  Flexible(
+                                    child: StitchStatusBadge.forStatus(
+                                      appointment.status,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -143,8 +143,9 @@ class QrTicketScreen extends StatelessWidget {
                                   const SizedBox(height: Space.s16),
                                   Text(
                                     isAm ? 'የማጣቀሻ ቁጥር' : 'Reference Number',
-                                    style: t.labelSmall
-                                        ?.copyWith(color: c.text2),
+                                    style: t.labelSmall?.copyWith(
+                                      color: c.text2,
+                                    ),
                                   ),
                                   const SizedBox(height: Space.s4),
                                   Wrap(
@@ -162,8 +163,9 @@ class QrTicketScreen extends StatelessWidget {
                                           Clipboard.setData(
                                             ClipboardData(text: shortRef),
                                           );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
                                             SnackBar(
                                               content: Text(
                                                 isAm
@@ -199,7 +201,8 @@ class QrTicketScreen extends StatelessWidget {
                                       Expanded(
                                         child: _TicketMetaItem(
                                           label: isAm ? 'ሐኪም' : 'Doctor',
-                                          value: appointment.doctorName ??
+                                          value:
+                                              appointment.doctorName ??
                                               'Assigned Doctor',
                                         ),
                                       ),
@@ -207,7 +210,8 @@ class QrTicketScreen extends StatelessWidget {
                                       Expanded(
                                         child: _TicketMetaItem(
                                           label: isAm ? 'ተቋም' : 'Facility',
-                                          value: appointment.facilityName ??
+                                          value:
+                                              appointment.facilityName ??
                                               'Healthcare Facility',
                                         ),
                                       ),
@@ -297,15 +301,9 @@ class _TicketMetaItem extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: t.labelSmall?.copyWith(color: c.text2),
-        ),
+        Text(label, style: t.labelSmall?.copyWith(color: c.text2)),
         const SizedBox(height: Space.s2),
-        Text(
-          value,
-          style: t.titleSmall,
-        ),
+        Text(value, style: t.titleSmall),
       ],
     );
   }

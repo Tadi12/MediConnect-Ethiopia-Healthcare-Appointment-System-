@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
@@ -45,6 +47,7 @@ import '../../sync/presentation/sync_cubit.dart';
 import '../../sync/presentation/sync_status_banner.dart';
 import '../domain/auth_models.dart';
 import 'auth_bloc.dart';
+import 'accessibility_settings_screen.dart';
 
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({
@@ -107,7 +110,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _doctorMgmtApi =
         widget.doctorManagementGateway ?? DoctorManagementApiClient();
     _notificationApi = widget.notificationGateway ?? NotificationApiClient();
-    final defaultStore = (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
+    final defaultStore =
+        (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
         : SqliteLocalCacheStore();
     _syncCubit = SyncCubit(
@@ -160,8 +164,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   }
 
   Future<void> _openReschedule(AppointmentItem appt) async {
-    final tomorrow =
-        toEatTime(DateTime.now().toUtc()).add(const Duration(days: 1));
+    final tomorrow = toEatTime(DateTime.now().toUtc())
+        .add(const Duration(days: 1));
     final dateYmd =
         '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
 
@@ -213,7 +217,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               newSlotId: slot.slotId,
             );
             if (!mounted) return;
-            _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+            _bookingBloc.add(
+              BookingLoadMyRequested(widget.session.accessToken),
+            );
             Navigator.of(context).pop();
           },
         ),
@@ -238,8 +244,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     FacilitySummary facility,
     DoctorSummary doctor,
   ) async {
-    final tomorrow =
-        toEatTime(DateTime.now().toUtc()).add(const Duration(days: 1));
+    final tomorrow = toEatTime(DateTime.now().toUtc())
+        .add(const Duration(days: 1));
     final dateYmd =
         '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
 
@@ -282,7 +288,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               reasonForVisit: reason,
             );
             if (!mounted) return;
-            _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+            _bookingBloc.add(
+              BookingLoadMyRequested(widget.session.accessToken),
+            );
             Navigator.of(context).pop();
             setState(() => _selectedIndex = 1);
           },
@@ -301,8 +309,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final discState = _discoveryBloc.state;
     final firstFacilityId =
         (discState is DiscoveryLoaded && discState.facilities.isNotEmpty)
-            ? discState.facilities.first.facilityId
-            : '00000000-0000-0000-0000-000000000000';
+        ? discState.facilities.first.facilityId
+        : '00000000-0000-0000-0000-000000000000';
     final assignedFacilityId = _myFacilityId ?? firstFacilityId;
 
     Widget buildProfileTab() {
@@ -311,113 +319,123 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           accessToken: widget.session.accessToken,
           email: widget.session.user.email,
           api: _doctorMgmtApi,
-          onSignOut: () => context.read<AuthBloc>().add(const AuthLogoutRequested()),
+          onSignOut: () =>
+              context.read<AuthBloc>().add(const AuthLogoutRequested()),
         );
       }
       return ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
-            StitchCard(
-              child: Row(
-                children: [
-                  StitchAvatar(
-                    name: widget.session.user.email,
-                    size: 56,
-                  ),
-                  const SizedBox(width: Space.s16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(widget.session.user.email, style: t.titleSmall),
-                        const SizedBox(height: Space.s4),
-                        Text(
-                          widget.session.user.phoneE164,
-                          style: t.bodySmall?.copyWith(
-                            color: c.text2,
-                            fontFeatures: AppType.tabular,
-                          ),
+        padding: const EdgeInsets.all(Space.s16),
+        children: [
+          StitchCard(
+            child: Row(
+              children: [
+                StitchAvatar(name: widget.session.user.email, size: 56),
+                const SizedBox(width: Space.s16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.session.user.email, style: t.titleSmall),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        widget.session.user.phoneE164,
+                        style: t.bodySmall?.copyWith(
+                          color: c.text2,
+                          fontFeatures: AppType.tabular,
                         ),
-                        const SizedBox(height: Space.s8),
-                        StitchStatusBadge(
-                          label: widget.session.user.role.displayName,
-                          tone: StitchBadgeTone.info,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: Space.s8),
+                      StitchStatusBadge(
+                        label: widget.session.user.role.displayName,
+                        tone: StitchBadgeTone.info,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: Space.s16),
-            StitchCard(
-              padding: const EdgeInsets.symmetric(vertical: Space.s4),
-              child: Column(
-                children: [
-                  if (widget.session.user.role == UserRole.facilityAdmin) ...[
-                    ListTile(
-                      leading: const Icon(Icons.settings_outlined),
-                      title: const Text('Facility profile'),
-                      trailing: const Icon(Icons.chevron_right_outlined),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => Scaffold(
-                            appBar: AppBar(
-                              title: const Text('Facility profile'),
-                              actions: const [MediConnectThemeToggle()],
-                            ),
-                            body: SafeArea(
-                              child: FacilitySettingsScreen(
-                                accessToken: widget.session.accessToken,
-                                facilityId: assignedFacilityId,
-                              ),
+          ),
+          const SizedBox(height: Space.s16),
+          StitchCard(
+            padding: const EdgeInsets.symmetric(vertical: Space.s4),
+            child: Column(
+              children: [
+                if (widget.session.user.role == UserRole.facilityAdmin) ...[
+                  ListTile(
+                    leading: const Icon(Icons.settings_outlined),
+                    title: const Text('Facility profile'),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(
+                            title: const Text('Facility profile'),
+                            actions: const [MediConnectThemeToggle()],
+                          ),
+                          body: SafeArea(
+                            child: FacilitySettingsScreen(
+                              accessToken: widget.session.accessToken,
+                              facilityId: assignedFacilityId,
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const Divider(height: 1),
-                  ],
-                  ListTile(
-                    leading: const Icon(Icons.translate_outlined),
-                    title: Text(s.languageLabel),
-                    trailing: Text(
-                      settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                      style: t.labelMedium?.copyWith(color: c.brand),
-                    ),
-                    onTap: () =>
-                        context.read<AppSettingsCubit>().toggleLanguage(),
                   ),
                   const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.event_outlined),
-                    title: Text(s.calendarLabel),
-                    trailing: Text(
-                      settings.calendar == CalendarPreference.gc
-                          ? 'Gregorian'
-                          : "Ge'ez",
-                      style: t.labelMedium?.copyWith(color: c.brand),
-                    ),
-                    onTap: () =>
-                        context.read<AppSettingsCubit>().toggleCalendar(),
-                  ),
                 ],
-              ),
+                ListTile(
+                  leading: const Icon(Icons.translate_outlined),
+                  title: Text(s.languageLabel),
+                  trailing: Text(
+                    settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
+                    style: t.labelMedium?.copyWith(color: c.brand),
+                  ),
+                  onTap: () =>
+                      context.read<AppSettingsCubit>().toggleLanguage(),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.event_outlined),
+                  title: Text(s.calendarLabel),
+                  trailing: Text(
+                    settings.calendar == CalendarPreference.gc
+                        ? 'Gregorian'
+                        : "Ge'ez",
+                    style: t.labelMedium?.copyWith(color: c.brand),
+                  ),
+                  onTap: () =>
+                      context.read<AppSettingsCubit>().toggleCalendar(),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.accessibility_new_outlined),
+                  title: const Text('Accessibility'),
+                  subtitle: const Text('Text, contrast, and voice options'),
+                  trailing: const Icon(Icons.chevron_right_outlined),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccessibilitySettingsScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: Space.s24),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: c.errorContainer,
-                foregroundColor: c.onErrorContainer,
-                side: BorderSide(color: c.danger),
-              ),
-              onPressed: () =>
-                  context.read<AuthBloc>().add(const AuthLogoutRequested()),
-              icon: const Icon(Icons.logout_outlined),
-              label: Text(s.signOut),
+          ),
+          const SizedBox(height: Space.s24),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: c.errorContainer,
+              foregroundColor: c.onErrorContainer,
+              side: BorderSide(color: c.danger),
             ),
-          ],
-        );
+            onPressed: () =>
+                context.read<AuthBloc>().add(const AuthLogoutRequested()),
+            icon: const Icon(Icons.logout_outlined),
+            label: Text(s.signOut),
+          ),
+        ],
+      );
     }
 
     final role = widget.session.user.role;
@@ -429,10 +447,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Check-In',
           ),
           build: () => StaffCheckInScreen(
-                accessToken: widget.session.accessToken,
-                api: _checkInApi,
-                facilityId: assignedFacilityId,
-              ),
+            accessToken: widget.session.accessToken,
+            api: _checkInApi,
+            facilityId: assignedFacilityId,
+          ),
         )
       else if (role == UserRole.doctor) ...[
         (
@@ -441,12 +459,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Dashboard',
           ),
           build: () => DoctorDashboardScreen(
-                accessToken: widget.session.accessToken,
-                bookingApi: _bookingApi,
-                doctorApi: _doctorMgmtApi,
-                onOpenRequests: () => setState(() => _selectedIndex = 1),
-                onOpenSchedule: () => setState(() => _selectedIndex = 3),
-              ),
+            accessToken: widget.session.accessToken,
+            bookingApi: _bookingApi,
+            doctorApi: _doctorMgmtApi,
+            onOpenRequests: () => setState(() => _selectedIndex = 1),
+            onOpenSchedule: () => setState(() => _selectedIndex = 3),
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -454,9 +472,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Requests',
           ),
           build: () => StaffApprovalsScreen(
-                accessToken: widget.session.accessToken,
-                api: _bookingApi,
-              ),
+            accessToken: widget.session.accessToken,
+            api: _bookingApi,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -464,9 +482,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Queue',
           ),
           build: () => DoctorAppointmentQueueScreen(
-                accessToken: widget.session.accessToken,
-                api: _bookingApi,
-              ),
+            accessToken: widget.session.accessToken,
+            api: _bookingApi,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -474,12 +492,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Schedule',
           ),
           build: () => DoctorScheduleScreen(
-                accessToken: widget.session.accessToken,
-                doctorId: widget.session.user.userId,
-                api: _scheduleApi,
-                bookingApi: _bookingApi,
-                managementApi: _doctorMgmtApi,
-              ),
+            accessToken: widget.session.accessToken,
+            doctorId: widget.session.user.userId,
+            api: _scheduleApi,
+            bookingApi: _bookingApi,
+            managementApi: _doctorMgmtApi,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -487,9 +505,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Check-In',
           ),
           build: () => StaffCheckInScreen(
-                accessToken: widget.session.accessToken,
-                api: _checkInApi,
-              ),
+            accessToken: widget.session.accessToken,
+            api: _checkInApi,
+          ),
         ),
       ] else if (role == UserRole.facilityAdmin) ...[
         (
@@ -497,9 +515,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             icon: Icon(Icons.monitor_heart_outlined),
             label: 'Monitor',
           ),
-          build: () => FacilityMonitorScreen(
-                accessToken: widget.session.accessToken,
-              ),
+          build: () =>
+              FacilityMonitorScreen(accessToken: widget.session.accessToken),
         ),
         (
           nav: const NavigationDestination(
@@ -507,11 +524,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Staff',
           ),
           build: () => FacilityDoctorsScreen(
-                accessToken: widget.session.accessToken,
-                facilityId: assignedFacilityId,
-                api: _doctorMgmtApi,
-                scheduleApi: _scheduleApi,
-              ),
+            accessToken: widget.session.accessToken,
+            facilityId: assignedFacilityId,
+            api: _doctorMgmtApi,
+            scheduleApi: _scheduleApi,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -519,9 +536,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Departments',
           ),
           build: () => DepartmentManagementScreen(
-                accessToken: widget.session.accessToken,
-                facilityId: assignedFacilityId,
-              ),
+            accessToken: widget.session.accessToken,
+            facilityId: assignedFacilityId,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -529,10 +546,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Reports',
           ),
           build: () => FacilityReportsScreen(
-                accessToken: widget.session.accessToken,
-                facilityId: assignedFacilityId,
-                api: _reportApi,
-              ),
+            accessToken: widget.session.accessToken,
+            facilityId: assignedFacilityId,
+            api: _reportApi,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -540,10 +557,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Check-In',
           ),
           build: () => StaffCheckInScreen(
-                accessToken: widget.session.accessToken,
-                api: _checkInApi,
-                facilityId: assignedFacilityId,
-              ),
+            accessToken: widget.session.accessToken,
+            api: _checkInApi,
+            facilityId: assignedFacilityId,
+          ),
         ),
       ] else if (role == UserRole.systemAdmin) ...[
         (
@@ -552,8 +569,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Facilities',
           ),
           build: () => SystemAdminFacilitiesScreen(
-                accessToken: widget.session.accessToken,
-              ),
+            accessToken: widget.session.accessToken,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -561,12 +578,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: 'Reports',
           ),
           build: () => FacilityReportsScreen(
-                accessToken: widget.session.accessToken,
-                facilityId: firstFacilityId,
-                facilities:
-                    discState is DiscoveryLoaded ? discState.facilities : null,
-                api: _reportApi,
-              ),
+            accessToken: widget.session.accessToken,
+            facilityId: firstFacilityId,
+            facilities: discState is DiscoveryLoaded
+                ? discState.facilities
+                : null,
+            api: _reportApi,
+          ),
         ),
       ] else ...[
         (
@@ -575,9 +593,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: s.homeTab,
           ),
           build: () => DiscoveryScreen(
-                onSelectDoctor: _openSlotBooking,
-                onOpenBookings: () => setState(() => _selectedIndex = 1),
-              ),
+            onSelectDoctor: _openSlotBooking,
+            onOpenBookings: () => setState(() => _selectedIndex = 1),
+          ),
         ),
         (
           nav: NavigationDestination(
@@ -585,29 +603,32 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             label: s.bookingsTab,
           ),
           build: () => BookingsScreen(
-                onBookAppointment: () => setState(() => _selectedIndex = 0),
-                onBrowseFacilities: () => setState(() => _selectedIndex = 0),
-                onRefresh: () => _bookingBloc
-                    .add(BookingLoadMyRequested(widget.session.accessToken)),
-                onCancelAppointment: (appt) =>
-                    _bookingBloc.add(BookingCancelRequested(
-                  accessToken: widget.session.accessToken,
-                  appointmentId: appt.appointmentId,
-                )),
-                onRescheduleAppointment: _openReschedule,
-                onSubmitReview: (appt, rating, comment) =>
-                    _bookingBloc.add(BookingReviewRequested(
-                  accessToken: widget.session.accessToken,
-                  appointmentId: appt.appointmentId,
-                  rating: rating,
-                  comment: comment,
-                )),
-                onOpenTicket: (appt) => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => QrTicketScreen(appointment: appt),
-                  ),
-                ),
+            onBookAppointment: () => setState(() => _selectedIndex = 0),
+            onBrowseFacilities: () => setState(() => _selectedIndex = 0),
+            onRefresh: () => _bookingBloc.add(
+              BookingLoadMyRequested(widget.session.accessToken),
+            ),
+            onCancelAppointment: (appt) => _bookingBloc.add(
+              BookingCancelRequested(
+                accessToken: widget.session.accessToken,
+                appointmentId: appt.appointmentId,
               ),
+            ),
+            onRescheduleAppointment: _openReschedule,
+            onSubmitReview: (appt, rating, comment) => _bookingBloc.add(
+              BookingReviewRequested(
+                accessToken: widget.session.accessToken,
+                appointmentId: appt.appointmentId,
+                rating: rating,
+                comment: comment,
+              ),
+            ),
+            onOpenTicket: (appt) => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => QrTicketScreen(appointment: appt),
+              ),
+            ),
+          ),
         ),
       ],
       (
@@ -635,8 +656,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           final mainPane = Column(
             children: [
               SyncStatusBanner(
-                onSyncNow: () =>
-                    _syncCubit.syncNow(widget.session.accessToken),
+                compact: constraints.maxHeight < 420,
+                onSyncNow: () => _syncCubit.syncNow(widget.session.accessToken),
               ),
               Expanded(
                 child: AnimatedSwitcher(
@@ -710,7 +731,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                   for (var i = 0; i < destinations.length; i++)
                                     Padding(
                                       padding: const EdgeInsets.only(
-                                          bottom: Space.s4),
+                                        bottom: Space.s4,
+                                      ),
                                       child: ListTile(
                                         selected: i == activeIndex,
                                         leading: destinations[i].icon,

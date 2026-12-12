@@ -79,7 +79,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     _startController = TextEditingController(text: '08:30');
     _endController = TextEditingController(text: '16:00');
     _reasonController = TextEditingController();
-    _exceptionDateController = TextEditingController(text: _dateYmd(_selectedDate));
+    _exceptionDateController = TextEditingController(
+      text: _dateYmd(_selectedDate),
+    );
     if (widget.managementApi != null) {
       _loadDoctorProfile();
     } else {
@@ -105,8 +107,12 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   Future<void> _loadDoctorProfile() async {
     try {
       final profile = widget.loadOwnProfile
-          ? await widget.managementApi!.getMyProfile(accessToken: widget.accessToken)
-          : await widget.managementApi!.getDoctorProfile(doctorId: widget.doctorId);
+          ? await widget.managementApi!.getMyProfile(
+              accessToken: widget.accessToken,
+            )
+          : await widget.managementApi!.getDoctorProfile(
+              doctorId: widget.doctorId,
+            );
       if (!mounted) return;
       final blocks = [...profile.schedules]
         ..sort((a, b) {
@@ -179,12 +185,16 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     final startParts = start.split(':');
     final endParts = end.split(':');
     final startMinutes = startParts.length == 2
-        ? (int.tryParse(startParts[0]) ?? 0) * 60 + (int.tryParse(startParts[1]) ?? 0)
+        ? (int.tryParse(startParts[0]) ?? 0) * 60 +
+              (int.tryParse(startParts[1]) ?? 0)
         : 0;
     final endMinutes = endParts.length == 2
-        ? (int.tryParse(endParts[0]) ?? 0) * 60 + (int.tryParse(endParts[1]) ?? 0)
+        ? (int.tryParse(endParts[0]) ?? 0) * 60 +
+              (int.tryParse(endParts[1]) ?? 0)
         : 0;
-    if (!timePattern.hasMatch(start) || !timePattern.hasMatch(end) || startMinutes >= endMinutes) {
+    if (!timePattern.hasMatch(start) ||
+        !timePattern.hasMatch(end) ||
+        startMinutes >= endMinutes) {
       setState(() {
         _feedback = 'Enter a valid time range in 24-hour format.';
         _feedbackSuccess = false;
@@ -211,12 +221,13 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           slotDurationMin: _slotDurationMin,
         );
       }
-      final daysToRemove = _existingBlocks
-          .map((block) => block.dayOfWeek)
-          .toSet()
-          .difference(_workingDays)
-          .toList()
-        ..sort();
+      final daysToRemove =
+          _existingBlocks
+              .map((block) => block.dayOfWeek)
+              .toSet()
+              .difference(_workingDays)
+              .toList()
+            ..sort();
       for (final day in daysToRemove) {
         await widget.api.removeWeeklySchedule(
           accessToken: widget.accessToken,
@@ -226,7 +237,8 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _feedback = 'Availability saved for ${_workingDays.length} working days.';
+        _feedback =
+            'Availability saved for ${_workingDays.length} working days.';
         _feedbackSuccess = true;
       });
       await _loadDoctorProfile();
@@ -270,7 +282,8 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
 
   bool _canToggle(TimeSlotItem slot) {
     if (!widget.allowSlotToggle ||
-        (slot.status != 'AVAILABLE' && slot.status != 'BLOCKED')) return false;
+        (slot.status != 'AVAILABLE' && slot.status != 'BLOCKED'))
+      return false;
     final parts = slot.startTimeEat.split(':');
     if (parts.length < 2) return false;
     final hour = int.tryParse(parts[0]);
@@ -334,9 +347,19 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   }
 
   String _monthName(int month) => const [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-      ][month - 1];
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][month - 1];
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +377,12 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         await _loadSlots();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.s16, Space.s12, Space.s16, Space.s24),
+        padding: const EdgeInsets.fromLTRB(
+          Space.s16,
+          Space.s12,
+          Space.s16,
+          Space.s24,
+        ),
         children: [
           Text('Schedule & Availability', style: text.headlineSmall),
           const SizedBox(height: Space.s8),
@@ -366,9 +394,13 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(profile?.fullName ?? 'Your availability', style: text.titleMedium),
                     Text(
-                      profile?.qualification ?? 'Set your weekly appointment hours',
+                      profile?.fullName ?? 'Your availability',
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      profile?.qualification ??
+                          'Set your weekly appointment hours',
                       style: text.bodySmall?.copyWith(color: colors.text2),
                     ),
                   ],
@@ -383,13 +415,17 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           ),
           if (_feedback != null) ...[
             const SizedBox(height: Space.s12),
-            AuthFeedbackBanner(message: _feedback!, isSuccess: _feedbackSuccess),
+            AuthFeedbackBanner(
+              message: _feedback!,
+              isSuccess: _feedbackSuccess,
+            ),
           ],
           const SizedBox(height: Space.s20),
           Text('Working Days', style: text.titleMedium),
           const SizedBox(height: Space.s8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
             children: List.generate(7, (day) {
               final active = _workingDays.contains(day);
               return Semantics(
@@ -402,12 +438,12 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   onSelected: _busy
                       ? null
                       : (selected) => setState(() {
-                            if (selected) {
-                              _workingDays.add(day);
-                            } else {
-                              _workingDays.remove(day);
-                            }
-                          }),
+                          if (selected) {
+                            _workingDays.add(day);
+                          } else {
+                            _workingDays.remove(day);
+                          }
+                        }),
                   showCheckmark: false,
                   selectedColor: colors.primaryContainer,
                   labelStyle: TextStyle(
@@ -450,16 +486,20 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           ),
           const SizedBox(height: Space.s12),
           DropdownButtonFormField<int>(
-            initialValue: _durations.contains(_slotDurationMin) ? _slotDurationMin : 30,
+            initialValue: _durations.contains(_slotDurationMin)
+                ? _slotDurationMin
+                : 30,
             decoration: const InputDecoration(labelText: 'Slot duration'),
             items: const [
               DropdownMenuItem(value: 15, child: Text('15 minutes')),
               DropdownMenuItem(value: 20, child: Text('20 minutes')),
               DropdownMenuItem(value: 30, child: Text('30 minutes')),
             ],
-            onChanged: _busy ? null : (value) {
-              if (value != null) setState(() => _slotDurationMin = value);
-            },
+            onChanged: _busy
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _slotDurationMin = value);
+                  },
           ),
           const SizedBox(height: Space.s12),
           FilledButton.icon(
@@ -560,13 +600,17 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
             children: [
               TextField(
                 controller: _exceptionDateController,
-                decoration: const InputDecoration(labelText: 'Date (YYYY-MM-DD)'),
+                decoration: const InputDecoration(
+                  labelText: 'Date (YYYY-MM-DD)',
+                ),
               ),
               const SizedBox(height: Space.s8),
               TextField(
                 controller: _reasonController,
                 maxLength: 500,
-                decoration: const InputDecoration(labelText: 'Reason (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Reason (optional)',
+                ),
               ),
               const SizedBox(height: Space.s8),
               OutlinedButton(
@@ -599,26 +643,43 @@ class _SlotRow extends StatelessWidget {
     final colors = context.colors;
     final blocked = slot.status == 'BLOCKED';
     final booked = slot.status == 'BOOKED' || slot.status == 'RESERVED';
-    final label = booked ? 'Booked' : blocked ? 'Blocked' : 'Open';
+    final label = booked
+        ? 'Booked'
+        : blocked
+        ? 'Blocked'
+        : 'Open';
     final tone = booked
         ? StitchBadgeTone.neutral
         : blocked
-            ? StitchBadgeTone.error
-            : StitchBadgeTone.success;
+        ? StitchBadgeTone.error
+        : StitchBadgeTone.success;
     return Semantics(
       button: canToggle,
-      label: '$time, $label${canToggle ? ', tap to ${blocked ? 'unblock' : 'block'}' : ''}',
+      label:
+          '$time, $label${canToggle ? ', tap to ${blocked ? 'unblock' : 'block'}' : ''}',
       child: InkWell(
         onTap: canToggle ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16,
+            vertical: Space.s12,
+          ),
           child: Row(
             children: [
-              Expanded(child: Text(time, style: Theme.of(context).textTheme.titleSmall)),
+              Expanded(
+                child: Text(
+                  time,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
               StitchStatusBadge(label: label, tone: tone),
               const SizedBox(width: Space.s8),
               Icon(
-                canToggle ? (blocked ? Icons.lock_open_outlined : Icons.block_outlined) : Icons.lock_outline,
+                canToggle
+                    ? (blocked
+                          ? Icons.lock_open_outlined
+                          : Icons.block_outlined)
+                    : Icons.lock_outline,
                 size: 20,
                 color: canToggle ? colors.brand : colors.text3,
               ),

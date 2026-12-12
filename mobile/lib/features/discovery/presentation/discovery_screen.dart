@@ -2,14 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../../auth/presentation/high_contrast_settings_screen.dart';
+import '../../auth/presentation/text_size_settings_screen.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../domain/discovery_models.dart';
+import 'directions_screen.dart';
 import 'discovery_bloc.dart';
+import 'location_permission_screen.dart';
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({
@@ -20,7 +25,7 @@ class DiscoveryScreen extends StatefulWidget {
   });
 
   final void Function(FacilitySummary facility, DoctorSummary doctor)
-      onSelectDoctor;
+  onSelectDoctor;
   final VoidCallback? onOpenBookings;
   final bool enableMapTiles;
 
@@ -35,6 +40,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   FacilitySummary? _mapSelectedFacility;
   bool _showMap = false;
   bool _savedOnly = false;
+  bool _locationEnabled = false;
+  bool _locationPanelVisible = false;
   String _typeFilter = 'All';
 
   @override
@@ -50,6 +57,60 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       _cityController.text.trim(),
     ].where((s) => s.isNotEmpty).join(' ');
     context.read<DiscoveryBloc>().add(DiscoveryLoadRequested(query: q));
+  }
+
+  bool _readIsAm() {
+    try {
+      return context.read<AppSettingsCubit>().state.language == AppLanguage.am;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _requestLocation() async {
+    final granted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const LocationPermissionScreen()),
+    );
+    if (!mounted || granted == null) return;
+    setState(() {
+      _locationEnabled = granted;
+      _locationPanelVisible = !granted;
+    });
+    final isAm = _readIsAm();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          granted
+              ? (isAm
+                    ? 'የአካባቢ መዳረሻ በርቷል። ርቀቶች ከሆስፒታል መዝገቦች ይመጣሉ።'
+                    : 'Location access on. Distances come from hospital records.')
+              : (isAm
+                    ? 'ያለ አካባቢ በመቀጠል ላይ። በከተማ ወይም በክልል ይፈልጉ።'
+                    : 'Continuing without location. Search by city or region instead.'),
+        ),
+      ),
+    );
+  }
+
+  void _selectCity(String city) {
+    _cityController.text = city;
+    setState(() => _locationPanelVisible = false);
+    _triggerSearch();
+  }
+
+  void _openDirections(FacilitySummary facility) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DirectionsScreen(
+          facility: facility,
+          enableMapTiles: widget.enableMapTiles,
+        ),
+      ),
+    );
+  }
+
+  void _openAccessibility(Widget screen) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   String _greeting(bool isAm) {
@@ -117,6 +178,18 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   ),
                 ),
                 StitchIconButton(
+                  tooltip: _locationEnabled
+                      ? (isAm ? 'የአካባቢ መዳረሻ በርቷል' : 'Location access on')
+                      : (isAm
+                            ? 'በአቅራቢያዬ ያሉ ሆስፒታሎችን ፈልግ'
+                            : 'Find hospitals near me'),
+                  onPressed: _requestLocation,
+                  icon: _locationEnabled
+                      ? Icons.my_location
+                      : Icons.location_searching,
+                ),
+                const SizedBox(width: Space.s8),
+                StitchIconButton(
                   tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
                   onPressed: () => setState(() => _savedOnly = !_savedOnly),
                   icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
@@ -125,7 +198,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 StitchIconButton(
                   tooltip: _showMap ? 'List view' : 'Map view',
                   onPressed: () => setState(() => _showMap = !_showMap),
-                  icon: _showMap ? Icons.view_list_outlined : Icons.map_outlined,
+                  icon: _showMap
+                      ? Icons.view_list_outlined
+                      : Icons.map_outlined,
                 ),
               ],
             ),
@@ -251,8 +326,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         ),
                         shape: const StadiumBorder(),
                         side: BorderSide(
-                          color:
-                              _typeFilter == filter ? c.brand : c.borderSubtle,
+                          color: _typeFilter == filter
+                              ? c.brand
+                              : c.borderSubtle,
                         ),
                         showCheckmark: false,
                       ),
@@ -261,11 +337,45 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               ),
             ),
             const SizedBox(height: Space.s16),
+            if (_locationPanelVisible) ...[
+              _LocationOffPanel(
+                isAm: isAm,
+                onCitySelected: _selectCity,
+                onRetry: _requestLocation,
+                onDismiss: () => setState(() => _locationPanelVisible = false),
+              ),
+              const SizedBox(height: Space.s16),
+            ] else if (_locationEnabled) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 18, color: c.success),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: Text(
+                      isAm
+                          ? 'የአካባቢ መዳረሻ በርቷል። ርቀቶች ከሆስፒታል መዝገቦች ይመጣሉ፣ ከቀጥታ GPS አይደለም።'
+                          : 'Location access on. Distances come from hospital '
+                                'records, not a live GPS fix.',
+                      style: t.bodySmall?.copyWith(color: c.text2),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s12),
+            ],
             AnimatedSwitcher(
               duration: AppMotion.fast,
               switchInCurve: AppMotion.ease,
               switchOutCurve: AppMotion.ease,
-              child: _buildBody(context, state, isAm, t, c, constraints.maxWidth),
+              child: _buildBody(
+                context,
+                state,
+                isAm,
+                t,
+                c,
+                constraints.maxWidth,
+              ),
             ),
           ],
         );
@@ -310,9 +420,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         facility: state.selectedFacility!,
         doctors: state.doctors,
         isAm: isAm,
-        onBack: () => context
-            .read<DiscoveryBloc>()
-            .add(const DiscoveryLoadRequested()),
+        enableMapTiles: widget.enableMapTiles,
+        onBack: () =>
+            context.read<DiscoveryBloc>().add(const DiscoveryLoadRequested()),
         onSelectDoctor: (doc) =>
             widget.onSelectDoctor(state.selectedFacility!, doc),
       );
@@ -359,84 +469,168 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             : (isAm ? 'ምንም ተቋማት አልተገኙም' : 'No facilities found'),
         subtitle: _savedOnly
             ? (isAm
-                ? 'ተቋምን ለማስቀመጥ የዕልባት ምልክቱን ይንኩ።'
-                : 'Tap the bookmark icon on any facility to save it.')
+                  ? 'ተቋምን ለማስቀመጥ የዕልባት ምልክቱን ይንኩ።'
+                  : 'Tap the bookmark icon on any facility to save it.')
             : (isAm
-                ? 'የፍለጋ ቃልዎን ወይም ማጣሪያውን ይቀይሩ።'
-                : 'Try clearing your search query or switching filters.'),
+                  ? 'የፍለጋ ቃልዎን ወይም ማጣሪያውን ይቀይሩ።'
+                  : 'Try clearing your search query or switching filters.'),
       );
     }
     if (_showMap) {
-      final selectedMapFac = _mapSelectedFacility ?? visibleFacilities.first;
-      final isSelectedBookmarked =
-          _bookmarkedIds.contains(selectedMapFac.facilityId);
+      final mapped = visibleFacilities
+          .where((f) => f.latitude != null && f.longitude != null)
+          .toList();
+      final selectedMapFac = visibleFacilities.firstWhere(
+        (f) => f.facilityId == _mapSelectedFacility?.facilityId,
+        orElse: () =>
+            mapped.isNotEmpty ? mapped.first : visibleFacilities.first,
+      );
+      final isSelectedBookmarked = _bookmarkedIds.contains(
+        selectedMapFac.facilityId,
+      );
       return Column(
         key: const ValueKey('map'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.s12),
-              child: AspectRatio(
-                aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
-                child: ClipRRect(
-                  borderRadius: Radii.md,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(
-                        selectedMapFac.latitude ?? 9.0205,
-                        selectedMapFac.longitude ?? 38.7495,
-                      ),
-                      initialZoom: 12.5,
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isAm ? 'በአቅራቢያ ያሉ ሆስፒታሎች' : 'Nearby hospitals',
+                  style: t.titleSmall,
+                ),
+              ),
+              Text(
+                '${visibleFacilities.length}',
+                style: t.labelMedium?.copyWith(
+                  color: c.text2,
+                  fontFeatures: AppType.tabular,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s8),
+          Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _openAccessibility(const HighContrastSettingsScreen()),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                icon: const Icon(Icons.contrast, size: 18),
+                label: Text(isAm ? 'ከፍተኛ ንፅፅር' : 'High contrast'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _openAccessibility(const TextSizeSettingsScreen()),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                icon: const Icon(Icons.format_size, size: 18),
+                label: Text(isAm ? 'ትልቅ ጽሑፍ' : 'Large text'),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s12),
+          if (mapped.isEmpty)
+            StitchCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      if (widget.enableMapTiles)
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName:
-                              'et.mediconnect.mediconnect_mobile',
+                      Icon(Icons.map_outlined, size: 20, color: c.text2),
+                      const SizedBox(width: Space.s8),
+                      Expanded(
+                        child: Text(
+                          isAm ? 'የካርታ አካባቢ የለም' : 'No mapped locations',
+                          style: t.titleSmall,
                         ),
-                      MarkerLayer(
-                        markers: visibleFacilities
-                            .where((f) =>
-                                f.latitude != null && f.longitude != null)
-                            .map(
-                              (f) {
-                                final active = f.facilityId ==
-                                    selectedMapFac.facilityId;
-                                return Marker(
-                                  point: LatLng(f.latitude!, f.longitude!),
-                                  width: 48,
-                                  height: 48,
-                                  child: Semantics(
-                                    label: f.name,
-                                    button: true,
-                                    selected: active,
-                                    child: IconButton(
-                                      tooltip: f.name,
-                                      onPressed: () => setState(
-                                        () => _mapSelectedFacility = f,
-                                      ),
-                                      icon: Icon(
-                                        active
-                                            ? Icons.location_on
-                                            : Icons.location_on_outlined,
-                                        color: active ? c.brand : c.text1,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            )
-                            .toList(),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: Space.s8),
+                  Text(
+                    isAm
+                        ? 'እነዚህ ሆስፒታሎች እስካሁን የካርታ መጋጠሚያዎች የላቸውም። አድራሻ፣ አገልግሎቶች እና ርቀትን ለማነፃፀር ዝርዝሩን ይጠቀሙ።'
+                        : 'These hospitals do not have map coordinates yet. Use the '
+                              'list to compare address, services, and distance.',
+                    style: t.bodyMedium?.copyWith(color: c.text2),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _showMap = false),
+                    icon: const Icon(Icons.view_list_outlined),
+                    label: Text(
+                      isAm ? 'ወደ ዝርዝር እይታ ቀይር' : 'Switch to list view',
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s12),
+                child: AspectRatio(
+                  aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
+                  child: ClipRRect(
+                    borderRadius: Radii.md,
+                    child: FlutterMap(
+                      options: MapOptions(
+                        initialCenter: LatLng(
+                          selectedMapFac.latitude ?? 9.0205,
+                          selectedMapFac.longitude ?? 38.7495,
+                        ),
+                        initialZoom: 12.5,
+                      ),
+                      children: [
+                        if (widget.enableMapTiles)
+                          TileLayer(
+                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            userAgentPackageName:
+                                'et.mediconnect.mediconnect_mobile',
+                          ),
+                        MarkerLayer(
+                          markers: mapped.map((f) {
+                            final active =
+                                f.facilityId == selectedMapFac.facilityId;
+                            return Marker(
+                              point: LatLng(f.latitude!, f.longitude!),
+                              width: 48,
+                              height: 48,
+                              child: Semantics(
+                                label: f.name,
+                                button: true,
+                                selected: active,
+                                child: IconButton(
+                                  tooltip: f.name,
+                                  onPressed: () =>
+                                      setState(() => _mapSelectedFacility = f),
+                                  icon: Icon(
+                                    active
+                                        ? Icons.location_on
+                                        : Icons.location_on_outlined,
+                                    color: active ? c.brand : c.text1,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          if (mapped.isNotEmpty) ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              isAm ? 'ምሳሌያዊ የካርታ ቅድመ እይታ። ሆስፒታልን ለማየት ምልክት ይንኩ።' : 'Illustrative map preview. Tap a marker to preview a hospital.',
+              textAlign: TextAlign.center,
+              style: t.bodySmall?.copyWith(color: c.text2),
+            ),
+          ],
           const SizedBox(height: Space.s12),
           AnimatedSwitcher(
             duration: AppMotion.fast,
@@ -451,11 +645,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.verified_outlined,
-                          size: 20,
-                          color: c.brand,
-                        ),
+                        Icon(Icons.verified_outlined, size: 20, color: c.brand),
                         const SizedBox(width: Space.s8),
                         Expanded(
                           child: Text(
@@ -465,17 +655,18 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         ),
                         Semantics(
                           label: isSelectedBookmarked
-                              ? 'Remove bookmark'
-                              : 'Save bookmark',
+                              ? (isAm ? 'ምልክት አስወግድ' : 'Remove bookmark')
+                              : (isAm ? 'ምልክት አስቀምጥ' : 'Save bookmark'),
                           button: true,
                           child: IconButton(
                             tooltip: isSelectedBookmarked
-                                ? 'Remove bookmark'
-                                : 'Save bookmark',
+                                ? (isAm ? 'ምልክት አስወግድ' : 'Remove bookmark')
+                                : (isAm ? 'ምልክት አስቀምጥ' : 'Save bookmark'),
                             onPressed: () => setState(() {
                               if (isSelectedBookmarked) {
-                                _bookmarkedIds
-                                    .remove(selectedMapFac.facilityId);
+                                _bookmarkedIds.remove(
+                                  selectedMapFac.facilityId,
+                                );
                               } else {
                                 _bookmarkedIds.add(selectedMapFac.facilityId);
                               }
@@ -515,21 +706,46 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                             ),
                           ],
                         ),
+                        if (selectedMapFac.distanceKm != null)
+                          Text(
+                            isAm
+                                ? '${selectedMapFac.distanceKm!.toStringAsFixed(1)} ኪሜ ከመዝገብ'
+                                : '${selectedMapFac.distanceKm!.toStringAsFixed(1)} km from record',
+                            style: t.bodySmall?.copyWith(color: c.text2),
+                          ),
                         Text(
                           selectedMapFac.approvalPolicy == 'AUTO_CONFIRM'
-                              ? 'Instant confirm'
-                              : 'Staff review',
+                              ? (isAm ? 'ወዲያውኑ የተረጋገጠ' : 'Instant confirm')
+                              : (isAm ? 'የሰራተኛ ግምገማ' : 'Staff review'),
                           style: t.bodySmall?.copyWith(color: c.text2),
                         ),
                       ],
                     ),
+                    if (selectedMapFac.services != null &&
+                        selectedMapFac.services!.isNotEmpty) ...[
+                      const SizedBox(height: Space.s8),
+                      Text(
+                        '${isAm ? 'አገልግሎቶች' : 'Services'}: ${selectedMapFac.services}',
+                        style: t.bodySmall?.copyWith(color: c.text2),
+                      ),
+                    ],
                     const SizedBox(height: Space.s12),
-                    FilledButton(
-                      onPressed: () => context
-                          .read<DiscoveryBloc>()
-                          .add(DiscoveryDoctorsRequested(
-                              facility: selectedMapFac)),
-                      child: Text(isAm ? 'ዶክተሮችን ይመልከቱ' : 'View doctors'),
+                    Wrap(
+                      spacing: Space.s8,
+                      runSpacing: Space.s8,
+                      children: [
+                        FilledButton(
+                          onPressed: () => context.read<DiscoveryBloc>().add(
+                            DiscoveryDoctorsRequested(facility: selectedMapFac),
+                          ),
+                          child: Text(isAm ? 'ዶክተሮችን ይመልከቱ' : 'View details'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _openDirections(selectedMapFac),
+                          icon: const Icon(Icons.directions),
+                          label: Text(isAm ? 'አቅጣጫዎች' : 'Directions'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -546,19 +762,30 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: Space.s12),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  isAm
-                      ? '${visibleFacilities.length} ተቋማት ተገኝተዋል'
-                      : '${visibleFacilities.length} facilities found',
-                  style: t.titleSmall,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isAm ? 'በአቅራቢያ ያሉ ሆስፒታሎች' : 'Nearby hospitals',
+                      style: t.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    isAm ? 'የተረጋገጡ' : 'Verified',
+                    style: t.bodySmall?.copyWith(color: c.text3),
+                  ),
+                ],
               ),
+              const SizedBox(height: Space.s4),
               Text(
-                isAm ? 'የተረጋገጡ' : 'Verified',
-                style: t.bodySmall?.copyWith(color: c.text3),
+                isAm
+                    ? '${visibleFacilities.length} ተቋማት ተገኝተዋል · ለስክሪን አንባቢ ተስማሚ ዝርዝር እይታ'
+                    : '${visibleFacilities.length} facilities found · '
+                          'screen-reader-friendly list view',
+                style: t.bodySmall?.copyWith(color: c.text2),
               ),
             ],
           ),
@@ -569,9 +796,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             child: _FacilityCard(
               facility: fac,
               isBookmarked: _bookmarkedIds.contains(fac.facilityId),
-              onTap: () => context
-                  .read<DiscoveryBloc>()
-                  .add(DiscoveryDoctorsRequested(facility: fac)),
+              isAm: isAm,
+              onTap: () => context.read<DiscoveryBloc>().add(
+                DiscoveryDoctorsRequested(facility: fac),
+              ),
+              onDirections: () => _openDirections(fac),
               onToggleBookmark: () => setState(() {
                 if (_bookmarkedIds.contains(fac.facilityId)) {
                   _bookmarkedIds.remove(fac.facilityId);
@@ -590,13 +819,17 @@ class _FacilityCard extends StatelessWidget {
   const _FacilityCard({
     required this.facility,
     required this.isBookmarked,
+    required this.isAm,
     required this.onTap,
+    required this.onDirections,
     required this.onToggleBookmark,
   });
 
   final FacilitySummary facility;
   final bool isBookmarked;
+  final bool isAm;
   final VoidCallback onTap;
+  final VoidCallback onDirections;
   final VoidCallback onToggleBookmark;
 
   @override
@@ -637,10 +870,7 @@ class _FacilityCard extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                facility.name,
-                                style: t.titleMedium,
-                              ),
+                              child: Text(facility.name, style: t.titleMedium),
                             ),
                             const SizedBox(width: Space.s8),
                             const Icon(Icons.star_outline, size: 16),
@@ -672,18 +902,56 @@ class _FacilityCard extends StatelessWidget {
                         ),
                         const SizedBox(height: Space.s4),
                         Text(
-                          '${facility.facilityType} · ${facility.approvalPolicy == 'AUTO_CONFIRM' ? 'Instant confirm' : 'Doctor review'}',
+                          isAm
+                              ? '${facility.facilityType} · ${facility.approvalPolicy == 'AUTO_CONFIRM' ? 'ወዲያውኑ የተረጋገጠ' : 'የዶክተር ግምገማ'}'
+                              : '${facility.facilityType} · ${facility.approvalPolicy == 'AUTO_CONFIRM' ? 'Instant confirm' : 'Doctor review'}',
                           style: t.labelSmall?.copyWith(color: c.text3),
                         ),
+                        if (facility.distanceKm != null) ...[
+                          const SizedBox(height: Space.s4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.near_me_outlined,
+                                size: 16,
+                                color: c.text2,
+                              ),
+                              const SizedBox(width: Space.s4),
+                              Expanded(
+                                child: Text(
+                                  isAm
+                                      ? '${facility.distanceKm!.toStringAsFixed(1)} ኪሜ ርቀት · ከተቋሙ መዝገብ'
+                                      : '${facility.distanceKm!.toStringAsFixed(1)} km '
+                                            'away · from facility record',
+                                  style: t.bodySmall?.copyWith(
+                                    color: c.text2,
+                                    fontFeatures: AppType.tabular,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (facility.services != null &&
+                            facility.services!.isNotEmpty) ...[
+                          const SizedBox(height: Space.s4),
+                          Text(
+                            '${isAm ? 'አገልግሎቶች' : 'Services'}: ${facility.services}',
+                            style: t.bodySmall?.copyWith(color: c.text2),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   Semantics(
-                    label: isBookmarked ? 'Remove bookmark' : 'Save bookmark',
+                    label: isBookmarked
+                        ? (isAm ? 'ምልክት አስወግድ' : 'Remove bookmark')
+                        : (isAm ? 'ምልክት አስቀምጥ' : 'Save bookmark'),
                     button: true,
                     child: IconButton(
-                      tooltip:
-                          isBookmarked ? 'Remove bookmark' : 'Save bookmark',
+                      tooltip: isBookmarked
+                          ? (isAm ? 'ምልክት አስወግድ' : 'Remove bookmark')
+                          : (isAm ? 'ምልክት አስቀምጥ' : 'Save bookmark'),
                       onPressed: onToggleBookmark,
                       icon: Icon(
                         isBookmarked ? Icons.bookmark : Icons.bookmark_outline,
@@ -694,9 +962,20 @@ class _FacilityCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: Space.s12),
-              FilledButton(
-                onPressed: onTap,
-                child: const Text('View doctors'),
+              Wrap(
+                spacing: Space.s8,
+                runSpacing: Space.s8,
+                children: [
+                  FilledButton(
+                    onPressed: onTap,
+                    child: Text(isAm ? 'ዝርዝር ይመልከቱ' : 'View details'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onDirections,
+                    icon: const Icon(Icons.directions),
+                    label: Text(isAm ? 'አቅጣጫዎች' : 'Directions'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -712,6 +991,7 @@ class _SelectedFacilityDoctors extends StatelessWidget {
     required this.facility,
     required this.doctors,
     required this.isAm,
+    required this.enableMapTiles,
     required this.onBack,
     required this.onSelectDoctor,
   });
@@ -719,6 +999,7 @@ class _SelectedFacilityDoctors extends StatelessWidget {
   final FacilitySummary facility;
   final List<DoctorSummary> doctors;
   final bool isAm;
+  final bool enableMapTiles;
   final VoidCallback onBack;
   final void Function(DoctorSummary) onSelectDoctor;
 
@@ -743,9 +1024,7 @@ class _SelectedFacilityDoctors extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(facility.name, style: t.titleLarge),
-                  ),
+                  Expanded(child: Text(facility.name, style: t.titleLarge)),
                   const SizedBox(width: Space.s8),
                   const StitchStatusBadge(
                     label: 'Verified',
@@ -778,8 +1057,8 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                   ),
                   Text(
                     facility.approvalPolicy == 'AUTO_CONFIRM'
-                        ? 'Instant confirm'
-                        : 'Doctor review',
+                        ? (isAm ? 'ወዲያውኑ የተረጋገጠ' : 'Instant confirm')
+                        : (isAm ? 'የዶክተር ግምገማ' : 'Doctor review'),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   ),
                 ],
@@ -811,7 +1090,7 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                   facility.services!.isNotEmpty) ...[
                 const SizedBox(height: Space.s8),
                 Text(
-                  'Services: ${facility.services}',
+                  '${isAm ? 'አገልግሎቶች' : 'Services'}: ${facility.services}',
                   style: t.bodySmall?.copyWith(color: c.text2),
                 ),
               ],
@@ -824,6 +1103,12 @@ class _SelectedFacilityDoctors extends StatelessWidget {
               ],
             ],
           ),
+        ),
+        const SizedBox(height: Space.s16),
+        _FacilityLocationCard(
+          facility: facility,
+          enableMapTiles: enableMapTiles,
+          isAm: isAm,
         ),
         const SizedBox(height: Space.s16),
         if (doctors.isEmpty)
@@ -857,10 +1142,8 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                             child: Image.network(
                               doc.profilePictureUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => StitchAvatar(
-                                name: doc.fullName,
-                                size: 48,
-                              ),
+                              errorBuilder: (_, _, _) =>
+                                  StitchAvatar(name: doc.fullName, size: 48),
                             ),
                           )
                         else
@@ -910,6 +1193,203 @@ class _SelectedFacilityDoctors extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _FacilityLocationCard extends StatelessWidget {
+  const _FacilityLocationCard({
+    required this.facility,
+    required this.enableMapTiles,
+    required this.isAm,
+  });
+
+  final FacilitySummary facility;
+  final bool enableMapTiles;
+  final bool isAm;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    final hasPoint = facility.latitude != null && facility.longitude != null;
+
+    return StitchCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.location_on_outlined, size: 20, color: c.text2),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: Text(isAm ? 'አካባቢ' : 'Location', style: t.titleSmall),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s8),
+          Text(
+            '${facility.address}, ${facility.city}'
+            '${facility.subCity != null ? ', ${facility.subCity}' : ''}',
+            style: t.bodyMedium?.copyWith(color: c.text2),
+          ),
+          if (hasPoint) ...[
+            const SizedBox(height: Space.s12),
+            Semantics(
+              label: isAm
+                  ? '${facility.name} የሚያሳይ ካርታ'
+                  : 'Map showing ${facility.name}',
+              child: ClipRRect(
+                borderRadius: Radii.md,
+                child: SizedBox(
+                  height: 160,
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: LatLng(
+                        facility.latitude!,
+                        facility.longitude!,
+                      ),
+                      initialZoom: 14,
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.none,
+                      ),
+                    ),
+                    children: [
+                      if (enableMapTiles)
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName:
+                              'et.mediconnect.mediconnect_mobile',
+                        ),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: LatLng(
+                              facility.latitude!,
+                              facility.longitude!,
+                            ),
+                            width: 48,
+                            height: 48,
+                            child: ExcludeSemantics(
+                              child: Icon(
+                                Icons.location_on,
+                                size: 40,
+                                color: c.brand,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.s12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DirectionsScreen(
+                  facility: facility,
+                  enableMapTiles: enableMapTiles,
+                ),
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
+            icon: const Icon(Icons.directions),
+            label: Text(isAm ? 'አቅጣጫ ያግኙ' : 'Get directions'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationOffPanel extends StatelessWidget {
+  const _LocationOffPanel({
+    required this.isAm,
+    required this.onCitySelected,
+    required this.onRetry,
+    required this.onDismiss,
+  });
+
+  final bool isAm;
+  final ValueChanged<String> onCitySelected;
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+
+    return StitchCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.location_off, size: 20, color: c.text2),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: Text(
+                  isAm ? 'የአካባቢ መዳረሻ ጠፍቷል' : 'Location access off',
+                  style: t.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s8),
+          Text(
+            isAm
+                ? 'የአቅራቢያ ሆስፒታል ፍለጋ የአሁኑን አካባቢዎን መጠቀም አይችልም። ከታች በከተማ ወይም በክልል መፈለግ ይችላሉ፣ ወይም የአካባቢ መዳረሻን እንደገና ይስጡ።'
+                : 'Nearby hospital search cannot use your current location. You can '
+                      'still search hospitals by city or region below, or grant '
+                      'location access again.',
+            style: t.bodyMedium?.copyWith(color: c.text2),
+          ),
+          const SizedBox(height: Space.s12),
+          Text(
+            isAm ? 'በከተማ ወይም በክልል ፈልግ' : 'Search by city or region',
+            style: t.labelLarge?.copyWith(color: c.text2),
+          ),
+          const SizedBox(height: Space.s8),
+          Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            children: [
+              for (final city in const ['Addis Ababa', 'Hawassa', 'Bahir Dar'])
+                OutlinedButton(
+                  onPressed: () => onCitySelected(city),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  child: Text(city),
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.s12),
+          FilledButton.icon(
+            onPressed: onRetry,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
+            icon: const Icon(Icons.my_location),
+            label: Text(
+              isAm ? 'ፈቃዱን እንደገና ስጥ' : 'Try granting permission again',
+            ),
+          ),
+          const SizedBox(height: Space.s4),
+          TextButton(
+            onPressed: onDismiss,
+            child: Text(isAm ? 'ያለ አካባቢ ቀጥል' : 'Continue without location'),
+          ),
+        ],
+      ),
     );
   }
 }

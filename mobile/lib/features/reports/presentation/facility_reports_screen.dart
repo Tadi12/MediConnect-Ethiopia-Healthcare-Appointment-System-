@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -66,8 +67,11 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
     final today = _today;
     switch (_period) {
       case _ReportPeriod.last30Days:
-        return DateTime(today.year, today.month, today.day)
-            .subtract(const Duration(days: 29));
+        return DateTime(
+          today.year,
+          today.month,
+          today.day,
+        ).subtract(const Duration(days: 29));
       case _ReportPeriod.thisQuarter:
         final firstMonth = ((today.month - 1) ~/ 3) * 3 + 1;
         return DateTime(today.year, firstMonth);
@@ -85,9 +89,19 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
       '${date.day.toString().padLeft(2, '0')} ${_month(date.month)} ${date.year}';
 
   String _month(int value) => const [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ][value - 1];
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][value - 1];
 
   Future<void> _load() async {
     setState(() {
@@ -161,13 +175,26 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: Space.s8),
-              Expanded(child: Text(label, style: t.bodySmall?.copyWith(color: c.text2))),
-            ]),
+            Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: Space.s8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: t.bodySmall?.copyWith(color: c.text2),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: Space.s12),
-            Text(value, style: t.headlineSmall?.copyWith(color: color, fontFeatures: AppType.tabular)),
+            Text(
+              value,
+              style: t.headlineSmall?.copyWith(
+                color: color,
+                fontFeatures: AppType.tabular,
+              ),
+            ),
           ],
         ),
       ),
@@ -175,26 +202,31 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   }
 
   Widget _sectionCard({required String title, required Widget child}) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(Space.s20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: Space.s16),
-              child,
-            ],
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(Space.s20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: Space.s16),
+          child,
+        ],
+      ),
+    ),
+  );
 
   Widget _outcomeRow(String label, int count, Color color) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.s8),
-        child: Row(children: [
-          Expanded(child: Text(label)),
-          Text('$count', style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: Space.s8),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        Text(
+          '$count',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
+        ),
+      ],
+    ),
+  );
 
   Widget _departmentList(FacilityReportSummary summary) {
     if (summary.departmentBreakdown.isEmpty) {
@@ -211,17 +243,28 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
             : (item.appointmentCount * 100 / summary.totalBookings).round();
         return Padding(
           padding: const EdgeInsets.only(bottom: Space.s16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              Text('${item.appointmentCount}  ·  $percent%'),
-            ]),
-            const SizedBox(height: Space.s8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(value: fraction, minHeight: 8),
-            ),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text('${item.appointmentCount}  ·  $percent%'),
+                ],
+              ),
+              const SizedBox(height: Space.s8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(value: fraction, minHeight: 8),
+              ),
+            ],
+          ),
         );
       }).toList(),
     );
@@ -243,117 +286,281 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 900;
-      final medium = constraints.maxWidth >= 600;
-      final edge = medium ? Space.s24 : Space.s16;
-      final summary = _summary;
-      return SingleChildScrollView(
-        padding: EdgeInsets.all(edge),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1240),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Facility Reports & Analytics', style: t.headlineSmall),
-                  const SizedBox(height: Space.s4),
-                  Text('Appointment volume and visit outcomes for your facility.', style: t.bodyMedium?.copyWith(color: context.colors.text2)),
-                ])),
-                const SizedBox(width: Space.s12),
-                FilledButton.icon(
-                  onPressed: _exporting || summary == null ? null : _exportCsv,
-                  icon: _exporting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.download_outlined),
-                  label: Text(_exporting ? 'Preparing…' : 'Export CSV'),
-                ),
-              ]),
-              if (widget.facilities != null && widget.facilities!.length > 1) ...[
-                const SizedBox(height: Space.s16),
-                DropdownButtonFormField<String>(
-                  initialValue: widget.facilities!.any((f) => f.facilityId == _selectedFacilityId)
-                      ? _selectedFacilityId
-                      : widget.facilities!.first.facilityId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Facility'),
-                  items: widget.facilities!
-                      .map((f) => DropdownMenuItem(value: f.facilityId, child: Text(f.name)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value == null || value == _selectedFacilityId) return;
-                    setState(() => _selectedFacilityId = value);
-                    _load();
-                  },
-                ),
-              ],
-              const SizedBox(height: Space.s20),
-              Wrap(spacing: Space.s8, runSpacing: Space.s8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _periodButton('Last 30 days', _ReportPeriod.last30Days),
-                _periodButton('This quarter', _ReportPeriod.thisQuarter),
-                _periodButton('Year to date', _ReportPeriod.yearToDate),
-                Text('Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}', style: t.bodySmall?.copyWith(color: context.colors.text2)),
-                IconButton(tooltip: 'Refresh report', onPressed: _load, icon: const Icon(Icons.refresh_outlined)),
-              ]),
-              if (_feedback != null) ...[
-                const SizedBox(height: Space.s12),
-                AuthFeedbackBanner(message: _feedback!, isSuccess: _feedbackSuccess),
-              ],
-              const SizedBox(height: Space.s12),
-              if (_loading)
-                const Column(children: [StitchSkeletonCard(height: 112), SizedBox(height: Space.s12), StitchSkeletonCard(height: 112), SizedBox(height: Space.s12), StitchSkeletonCard(height: 180)])
-              else if (summary == null)
-                StitchEmptyState(
-                  icon: Icons.bar_chart_outlined,
-                  title: 'No report data yet',
-                  subtitle: 'Facility appointments will appear here when available.',
-                  actionLabel: 'Retry',
-                  onAction: _load,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 900;
+        final medium = constraints.maxWidth >= 600;
+        final edge = medium ? Space.s24 : Space.s16;
+        final summary = _summary;
+        final headerCopy = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Facility Reports & Analytics', style: t.headlineSmall),
+            const SizedBox(height: Space.s4),
+            Text(
+              'Appointment volume and visit outcomes for your facility.',
+              style: t.bodyMedium?.copyWith(color: context.colors.text2),
+            ),
+          ],
+        );
+        final exportAction = FilledButton.icon(
+          onPressed: _exporting || summary == null ? null : _exportCsv,
+          icon: _exporting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              else ...[
-                GridView.count(
-                  crossAxisCount: wide ? 4 : medium ? 2 : 1,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: Space.s12,
-                  crossAxisSpacing: Space.s12,
-                  childAspectRatio: wide ? 2.6 : medium ? 2.7 : 3.8,
-                  children: [
-                    _metricCard(context, label: 'Total appointments', value: '${summary.totalBookings}', icon: Icons.event_available_outlined, color: context.colors.brand),
-                    _metricCard(context, label: 'Approval rate', value: '${summary.approvalRatePct.toStringAsFixed(1)}%', icon: Icons.task_alt_outlined, color: context.colors.secondary),
-                    _metricCard(context, label: 'Check-in rate', value: '${summary.checkInRatePct.toStringAsFixed(1)}%', icon: Icons.how_to_reg_outlined, color: context.colors.brandNavy),
-                    _metricCard(context, label: 'No-show rate', value: '${summary.noShowRatePct.toStringAsFixed(1)}%', icon: Icons.event_busy_outlined, color: context.colors.warning),
+              : const Icon(Icons.download_outlined),
+          label: Text(_exporting ? 'Preparing…' : 'Export CSV'),
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(edge),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1240),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (constraints.maxWidth < 520) ...[
+                    headerCopy,
+                    const SizedBox(height: Space.s12),
+                    Align(alignment: Alignment.centerLeft, child: exportAction),
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: headerCopy),
+                        const SizedBox(width: Space.s12),
+                        exportAction,
+                      ],
+                    ),
+                  if (widget.facilities != null &&
+                      widget.facilities!.length > 1) ...[
+                    const SizedBox(height: Space.s16),
+                    DropdownButtonFormField<String>(
+                      initialValue:
+                          widget.facilities!.any(
+                            (f) => f.facilityId == _selectedFacilityId,
+                          )
+                          ? _selectedFacilityId
+                          : widget.facilities!.first.facilityId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Facility'),
+                      items: widget.facilities!
+                          .map(
+                            (f) => DropdownMenuItem(
+                              value: f.facilityId,
+                              child: Text(f.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null || value == _selectedFacilityId)
+                          return;
+                        setState(() => _selectedFacilityId = value);
+                        _load();
+                      },
+                    ),
                   ],
-                ),
-                const SizedBox(height: Space.s16),
-                if (wide)
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 7, child: _sectionCard(title: 'Appointments by department', child: _departmentList(summary))),
-                    const SizedBox(width: Space.s16),
-                    Expanded(flex: 5, child: _sectionCard(title: 'Visit outcomes', child: Column(children: [
-                      _outcomeRow('Completed consultations', summary.completedCount, context.colors.success),
-                      _outcomeRow('Confirmed / checked in', summary.confirmedCount, context.colors.brand),
-                      _outcomeRow('Cancelled', summary.cancelledCount, context.colors.text2),
-                      _outcomeRow('No-show', summary.missedCount, context.colors.warning),
-                    ]))),
-                  ])
-                else ...[
-                  _sectionCard(title: 'Appointments by department', child: _departmentList(summary)),
+                  const SizedBox(height: Space.s20),
+                  Wrap(
+                    spacing: Space.s8,
+                    runSpacing: Space.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _periodButton('Last 30 days', _ReportPeriod.last30Days),
+                      _periodButton('This quarter', _ReportPeriod.thisQuarter),
+                      _periodButton('Year to date', _ReportPeriod.yearToDate),
+                      Text(
+                        'Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}',
+                        style: t.bodySmall?.copyWith(
+                          color: context.colors.text2,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh report',
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh_outlined),
+                      ),
+                    ],
+                  ),
+                  if (_feedback != null) ...[
+                    const SizedBox(height: Space.s12),
+                    AuthFeedbackBanner(
+                      message: _feedback!,
+                      isSuccess: _feedbackSuccess,
+                    ),
+                  ],
                   const SizedBox(height: Space.s12),
-                  _sectionCard(title: 'Visit outcomes', child: Column(children: [
-                    _outcomeRow('Completed consultations', summary.completedCount, context.colors.success),
-                    _outcomeRow('Confirmed / checked in', summary.confirmedCount, context.colors.brand),
-                    _outcomeRow('Cancelled', summary.cancelledCount, context.colors.text2),
-                    _outcomeRow('No-show', summary.missedCount, context.colors.warning),
-                  ])),
+                  if (_loading)
+                    const Column(
+                      children: [
+                        StitchSkeletonCard(height: 112),
+                        SizedBox(height: Space.s12),
+                        StitchSkeletonCard(height: 112),
+                        SizedBox(height: Space.s12),
+                        StitchSkeletonCard(height: 180),
+                      ],
+                    )
+                  else if (summary == null)
+                    StitchEmptyState(
+                      icon: Icons.bar_chart_outlined,
+                      title: 'No report data yet',
+                      subtitle: 'Facility appointments will appear here when available.',
+                      actionLabel: 'Retry',
+                      onAction: _load,
+                    )
+                  else ...[
+                    LayoutBuilder(
+                      builder: (context, gridConstraints) {
+                        final columns = wide
+                            ? 4
+                            : medium
+                            ? 2
+                            : 1;
+                        final cardWidth =
+                            (gridConstraints.maxWidth -
+                                Space.s12 * (columns - 1)) /
+                            columns;
+                        return Wrap(
+                          spacing: Space.s12,
+                          runSpacing: Space.s12,
+                          children: [
+                            for (final card in [
+                              _metricCard(
+                                context,
+                                label: 'Total appointments',
+                                value: '${summary.totalBookings}',
+                                icon: Icons.event_available_outlined,
+                                color: context.colors.brand,
+                              ),
+                              _metricCard(
+                                context,
+                                label: 'Approval rate',
+                                value:
+                                    '${summary.approvalRatePct.toStringAsFixed(1)}%',
+                                icon: Icons.task_alt_outlined,
+                                color: context.colors.secondary,
+                              ),
+                              _metricCard(
+                                context,
+                                label: 'Check-in rate',
+                                value:
+                                    '${summary.checkInRatePct.toStringAsFixed(1)}%',
+                                icon: Icons.how_to_reg_outlined,
+                                color: context.colors.brandNavy,
+                              ),
+                              _metricCard(
+                                context,
+                                label: 'No-show rate',
+                                value:
+                                    '${summary.noShowRatePct.toStringAsFixed(1)}%',
+                                icon: Icons.event_busy_outlined,
+                                color: context.colors.warning,
+                              ),
+                            ])
+                              SizedBox(width: cardWidth, child: card),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: Space.s16),
+                    if (wide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 7,
+                            child: _sectionCard(
+                              title: 'Appointments by department',
+                              child: _departmentList(summary),
+                            ),
+                          ),
+                          const SizedBox(width: Space.s16),
+                          Expanded(
+                            flex: 5,
+                            child: _sectionCard(
+                              title: 'Visit outcomes',
+                              child: Column(
+                                children: [
+                                  _outcomeRow(
+                                    'Completed consultations',
+                                    summary.completedCount,
+                                    context.colors.success,
+                                  ),
+                                  _outcomeRow(
+                                    'Confirmed / checked in',
+                                    summary.confirmedCount,
+                                    context.colors.brand,
+                                  ),
+                                  _outcomeRow(
+                                    'Cancelled',
+                                    summary.cancelledCount,
+                                    context.colors.text2,
+                                  ),
+                                  _outcomeRow(
+                                    'No-show',
+                                    summary.missedCount,
+                                    context.colors.warning,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      _sectionCard(
+                        title: 'Appointments by department',
+                        child: _departmentList(summary),
+                      ),
+                      const SizedBox(height: Space.s12),
+                      _sectionCard(
+                        title: 'Visit outcomes',
+                        child: Column(
+                          children: [
+                            _outcomeRow(
+                              'Completed consultations',
+                              summary.completedCount,
+                              context.colors.success,
+                            ),
+                            _outcomeRow(
+                              'Confirmed / checked in',
+                              summary.confirmedCount,
+                              context.colors.brand,
+                            ),
+                            _outcomeRow(
+                              'Cancelled',
+                              summary.cancelledCount,
+                              context.colors.text2,
+                            ),
+                            _outcomeRow(
+                              'No-show',
+                              summary.missedCount,
+                              context.colors.warning,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: Space.s16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'CSV export is copied to your clipboard for pasting into a spreadsheet.',
+                        style: t.bodySmall?.copyWith(
+                          color: context.colors.text2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-                const SizedBox(height: Space.s16),
-                Align(alignment: Alignment.centerLeft, child: Text('CSV export is copied to your clipboard for pasting into a spreadsheet.', style: t.bodySmall?.copyWith(color: context.colors.text2))),
-              ],
-            ]),
+              ),
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }

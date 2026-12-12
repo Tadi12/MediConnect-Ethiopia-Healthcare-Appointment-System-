@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/design/theme.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
 import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
@@ -13,28 +15,30 @@ import 'package:qr_flutter/qr_flutter.dart';
 class _FakeDiscoveryApi implements DiscoveryGateway {
   @override
   Future<List<FacilitySummary>> listFacilities({String? query}) async => const [
-        FacilitySummary(
-          facilityId: 'f1',
-          name: 'St. Paul Hospital',
-          facilityType: 'Public Hospital',
-          city: 'Addis Ababa',
-          address: 'Gullele',
-          approvalPolicy: 'AUTO_CONFIRM',
-          averageRating: 4.5,
-        ),
-      ];
+    FacilitySummary(
+      facilityId: 'f1',
+      name: 'St. Paul Hospital',
+      facilityType: 'Public Hospital',
+      city: 'Addis Ababa',
+      address: 'Gullele',
+      approvalPolicy: 'AUTO_CONFIRM',
+      averageRating: 4.5,
+    ),
+  ];
 
   @override
-  Future<List<DoctorSummary>> listDoctors({String? facilityId, String? query}) async =>
-      const [
-        DoctorSummary(
-          doctorId: 'd1',
-          facilityId: 'f1',
-          fullName: 'Dr. Dawit Bekele',
-          consultationFeeEtb: 400,
-          spokenLanguages: 'English, Amharic',
-        ),
-      ];
+  Future<List<DoctorSummary>> listDoctors({
+    String? facilityId,
+    String? query,
+  }) async => const [
+    DoctorSummary(
+      doctorId: 'd1',
+      facilityId: 'f1',
+      fullName: 'Dr. Dawit Bekele',
+      consultationFeeEtb: 400,
+      spokenLanguages: 'English, Amharic',
+    ),
+  ];
 }
 
 class _FakeBookingApi implements BookingGateway {
@@ -73,32 +77,34 @@ class _FakeBookingApi implements BookingGateway {
     required String accessToken,
     required String doctorId,
     required String dateYmd,
-  }) async =>
-      const [];
+  }) async => const [];
 
   @override
-  Future<List<AppointmentItem>> getMyAppointments({required String accessToken}) async =>
-      const [
-        AppointmentItem(
-          appointmentId: 'a1',
-          referenceCode: 'MC-11112222',
-          doctorId: 'd1',
-          facilityId: 'f1',
-          appointmentDate: '2026-12-09',
-          startTime: '10:00',
-          endTime: '10:30',
-          status: 'Confirmed',
-          qrTokenHash: 'hmac_abc',
-        ),
-      ];
+  Future<List<AppointmentItem>> getMyAppointments({
+    required String accessToken,
+  }) async => const [
+    AppointmentItem(
+      appointmentId: 'a1',
+      referenceCode: 'MC-11112222',
+      doctorId: 'd1',
+      facilityId: 'f1',
+      appointmentDate: '2026-12-09',
+      startTime: '10:00',
+      endTime: '10:30',
+      status: 'Confirmed',
+      qrTokenHash: 'hmac_abc',
+    ),
+  ];
 
   @override
-  Future<List<AppointmentItem>> getStaffQueue({required String accessToken}) async =>
-      const [];
+  Future<List<AppointmentItem>> getStaffQueue({
+    required String accessToken,
+  }) async => const [];
 
   @override
-  Future<List<AppointmentItem>> getDoctorQueue({required String accessToken}) async =>
-      const [];
+  Future<List<AppointmentItem>> getDoctorQueue({
+    required String accessToken,
+  }) async => const [];
 
   @override
   Future<AppointmentItem> updateStatus({
@@ -108,16 +114,14 @@ class _FakeBookingApi implements BookingGateway {
     String? rejectionReason,
     String? consultationSummary,
     String? followUpRecommendation,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<AppointmentItem> rescheduleAppointment({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<void> submitReview({
@@ -149,34 +153,46 @@ void main() {
     bloc.add(const BookingLoadMyRequested('token'));
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(bloc.state, isA<BookingLoaded>());
-    expect((bloc.state as BookingLoaded).appointments.first.status, 'Confirmed');
+    expect(
+      (bloc.state as BookingLoaded).appointments.first.status,
+      'Confirmed',
+    );
 
-    bloc.add(const BookingCancelRequested(
-      accessToken: 'token',
-      appointmentId: 'a1',
-    ));
+    bloc.add(
+      const BookingCancelRequested(accessToken: 'token', appointmentId: 'a1'),
+    );
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect((bloc.state as BookingLoaded).appointments.first.status, 'Cancelled');
+    expect(
+      (bloc.state as BookingLoaded).appointments.first.status,
+      'Cancelled',
+    );
     await bloc.close();
   });
 
-  testWidgets('QrTicketScreen renders QrImageView and reference code', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: const QrTicketScreen(
-        appointment: AppointmentItem(
-          appointmentId: 'a1',
-          referenceCode: 'MC-99887766',
-          doctorId: 'd1',
-          facilityId: 'f1',
-          appointmentDate: '2026-12-09',
-          startTime: '10:00',
-          endTime: '10:30',
-          status: 'Confirmed',
-          qrTokenHash: 'hmac_xyz',
+  testWidgets('QrTicketScreen renders QrImageView and reference code', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => AppSettingsCubit(),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const QrTicketScreen(
+            appointment: AppointmentItem(
+              appointmentId: 'a1',
+              referenceCode: 'MC-99887766',
+              doctorId: 'd1',
+              facilityId: 'f1',
+              appointmentDate: '2026-12-09',
+              startTime: '10:00',
+              endTime: '10:30',
+              status: 'Confirmed',
+              qrTokenHash: 'hmac_xyz',
+            ),
+          ),
         ),
       ),
-    ));
+    );
     expect(find.text('MC-99887766'), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
   });

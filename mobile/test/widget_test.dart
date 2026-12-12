@@ -48,12 +48,16 @@ class _NoopAuthGateway implements AuthGateway {
 }
 
 void main() {
-  testWidgets('MediConnectApp renders Sign in screen', (WidgetTester tester) async {
-    await tester.pumpWidget(MediConnectApp(
-      authGateway: _NoopAuthGateway(),
-      tokenStorage: MemoryTokenStorage(),
-    ));
-    expect(find.text('MediConnect Ethiopia'), findsOneWidget);
+  testWidgets('MediConnectApp renders Sign in screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MediConnectApp(
+        authGateway: _NoopAuthGateway(),
+        tokenStorage: MemoryTokenStorage(),
+      ),
+    );
+    expect(find.text('MediConnect'), findsOneWidget);
     expect(find.text('Sign in'), findsAtLeastNWidgets(1));
   });
 }

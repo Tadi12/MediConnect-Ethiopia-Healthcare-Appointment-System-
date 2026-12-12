@@ -48,6 +48,9 @@ dependencies:
 
   material_ui: any
   curved_navigation_bar: ^1.0.6
+  shared_preferences: ^2.5.6
+  geolocator: ^14.0.2
+  speech_to_text: ^7.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

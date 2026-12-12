@@ -415,7 +415,7 @@ class _AppointmentRequestCard extends StatelessWidget {
                   ],
                 ),
               ),
-              StitchStatusBadge.forStatus(appointment.status),
+              Flexible(child: StitchStatusBadge.forStatus(appointment.status)),
             ],
           ),
           const SizedBox(height: Space.s16),
@@ -436,19 +436,21 @@ class _AppointmentRequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.s8),
-          Row(
+          Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(
                 Icons.confirmation_number_outlined,
                 size: 18,
                 color: colors.text3,
               ),
-              const SizedBox(width: Space.s8),
               Text(
                 'Reference ID ',
                 style: text.bodySmall?.copyWith(color: colors.text2),
               ),
-              Flexible(child: StitchMonoBadge(text: appointment.referenceCode)),
+              StitchMonoBadge(text: appointment.referenceCode),
             ],
           ),
           if (appointment.reasonForVisit?.trim().isNotEmpty == true) ...[

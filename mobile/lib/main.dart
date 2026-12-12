@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'core/l10n/app_strings.dart';
+import 'core/services/app_services.dart';
+import 'core/services/location_service.dart';
+import 'core/services/voice_input_service.dart';
+import 'core/storage/app_settings_storage.dart';
 import 'core/storage/secure_token_storage.dart';
 import 'design/theme.dart';
 import 'features/auth/data/auth_api_client.dart';
@@ -16,38 +21,69 @@ void main() {
 }
 
 class MediConnectApp extends StatelessWidget {
-  const MediConnectApp({
-    super.key,
-    this.authGateway,
-    this.tokenStorage,
-  });
+  const MediConnectApp({super.key, this.authGateway, this.tokenStorage});
 
   final AuthGateway? authGateway;
   final TokenStorage? tokenStorage;
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => AppSettingsCubit()),
-        BlocProvider(
-          create: (_) => AuthBloc(
-            api: authGateway ?? AuthApiClient(),
-            tokenStorage: tokenStorage ?? SecureTokenStorage(),
+    return AppServices(
+      voiceInput: SpeechToTextVoiceInputService(),
+      location: GeolocatorLocationService(),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => AppSettingsCubit(
+              storage: SharedPreferencesAppSettingsStorage(),
+            ),
           ),
+          BlocProvider(
+            create: (_) => AuthBloc(
+              api: authGateway ?? AuthApiClient(),
+              tokenStorage: tokenStorage ?? SecureTokenStorage(),
+            ),
+          ),
+        ],
+        child: BlocBuilder<AppSettingsCubit, AppSettingsState>(
+          builder: (context, settings) {
+            return MaterialApp(
+              title: 'MediConnect Ethiopia',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.withAccessibility(
+                settings.contrastMode == ContrastMode.highContrastLight
+                    ? AppTheme.highContrastLight
+                    : settings.contrastMode == ContrastMode.highContrastDark
+                    ? AppTheme.highContrastDark
+                    : AppTheme.light,
+                largeTouchTargets: settings.largeTouchTargets,
+                reduceAnimations: settings.reduceAnimations,
+              ),
+              darkTheme: AppTheme.withAccessibility(
+                settings.contrastMode == ContrastMode.highContrastLight
+                    ? AppTheme.highContrastLight
+                    : settings.contrastMode == ContrastMode.highContrastDark
+                    ? AppTheme.highContrastDark
+                    : AppTheme.dark,
+                largeTouchTargets: settings.largeTouchTargets,
+                reduceAnimations: settings.reduceAnimations,
+              ),
+              themeMode: settings.contrastMode == ContrastMode.highContrastLight
+                  ? ThemeMode.light
+                  : settings.contrastMode == ContrastMode.highContrastDark
+                  ? ThemeMode.dark
+                  : settings.themeMode,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(settings.textScale),
+                  disableAnimations: settings.reduceAnimations,
+                ),
+                child: child ?? const SizedBox.shrink(),
+              ),
+              home: const _AuthGate(),
+            );
+          },
         ),
-      ],
-      child: BlocBuilder<AppSettingsCubit, AppSettingsState>(
-        builder: (context, settings) {
-          return MaterialApp(
-            title: 'MediConnect Ethiopia',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: settings.themeMode,
-            home: const _AuthGate(),
-          );
-        },
       ),
     );
   }
@@ -72,10 +108,7 @@ class _AuthGateState extends State<_AuthGate> {
           return HomeShellScreen(session: state.session);
         }
         if (state is AuthOtpPending) {
-          return OtpVerifyScreen(
-            email: state.email,
-            feedback: state.feedback,
-          );
+          return OtpVerifyScreen(email: state.email, feedback: state.feedback);
         }
         if (_showForgotPassword) {
           return ForgotPasswordScreen(
