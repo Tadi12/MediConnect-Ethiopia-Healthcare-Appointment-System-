@@ -17,6 +17,7 @@ export interface FacilityRecord {
   phone: string | null;
   operatingHours: string | null;
   logoUrl?: string | null;
+  coverImageUrl?: string | null;
   about?: string | null;
   email?: string | null;
   services?: string | null;
@@ -86,6 +87,7 @@ export interface FacilityRepository {
     phone?: string;
     operatingHours?: string;
     logoUrl?: string;
+    coverImageUrl?: string;
     about?: string;
     email?: string;
     services?: string;
@@ -107,6 +109,7 @@ export interface FacilityRepository {
       phone?: string | null;
       operatingHours?: string | null;
       logoUrl?: string | null;
+      coverImageUrl?: string | null;
       about?: string | null;
       email?: string | null;
       services?: string | null;
@@ -127,6 +130,7 @@ export interface FacilityRepository {
     phone?: string;
     operatingHours?: string;
     logoUrl?: string;
+    coverImageUrl?: string;
     about?: string;
     email?: string;
     services?: string;
@@ -202,6 +206,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
       phone: row.phone ? String(row.phone) : null,
       operatingHours: row.operating_hours ? String(row.operating_hours) : null,
       logoUrl: row.logo_url ? String(row.logo_url) : null,
+      coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : null,
       about: row.about ? String(row.about) : null,
       email: row.email ? String(row.email) : null,
       services: row.services ? String(row.services) : null,
@@ -379,14 +384,20 @@ export class PostgresFacilityRepository implements FacilityRepository {
     longitude?: number;
     phone?: string;
     operatingHours?: string;
+    logoUrl?: string;
+    coverImageUrl?: string;
+    about?: string;
+    email?: string;
+    services?: string;
     approvalPolicy?: ApprovalPolicy;
     cancelWindowHours?: number;
   }): Promise<FacilityRecord> {
     const res = await this.pool.query(
       `INSERT INTO healthcare_facilities (
         name, facility_type, region, city, sub_city, address,
-        latitude, longitude, phone, operating_hours, approval_policy, cancel_window_hours
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        latitude, longitude, phone, operating_hours, logo_url, cover_image_url,
+        about, email, services, approval_policy, cancel_window_hours
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
       RETURNING *`,
       [
         input.name,
@@ -399,6 +410,11 @@ export class PostgresFacilityRepository implements FacilityRepository {
         input.longitude ?? null,
         input.phone || null,
         input.operatingHours || null,
+        input.logoUrl || null,
+        input.coverImageUrl || null,
+        input.about || null,
+        input.email || null,
+        input.services || null,
         input.approvalPolicy || 'MANUAL',
         input.cancelWindowHours ?? 2,
       ]
@@ -572,6 +588,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
       phone?: string | null;
       operatingHours?: string | null;
       logoUrl?: string | null;
+      coverImageUrl?: string | null;
       about?: string | null;
       email?: string | null;
       services?: string | null;
@@ -583,14 +600,15 @@ export class PostgresFacilityRepository implements FacilityRepository {
            facility_type = COALESCE($3, facility_type),
            region = COALESCE($4, region),
            city = COALESCE($5, city),
-           sub_city = CASE WHEN $14::boolean THEN $6::text ELSE sub_city END,
+           sub_city = CASE WHEN $15::boolean THEN $6::text ELSE sub_city END,
            address = COALESCE($7, address),
-           phone = CASE WHEN $15::boolean THEN $8::text ELSE phone END,
-           operating_hours = CASE WHEN $16::boolean THEN $9::text ELSE operating_hours END,
-           logo_url = CASE WHEN $17::boolean THEN $10::text ELSE logo_url END,
-           about = CASE WHEN $18::boolean THEN $11::text ELSE about END,
-           email = CASE WHEN $19::boolean THEN $12::text ELSE email END,
-           services = CASE WHEN $20::boolean THEN $13::text ELSE services END,
+           phone = CASE WHEN $16::boolean THEN $8::text ELSE phone END,
+           operating_hours = CASE WHEN $17::boolean THEN $9::text ELSE operating_hours END,
+           logo_url = CASE WHEN $18::boolean THEN $10::text ELSE logo_url END,
+           about = CASE WHEN $19::boolean THEN $11::text ELSE about END,
+           email = CASE WHEN $20::boolean THEN $12::text ELSE email END,
+           services = CASE WHEN $21::boolean THEN $13::text ELSE services END,
+           cover_image_url = CASE WHEN $22::boolean THEN $14::text ELSE cover_image_url END,
            updated_at = NOW()
        WHERE facility_id = $1 AND deleted_at IS NULL
        RETURNING *`,
@@ -608,6 +626,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
         patch.about ?? null,
         patch.email ?? null,
         patch.services ?? null,
+        patch.coverImageUrl ?? null,
         patch.subCity !== undefined,
         patch.phone !== undefined,
         patch.operatingHours !== undefined,
@@ -615,6 +634,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
         patch.about !== undefined,
         patch.email !== undefined,
         patch.services !== undefined,
+        patch.coverImageUrl !== undefined,
       ]
     );
     return res.rowCount ? this.mapFacility(res.rows[0]) : null;
@@ -648,6 +668,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
     phone?: string;
     operatingHours?: string;
     logoUrl?: string;
+    coverImageUrl?: string;
     about?: string;
     email?: string;
     services?: string;
@@ -667,9 +688,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
       const facRes = await client.query(
         `INSERT INTO healthcare_facilities (
           verified_by, name, name_am, efda_license_number, facility_type, region, city, sub_city, address,
-          latitude, longitude, phone, operating_hours, logo_url, about, email, services,
+          latitude, longitude, phone, operating_hours, logo_url, cover_image_url, about, email, services,
           approval_policy, verification_status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'MANUAL', 'VERIFIED')
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'MANUAL', 'VERIFIED')
         RETURNING *`,
         [
           input.verifiedBy ?? null,
@@ -686,6 +707,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
           input.phone ?? null,
           input.operatingHours ?? null,
           input.logoUrl ?? null,
+          input.coverImageUrl ?? null,
           input.about ?? null,
           input.email ?? null,
           input.services ?? null,

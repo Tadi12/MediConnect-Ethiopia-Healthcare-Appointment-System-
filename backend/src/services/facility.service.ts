@@ -169,6 +169,7 @@ export class FacilityService {
     phone?: string;
     operatingHours?: string;
     logoUrl?: string;
+    coverImageUrl?: string;
     about?: string;
     email?: string;
     services?: string;
@@ -225,6 +226,7 @@ export class FacilityService {
       phone?: string | null;
       operatingHours?: string | null;
       logoUrl?: string | null;
+      coverImageUrl?: string | null;
       about?: string | null;
       email?: string | null;
       services?: string | null;

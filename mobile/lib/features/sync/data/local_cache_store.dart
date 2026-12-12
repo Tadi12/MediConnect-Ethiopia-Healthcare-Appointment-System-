@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+
 import '../../booking/domain/booking_models.dart';
 import '../../discovery/domain/discovery_models.dart';
 
@@ -22,22 +24,22 @@ class QueuedSyncItem {
   final int createdAt;
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'action_type': actionType,
-        'payload_json': payloadJson,
-        'status': status,
-        'retry_count': retryCount,
-        'created_at': createdAt,
-      };
+    'id': id,
+    'action_type': actionType,
+    'payload_json': payloadJson,
+    'status': status,
+    'retry_count': retryCount,
+    'created_at': createdAt,
+  };
 
   factory QueuedSyncItem.fromMap(Map<String, dynamic> map) => QueuedSyncItem(
-        id: map['id'] as String,
-        actionType: map['action_type'] as String,
-        payloadJson: map['payload_json'] as String,
-        status: map['status'] as String,
-        retryCount: (map['retry_count'] as num).toInt(),
-        createdAt: (map['created_at'] as num).toInt(),
-      );
+    id: map['id'] as String,
+    actionType: map['action_type'] as String,
+    payloadJson: map['payload_json'] as String,
+    status: map['status'] as String,
+    retryCount: (map['retry_count'] as num).toInt(),
+    createdAt: (map['created_at'] as num).toInt(),
+  );
 }
 
 abstract class LocalCacheStore {
@@ -93,23 +95,21 @@ class SqliteLocalCacheStore implements LocalCacheStore {
     final db = await _getDb();
     final batch = db.batch();
     for (final f in facilities) {
-      batch.insert(
-        'facilities_cache',
-        {
-          'facility_id': f.facilityId,
-          'payload_json': jsonEncode({
-            'facilityId': f.facilityId,
-            'name': f.name,
-            'facilityType': f.facilityType,
-            'city': f.city,
-            'subCity': f.subCity,
-            'address': f.address,
-            'approvalPolicy': f.approvalPolicy,
-            'averageRating': f.averageRating,
-          }),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('facilities_cache', {
+        'facility_id': f.facilityId,
+        'payload_json': jsonEncode({
+          'facilityId': f.facilityId,
+          'name': f.name,
+          'facilityType': f.facilityType,
+          'city': f.city,
+          'subCity': f.subCity,
+          'address': f.address,
+          'approvalPolicy': f.approvalPolicy,
+          'averageRating': f.averageRating,
+          'logoUrl': f.logoUrl,
+          'coverImageUrl': f.coverImageUrl,
+        }),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }
@@ -119,8 +119,11 @@ class SqliteLocalCacheStore implements LocalCacheStore {
     final db = await _getDb();
     final rows = await db.query('facilities_cache');
     return rows
-        .map((r) => FacilitySummary.fromJson(
-            jsonDecode(r['payload_json'] as String) as Map<String, dynamic>))
+        .map(
+          (r) => FacilitySummary.fromJson(
+            jsonDecode(r['payload_json'] as String) as Map<String, dynamic>,
+          ),
+        )
         .toList();
   }
 
@@ -129,25 +132,21 @@ class SqliteLocalCacheStore implements LocalCacheStore {
     final db = await _getDb();
     final batch = db.batch();
     for (final a in appointments) {
-      batch.insert(
-        'appointments_cache',
-        {
-          'appointment_id': a.appointmentId,
-          'payload_json': jsonEncode({
-            'appointmentId': a.appointmentId,
-            'referenceCode': a.referenceCode,
-            'doctorId': a.doctorId,
-            'facilityId': a.facilityId,
-            'appointmentDate': a.appointmentDate,
-            'startTime': a.startTime,
-            'endTime': a.endTime,
-            'status': a.status,
-            'qrTokenHash': a.qrTokenHash,
-            'reasonForVisit': a.reasonForVisit,
-          }),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('appointments_cache', {
+        'appointment_id': a.appointmentId,
+        'payload_json': jsonEncode({
+          'appointmentId': a.appointmentId,
+          'referenceCode': a.referenceCode,
+          'doctorId': a.doctorId,
+          'facilityId': a.facilityId,
+          'appointmentDate': a.appointmentDate,
+          'startTime': a.startTime,
+          'endTime': a.endTime,
+          'status': a.status,
+          'qrTokenHash': a.qrTokenHash,
+          'reasonForVisit': a.reasonForVisit,
+        }),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }
@@ -157,8 +156,11 @@ class SqliteLocalCacheStore implements LocalCacheStore {
     final db = await _getDb();
     final rows = await db.query('appointments_cache');
     return rows
-        .map((r) => AppointmentItem.fromJson(
-            jsonDecode(r['payload_json'] as String) as Map<String, dynamic>))
+        .map(
+          (r) => AppointmentItem.fromJson(
+            jsonDecode(r['payload_json'] as String) as Map<String, dynamic>,
+          ),
+        )
         .toList();
   }
 

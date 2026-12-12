@@ -24,6 +24,8 @@ class FacilitySummary extends Equatable {
     this.doctorCount,
     this.nameAmharic,
     this.efdaLicenseNumber,
+    this.logoUrl,
+    this.coverImageUrl,
   });
 
   final String facilityId;
@@ -48,6 +50,8 @@ class FacilitySummary extends Equatable {
   final int? doctorCount;
   final String? nameAmharic;
   final String? efdaLicenseNumber;
+  final String? logoUrl;
+  final String? coverImageUrl;
 
   factory FacilitySummary.fromJson(Map<String, dynamic> json) {
     return FacilitySummary(
@@ -73,30 +77,34 @@ class FacilitySummary extends Equatable {
       doctorCount: (json['doctorCount'] as num?)?.toInt(),
       nameAmharic: json['nameAmharic'] as String?,
       efdaLicenseNumber: json['efdaLicenseNumber'] as String?,
+      logoUrl: json['logoUrl'] as String?,
+      coverImageUrl: json['coverImageUrl'] as String?,
     );
   }
 
   @override
   List<Object?> get props => [
-        facilityId,
-        name,
-        email,
-        facilityType,
-        city,
-        subCity,
-        address,
-        approvalPolicy,
-        averageRating,
-        latitude,
-        longitude,
-        distanceKm,
-        verificationStatus,
-        isActive,
-        region,
-        doctorCount,
-        nameAmharic,
-        efdaLicenseNumber,
-      ];
+    facilityId,
+    name,
+    email,
+    facilityType,
+    city,
+    subCity,
+    address,
+    approvalPolicy,
+    averageRating,
+    latitude,
+    longitude,
+    distanceKm,
+    verificationStatus,
+    isActive,
+    region,
+    doctorCount,
+    nameAmharic,
+    efdaLicenseNumber,
+    logoUrl,
+    coverImageUrl,
+  ];
 }
 
 class DoctorSummary extends Equatable {
@@ -126,14 +134,22 @@ class DoctorSummary extends Equatable {
       facilityId: json['facilityId'] as String,
       fullName: json['fullName'] as String,
       qualification: json['qualification'] as String?,
-      consultationFeeEtb: ((json['consultationFeeEtb'] as num?) ?? 0).toDouble(),
-      spokenLanguages: (json['spokenLanguages'] as String?) ?? 'English, Amharic',
+      consultationFeeEtb: ((json['consultationFeeEtb'] as num?) ?? 0)
+          .toDouble(),
+      spokenLanguages:
+          (json['spokenLanguages'] as String?) ?? 'English, Amharic',
       bio: json['bio'] as String?,
       profilePictureUrl: json['profilePictureUrl'] as String?,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [doctorId, facilityId, fullName, qualification, consultationFeeEtb, spokenLanguages];
+  List<Object?> get props => [
+    doctorId,
+    facilityId,
+    fullName,
+    qualification,
+    consultationFeeEtb,
+    spokenLanguages,
+  ];
 }

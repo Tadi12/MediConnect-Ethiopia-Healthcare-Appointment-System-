@@ -10,4 +10,28 @@ class ApiConfig {
     }
     return 'http://localhost:3000/api/v1';
   }
+
+  /// Resolves a server-relative asset path (for example `/uploads/...`)
+  /// against the API origin. Absolute URLs and data URIs are returned as-is.
+  static String resolveAssetUrl(String? path) {
+    final value = path?.trim() ?? '';
+    if (value.isEmpty) return '';
+    final lower = value.toLowerCase();
+    if (lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('data:')) {
+      return value;
+    }
+    final apiUri = Uri.tryParse(baseUrl);
+    if (apiUri == null || apiUri.scheme.isEmpty || apiUri.host.isEmpty) {
+      return value;
+    }
+    final origin = Uri(
+      scheme: apiUri.scheme,
+      host: apiUri.host,
+      port: apiUri.hasPort ? apiUri.port : null,
+    ).toString();
+    final normalizedPath = value.startsWith('/') ? value : '/$value';
+    return '$origin$normalizedPath';
+  }
 }
