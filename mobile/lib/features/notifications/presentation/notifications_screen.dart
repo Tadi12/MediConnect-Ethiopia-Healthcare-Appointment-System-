@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -44,8 +45,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _error = null;
     });
     try {
-      final items =
-          await widget.api.listNotifications(accessToken: widget.accessToken);
+      final items = await widget.api.listNotifications(
+        accessToken: widget.accessToken,
+      );
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -70,17 +72,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!mounted) return;
       setState(() {
         _items = _items
-            .map((n) => n.notificationId == item.notificationId
-                ? NotificationItem(
-                    notificationId: n.notificationId,
-                    titleEn: n.titleEn,
-                    titleAm: n.titleAm,
-                    bodyEn: n.bodyEn,
-                    bodyAm: n.bodyAm,
-                    isRead: true,
-                    createdAt: n.createdAt,
-                  )
-                : n)
+            .map(
+              (n) => n.notificationId == item.notificationId
+                  ? NotificationItem(
+                      notificationId: n.notificationId,
+                      titleEn: n.titleEn,
+                      titleAm: n.titleAm,
+                      bodyEn: n.bodyEn,
+                      bodyAm: n.bodyAm,
+                      isRead: true,
+                      createdAt: n.createdAt,
+                    )
+                  : n,
+            )
             .toList();
       });
     } catch (_) {}
@@ -140,7 +144,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                     ],
                   ),
-                  const MediConnectThemeToggle(),
                   if (unreadCount > 0)
                     TextButton(
                       onPressed: _markAllRead,
@@ -175,9 +178,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   ChoiceChip(
                     label: Text(
-                      isAm
-                          ? 'ያልተነበቡ ($unreadCount)'
-                          : 'Unread ($unreadCount)',
+                      isAm ? 'ያልተነበቡ ($unreadCount)' : 'Unread ($unreadCount)',
                     ),
                     selected: _unreadOnly,
                     onSelected: (_) => setState(() => _unreadOnly = true),
@@ -217,9 +218,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   actionLabel: isAm ? 'ወደ መነሻ ተመለስ' : 'Return to Home',
                   onAction: () => Navigator.of(context).maybePop(),
                   title: isAm ? 'ምንም ማሳወቂያ የለም' : "You're all caught up",
-                  subtitle: isAm
-                      ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።'
-                      : 'Appointment approvals, reminders, and updates will appear here.',
+                  subtitle: isAm ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።' : 'Appointment approvals, reminders, and updates will appear here.',
                 )
               else
                 ...visible.map((item) {
@@ -227,25 +226,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   final body = isAm ? item.bodyAm : item.bodyEn;
                   final isConfirmed =
                       title.toLowerCase().contains('confirm') ||
-                          title.toLowerCase().contains('approv');
+                      title.toLowerCase().contains('approv');
                   final isPending =
                       title.toLowerCase().contains('request') ||
-                          title.toLowerCase().contains('pending');
+                      title.toLowerCase().contains('pending');
                   final iconBg = isConfirmed
                       ? c.successContainer
                       : isPending
-                          ? c.warningContainer
-                          : c.primaryContainer;
+                      ? c.warningContainer
+                      : c.primaryContainer;
                   final iconFg = isConfirmed
                       ? c.success
                       : isPending
-                          ? c.warning
-                          : c.brand;
+                      ? c.warning
+                      : c.brand;
                   final iconData = isConfirmed
                       ? Icons.check_circle_outline_rounded
                       : isPending
-                          ? Icons.hourglass_top_rounded
-                          : Icons.notifications_outlined;
+                      ? Icons.hourglass_top_rounded
+                      : Icons.notifications_outlined;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: Space.s12),
@@ -272,10 +271,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        title,
-                                        style: t.titleSmall,
-                                      ),
+                                      child: Text(title, style: t.titleSmall),
                                     ),
                                     if (!item.isRead)
                                       Container(

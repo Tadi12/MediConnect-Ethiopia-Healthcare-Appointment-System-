@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/storage/secure_token_storage.dart';
 import '../data/auth_api_client.dart';
 import '../domain/auth_models.dart';
@@ -11,11 +12,16 @@ abstract class AuthEvent extends Equatable {
 }
 
 class AuthLoginRequested extends AuthEvent {
-  const AuthLoginRequested({required this.identifier, required this.password});
+  const AuthLoginRequested({
+    required this.identifier,
+    required this.password,
+    this.rememberMe = true,
+  });
   final String identifier;
   final String password;
+  final bool rememberMe;
   @override
-  List<Object?> get props => [identifier, password];
+  List<Object?> get props => [identifier, password, rememberMe];
 }
 
 class AuthRegisterRequested extends AuthEvent {
@@ -86,10 +92,8 @@ class AuthAuthenticated extends AuthState {
 }
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc({
-    required this.api,
-    required this.tokenStorage,
-  }) : super(const AuthUnauthenticated()) {
+  AuthBloc({required this.api, required this.tokenStorage})
+    : super(const AuthUnauthenticated()) {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
     on<AuthVerifyOtpRequested>(_onVerifyOtp);
@@ -110,10 +114,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         identifier: event.identifier,
         password: event.password,
       );
-      await tokenStorage.saveTokens(
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-      );
+      if (event.rememberMe) {
+        await tokenStorage.saveTokens(
+          accessToken: session.accessToken,
+          refreshToken: session.refreshToken,
+        );
+      } else {
+        await tokenStorage.clearTokens();
+      }
       emit(AuthAuthenticated(session));
     } on AuthApiException catch (e) {
       if (e.code == 'EMAIL_NOT_VERIFIED' && event.identifier.contains('@')) {
@@ -122,9 +130,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         emit(AuthUnauthenticated(message: e.message));
       }
     } catch (_) {
-      emit(const AuthUnauthenticated(
-        message: 'Could not reach the server. Check your connection and try again.',
-      ));
+      emit(
+        const AuthUnauthenticated(
+          message: 'Could not reach the server. Check your connection and try again.',
+        ),
+      );
     }
   }
 
@@ -144,9 +154,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on AuthApiException catch (e) {
       emit(AuthUnauthenticated(message: e.message));
     } catch (_) {
-      emit(const AuthUnauthenticated(
-        message: 'Could not reach the server. Check your connection and try again.',
-      ));
+      emit(
+        const AuthUnauthenticated(
+          message: 'Could not reach the server. Check your connection and try again.',
+        ),
+      );
     }
   }
 
@@ -157,17 +169,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthLoading());
     try {
       await api.verifyOtp(email: event.email, otpCode: event.otpCode);
-      emit(const AuthUnauthenticated(
-        message: 'Email verified. Sign in with your email and password.',
-        isSuccess: true,
-      ));
+      emit(
+        const AuthUnauthenticated(
+          message: 'Email verified. Sign in with your email and password.',
+          isSuccess: true,
+        ),
+      );
     } on AuthApiException catch (e) {
       emit(AuthOtpPending(email: event.email, feedback: e.message));
     } catch (_) {
-      emit(AuthOtpPending(
-        email: event.email,
-        feedback: 'Could not verify code. Check your connection and try again.',
-      ));
+      emit(
+        AuthOtpPending(
+          email: event.email,
+          feedback:
+              'Could not verify code. Check your connection and try again.',
+        ),
+      );
     }
   }
 
@@ -177,10 +194,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     try {
       await api.resendOtp(email: event.email);
-      emit(AuthOtpPending(
-        email: event.email,
-        feedback: 'A new code was sent to your email.',
-      ));
+      emit(
+        AuthOtpPending(
+          email: event.email,
+          feedback: 'A new code was sent to your email.',
+        ),
+      );
     } on AuthApiException catch (e) {
       emit(AuthOtpPending(email: event.email, feedback: e.message));
     }

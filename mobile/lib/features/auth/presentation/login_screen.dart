@@ -1,6 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/storage/login_preferences.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -12,10 +16,12 @@ class LoginScreen extends StatefulWidget {
     super.key,
     required this.onCreateAccount,
     this.onForgotPassword,
+    this.preferences,
   });
 
   final VoidCallback onCreateAccount;
   final VoidCallback? onForgotPassword;
+  final LoginPreferences? preferences;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -28,6 +34,39 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberMe = true;
 
+  late final LoginPreferences _loginPreferences =
+      widget.preferences ?? SharedPreferencesLoginPreferences();
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreRememberedLogin();
+  }
+
+  Future<void> _restoreRememberedLogin() async {
+    final remembered = await _loginPreferences.load();
+    if (!mounted || remembered == null) return;
+    if (_identifierController.text.isNotEmpty) return;
+    setState(() {
+      _identifierController.text = remembered.identifier;
+      _rememberMe = true;
+    });
+  }
+
+  void _setRememberMe(bool value) {
+    setState(() => _rememberMe = value);
+    if (!value) {
+      unawaited(_loginPreferences.clear());
+      return;
+    }
+    final identifier = _identifierController.text.trim();
+    if (identifier.isNotEmpty) {
+      unawaited(
+        _loginPreferences.save(RememberedLogin(identifier: identifier)),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _identifierController.dispose();
@@ -37,10 +76,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    context.read<AuthBloc>().add(AuthLoginRequested(
-          identifier: _identifierController.text.trim(),
-          password: _passwordController.text,
-        ));
+    final identifier = _identifierController.text.trim();
+    if (_rememberMe) {
+      unawaited(
+        _loginPreferences.save(RememberedLogin(identifier: identifier)),
+      );
+    } else {
+      unawaited(_loginPreferences.clear());
+    }
+    context.read<AuthBloc>().add(
+      AuthLoginRequested(
+        identifier: identifier,
+        password: _passwordController.text,
+        rememberMe: _rememberMe,
+      ),
+    );
   }
 
   @override
@@ -73,8 +123,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: 448,
-                    minHeight: (constraints.maxHeight - Space.s40)
-                        .clamp(0.0, double.infinity),
+                    minHeight: (constraints.maxHeight - Space.s40).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
                   ),
                   child: Form(
                     key: _formKey,
@@ -146,9 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: Space.s4),
                             Text(
-                              s.isAm
-                                  ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።'
-                                  : 'Sign in with your phone number or email to continue.',
+                              s.isAm ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።' : 'Sign in with your phone number or email to continue.',
                               style: t.bodyMedium?.copyWith(color: c.text2),
                               textAlign: TextAlign.center,
                             ),
@@ -159,8 +209,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: feedbackMessage != null
                                   ? Padding(
                                       key: ValueKey(feedbackMessage),
-                                      padding:
-                                          const EdgeInsets.only(top: Space.s16),
+                                      padding: const EdgeInsets.only(
+                                        top: Space.s16,
+                                      ),
                                       child: AuthFeedbackBanner(
                                         message: feedbackMessage,
                                         isSuccess: feedbackSuccess,
@@ -189,16 +240,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                       hintText: '+251 911 234 567',
                                       prefixIcon: Icon(Icons.person_outline),
                                     ),
-                                    validator: (v) => (v == null ||
-                                            v.trim().isEmpty)
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
                                         ? 'Enter your email or phone number.'
                                         : null,
                                   ),
                                   const SizedBox(height: Space.s16),
-                                  Text(
-                                    s.passwordLabel,
-                                    style: t.labelMedium,
-                                  ),
+                                  Text(s.passwordLabel, style: t.labelMedium),
                                   const SizedBox(height: Space.s4),
                                   TextFormField(
                                     controller: _passwordController,
@@ -209,8 +257,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       hintText: s.isAm
                                           ? 'የይለፍ ቃልዎን ያስገቡ'
                                           : 'Enter your password',
-                                      prefixIcon:
-                                          const Icon(Icons.lock_outline),
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline,
+                                      ),
                                       suffixIcon: IconButton(
                                         tooltip: _obscurePassword
                                             ? 'Show password'
@@ -240,9 +289,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     children: [
                                       InkWell(
                                         borderRadius: Radii.sm,
-                                        onTap: () => setState(
-                                          () => _rememberMe = !_rememberMe,
-                                        ),
+                                        onTap: () =>
+                                            _setRememberMe(!_rememberMe),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -251,10 +299,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                               height: 24,
                                               child: Checkbox(
                                                 value: _rememberMe,
-                                                onChanged: (v) => setState(
-                                                  () =>
-                                                      _rememberMe = v ?? true,
-                                                ),
+                                                onChanged: (v) =>
+                                                    _setRememberMe(v ?? false),
                                               ),
                                             ),
                                             const SizedBox(width: Space.s8),
@@ -321,8 +367,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               textAlign: TextAlign.center,
                             ),
                             TextButton(
-                              onPressed:
-                                  isLoading ? null : widget.onCreateAccount,
+                              onPressed: isLoading
+                                  ? null
+                                  : widget.onCreateAccount,
                               child: Text(s.register),
                             ),
                           ],
@@ -341,10 +388,7 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class _LanguagePillToggle extends StatelessWidget {
-  const _LanguagePillToggle({
-    required this.language,
-    required this.onChanged,
-  });
+  const _LanguagePillToggle({required this.language, required this.onChanged});
 
   final AppLanguage language;
   final ValueChanged<AppLanguage> onChanged;
