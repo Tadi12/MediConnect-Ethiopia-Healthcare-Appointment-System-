@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/animation/animated_controls.dart';
+import '../../../design/animation/app_motion.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -185,6 +186,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SlotBookingScreen(
+          isReschedule: true,
           showVisitTypeSelector: false,
           facility: FacilitySummary(
             facilityId: appt.facilityId,
@@ -220,7 +222,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
             );
-            Navigator.of(context).pop();
+            if (!mounted) return;
+            setState(() => _selectedIndex = 1);
           },
         ),
       ),
@@ -291,7 +294,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
             );
-            Navigator.of(context).pop();
+            if (!mounted) return;
             setState(() => _selectedIndex = 1);
           },
         ),
@@ -305,6 +308,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
+    // Captured during build (legal dependOn) and handed to route factories
+    // invoked later from tap handlers, which must not look up inherited
+    // widgets themselves.
+    final reduceMotion = appAnimationsDisabled(context);
 
     final discState = _discoveryBloc.state;
     final firstFacilityId =
@@ -326,113 +333,124 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       return ListView(
         padding: const EdgeInsets.all(Space.s16),
         children: [
-          StitchCard(
-            child: Row(
-              children: [
-                StitchAvatar(name: widget.session.user.email, size: 56),
-                const SizedBox(width: Space.s16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.session.user.email, style: t.titleSmall),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        widget.session.user.phoneE164,
-                        style: t.bodySmall?.copyWith(
-                          color: c.text2,
-                          fontFeatures: AppType.tabular,
+          StaggeredEntrance(
+            index: 0,
+            child: StitchCard(
+              child: Row(
+                children: [
+                  StitchAvatar(name: widget.session.user.email, size: 56),
+                  const SizedBox(width: Space.s16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.session.user.email, style: t.titleSmall),
+                        const SizedBox(height: Space.s4),
+                        Text(
+                          widget.session.user.phoneE164,
+                          style: t.bodySmall?.copyWith(
+                            color: c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: Space.s8),
-                      StitchStatusBadge(
-                        label: widget.session.user.role.displayName,
-                        tone: StitchBadgeTone.info,
-                      ),
-                    ],
+                        const SizedBox(height: Space.s8),
+                        StitchStatusBadge(
+                          label: widget.session.user.role.displayName,
+                          tone: StitchBadgeTone.info,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Space.s16),
-          StitchCard(
-            padding: const EdgeInsets.symmetric(vertical: Space.s4),
-            child: Column(
-              children: [
-                if (widget.session.user.role == UserRole.facilityAdmin) ...[
-                  ListTile(
-                    leading: const Icon(Icons.settings_outlined),
-                    title: const Text('Facility profile'),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(
-                            title: const Text('Facility profile'),
-                            actions: const [MediConnectThemeToggle()],
-                          ),
-                          body: SafeArea(
-                            child: FacilitySettingsScreen(
-                              accessToken: widget.session.accessToken,
-                              facilityId: assignedFacilityId,
+          StaggeredEntrance(
+            index: 1,
+            child: StitchCard(
+              padding: const EdgeInsets.symmetric(vertical: Space.s4),
+              child: Column(
+                children: [
+                  if (widget.session.user.role == UserRole.facilityAdmin) ...[
+                    ListTile(
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Facility profile'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        AppPageTransition.route<void>(
+                          reduceMotion: reduceMotion,
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: const Text('Facility profile'),
+                              actions: const [MediConnectThemeToggle()],
+                            ),
+                            body: SafeArea(
+                              child: FacilitySettingsScreen(
+                                accessToken: widget.session.accessToken,
+                                facilityId: assignedFacilityId,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                    const Divider(height: 1),
+                  ],
+                  ListTile(
+                    leading: const Icon(Icons.translate_outlined),
+                    title: Text(s.languageLabel),
+                    trailing: Text(
+                      settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
+                      style: t.labelMedium?.copyWith(color: c.brand),
+                    ),
+                    onTap: () =>
+                        context.read<AppSettingsCubit>().toggleLanguage(),
                   ),
                   const Divider(height: 1),
-                ],
-                ListTile(
-                  leading: const Icon(Icons.translate_outlined),
-                  title: Text(s.languageLabel),
-                  trailing: Text(
-                    settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                    style: t.labelMedium?.copyWith(color: c.brand),
+                  ListTile(
+                    leading: const Icon(Icons.event_outlined),
+                    title: Text(s.calendarLabel),
+                    trailing: Text(
+                      settings.calendar == CalendarPreference.gc
+                          ? 'Gregorian'
+                          : "Ge'ez",
+                      style: t.labelMedium?.copyWith(color: c.brand),
+                    ),
+                    onTap: () =>
+                        context.read<AppSettingsCubit>().toggleCalendar(),
                   ),
-                  onTap: () =>
-                      context.read<AppSettingsCubit>().toggleLanguage(),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.event_outlined),
-                  title: Text(s.calendarLabel),
-                  trailing: Text(
-                    settings.calendar == CalendarPreference.gc
-                        ? 'Gregorian'
-                        : "Ge'ez",
-                    style: t.labelMedium?.copyWith(color: c.brand),
-                  ),
-                  onTap: () =>
-                      context.read<AppSettingsCubit>().toggleCalendar(),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.accessibility_new_outlined),
-                  title: const Text('Accessibility'),
-                  subtitle: const Text('Text, contrast, and voice options'),
-                  trailing: const Icon(Icons.chevron_right_outlined),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AccessibilitySettingsScreen(),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.accessibility_new_outlined),
+                    title: const Text('Accessibility'),
+                    subtitle: const Text('Text, contrast, and voice options'),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => Navigator.of(context).push(
+                      AppPageTransition.route<void>(
+                        reduceMotion: reduceMotion,
+                        builder: (_) => const AccessibilitySettingsScreen(),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Space.s24),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: c.errorContainer,
-              foregroundColor: c.onErrorContainer,
-              side: BorderSide(color: c.danger),
+          StaggeredEntrance(
+            index: 2,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: c.errorContainer,
+                foregroundColor: c.onErrorContainer,
+                side: BorderSide(color: c.danger),
+              ),
+              onPressed: () =>
+                  context.read<AuthBloc>().add(const AuthLogoutRequested()),
+              icon: const Icon(Icons.logout_outlined),
+              label: Text(s.signOut),
             ),
-            onPressed: () =>
-                context.read<AuthBloc>().add(const AuthLogoutRequested()),
-            icon: const Icon(Icons.logout_outlined),
-            label: Text(s.signOut),
           ),
         ],
       );
@@ -624,7 +642,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               ),
             ),
             onOpenTicket: (appt) => Navigator.of(context).push(
-              MaterialPageRoute<void>(
+              AppPageTransition.route<void>(
+                reduceMotion: reduceMotion,
                 builder: (_) => QrTicketScreen(appointment: appt),
               ),
             ),
@@ -661,9 +680,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               ),
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: AppMotion.fast,
+                  duration: appMotionDuration(context, AppMotion.medium),
                   switchInCurve: AppMotion.ease,
                   switchOutCurve: AppMotion.ease,
+                  transitionBuilder: appFadeSlideTransition,
                   layoutBuilder: (currentChild, previousChildren) => Stack(
                     alignment: Alignment.topCenter,
                     fit: StackFit.expand,
@@ -702,7 +722,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                     showUnreadDot: _hasUnreadNotifications,
                     onPressed: () async {
                       await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        AppPageTransition.route<void>(
+                          reduceMotion: reduceMotion,
                           builder: (_) => NotificationsScreen(
                             accessToken: widget.session.accessToken,
                             api: _notificationApi,
@@ -756,29 +777,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ? null
                 : SafeArea(
                     top: false,
-                    child: CurvedNavigationBar(
-                      index: activeIndex,
-                      height: 60,
-                      color: c.surface1,
-                      buttonBackgroundColor: c.brand,
-                      backgroundColor: Colors.transparent,
-                      animationCurve: AppMotion.ease,
-                      animationDuration: AppMotion.medium,
-                      items: [
-                        for (var i = 0; i < destinations.length; i++)
-                          Semantics(
-                            label: destinations[i].label,
-                            button: true,
-                            child: Tooltip(
-                              message: destinations[i].label,
-                              child: IconTheme(
-                                data: IconThemeData(
-                                  color: i == activeIndex ? c.onBrand : c.text2,
-                                  size: 24,
-                                ),
-                                child: destinations[i].icon,
-                              ),
-                            ),
+                    child: AnimatedBottomNavigation(
+                      selectedIndex: activeIndex,
+                      destinations: [
+                        for (final destination in destinations)
+                          AnimatedNavDestination(
+                            icon: destination.icon,
+                            label: destination.label,
                           ),
                       ],
                       onTap: (i) => setState(() => _selectedIndex = i),

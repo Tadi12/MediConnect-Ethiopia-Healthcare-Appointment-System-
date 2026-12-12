@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/l10n/app_strings.dart';
+import '../../../design/animation/animated_states.dart';
+import '../../../design/animation/app_motion.dart';
+import '../../../design/animation/rive_rating_stars.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -26,7 +30,7 @@ class BookingsScreen extends StatefulWidget {
   final VoidCallback? onBrowseFacilities;
   final void Function(AppointmentItem appointment)? onRescheduleAppointment;
   final void Function(AppointmentItem appointment, int rating, String comment)?
-      onSubmitReview;
+  onSubmitReview;
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -48,7 +52,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
   void _openDetailsSheet(BuildContext context, AppointmentItem appt) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    final isConfirmed = appt.status == 'Confirmed' ||
+    final isConfirmed =
+        appt.status == 'Confirmed' ||
         appt.status == 'Checked-In' ||
         appt.status == 'Completed';
 
@@ -58,7 +63,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
       isScrollControlled: true,
       backgroundColor: c.bg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xlValue)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Radii.xlValue),
+        ),
       ),
       builder: (ctx) {
         return DraggableScrollableSheet(
@@ -115,8 +122,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       appt.status == 'Pending'
                           ? 'Your appointment request has been sent to ${appt.doctorName ?? 'the doctor'}. You will receive a notification and QR ticket once reviewed.'
                           : appt.status == 'Confirmed'
-                              ? 'Your appointment is confirmed. Show your QR ticket at the facility reception desk.'
-                              : 'Status: ${appt.status}.',
+                          ? 'Your appointment is confirmed. Show your QR ticket at the facility reception desk.'
+                          : 'Status: ${appt.status}.',
                       style: t.bodyMedium?.copyWith(color: c.text2),
                     ),
                   ],
@@ -128,10 +135,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               StitchCard(
                 child: Row(
                   children: [
-                    StitchAvatar(
-                      name: appt.doctorName ?? 'Doctor',
-                      size: 48,
-                    ),
+                    StitchAvatar(name: appt.doctorName ?? 'Doctor', size: 48),
                     const SizedBox(width: Space.s12),
                     Expanded(
                       child: Column(
@@ -203,16 +207,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       bg: c.successContainer,
                       fg: c.onSuccessContainer,
                       title: 'Request Submitted',
-                      subtitle: 'Sent to ${appt.doctorName ?? 'assigned doctor'}',
+                      subtitle:
+                          'Sent to ${appt.doctorName ?? 'assigned doctor'}',
                     ),
                     const SizedBox(height: Space.s12),
                     _TimelineStep(
                       icon: isConfirmed
                           ? Icons.check_rounded
                           : Icons.schedule_rounded,
-                      bg: isConfirmed
-                          ? c.successContainer
-                          : c.warningContainer,
+                      bg: isConfirmed ? c.successContainer : c.warningContainer,
                       fg: isConfirmed
                           ? c.onSuccessContainer
                           : c.onWarningContainer,
@@ -298,7 +301,6 @@ class _BookingsScreenState extends State<BookingsScreen> {
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final t = Theme.of(ctx).textTheme;
-          final c = ctx.colors;
           return Padding(
             padding: EdgeInsets.fromLTRB(
               Space.s16,
@@ -320,22 +322,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     child: StitchMonoBadge(text: appt.referenceCode),
                   ),
                   const SizedBox(height: Space.s16),
-                  Wrap(
-                    spacing: Space.s4,
-                    children: List.generate(5, (i) {
-                      final star = i + 1;
-                      return IconButton(
-                        tooltip: '$star stars',
-                        onPressed: () =>
-                            setSheetState(() => selectedRating = star),
-                        icon: Icon(
-                          star <= selectedRating
-                              ? Icons.star_outlined
-                              : Icons.star_outline,
-                          color: star <= selectedRating ? c.brand : c.text3,
-                        ),
-                      );
-                    }),
+                  RiveRatingStars(
+                    rating: selectedRating,
+                    onChanged: (value) =>
+                        setSheetState(() => selectedRating = value),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
@@ -464,8 +454,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         isAm
                             ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
                             : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
-                        style: t.bodySmall
-                            ?.copyWith(color: c.onWarningContainer),
+                        style: t.bodySmall?.copyWith(
+                          color: c.onWarningContainer,
+                        ),
                       ),
                     ),
                   ],
@@ -474,9 +465,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ],
             const SizedBox(height: Space.s16),
             AnimatedSwitcher(
-              duration: AppMotion.fast,
+              duration: appMotionDuration(context, AppMotion.medium),
               switchInCurve: AppMotion.ease,
               switchOutCurve: AppMotion.ease,
+              transitionBuilder: appFadeSlideTransition,
               child: _buildStateBody(context, state, isAm, t, c),
             ),
           ],
@@ -496,9 +488,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
       return const Column(
         key: ValueKey('loading'),
         children: [
-          StitchSkeletonCard(),
-          SizedBox(height: Space.s12),
-          StitchSkeletonCard(),
+          SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator()),
+          ),
         ],
       );
     }
@@ -516,9 +513,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     final visible = _statusFilter == 'All'
         ? state.appointments
-        : state.appointments
-            .where((a) => a.status == _statusFilter)
-            .toList();
+        : state.appointments.where((a) => a.status == _statusFilter).toList();
 
     return Column(
       key: ValueKey('loaded-${visible.length}-$_statusFilter'),
@@ -529,43 +524,47 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: Space.s12),
         ],
         if (visible.isEmpty)
-          StitchEmptyState(
+          AnimatedEmptyState(
             icon: state.appointments.isEmpty
                 ? Icons.calendar_today_outlined
                 : Icons.event_busy_outlined,
-            actionLabel:
-                state.appointments.isEmpty ? 'Book Appointment' : null,
-            onAction:
-                state.appointments.isEmpty ? widget.onBookAppointment : null,
-            secondaryActionLabel:
-                state.appointments.isEmpty ? 'Browse Facilities' : null,
-            onSecondaryAction:
-                state.appointments.isEmpty ? widget.onBrowseFacilities : null,
+            asset: 'assets/lottie/empty_status.json',
+            actionLabel: state.appointments.isEmpty ? 'Book Appointment' : null,
+            onAction: state.appointments.isEmpty
+                ? widget.onBookAppointment
+                : null,
+            secondaryActionLabel: state.appointments.isEmpty
+                ? 'Browse Facilities'
+                : null,
+            onSecondaryAction: state.appointments.isEmpty
+                ? widget.onBrowseFacilities
+                : null,
             title: isAm
                 ? 'እስካሁን ምንም ቀጠሮ የለም'
                 : state.appointments.isEmpty
-                    ? 'No appointments yet'
-                    : 'No appointments in this view',
-            subtitle: isAm
-                ? 'ሆስፒታል ወይም ሐኪም በመፈለግ አዲስ ቀጠሮ ይያዙ።'
-                : 'Search for a healthcare facility or doctor to request a new appointment.',
+                ? 'No appointments yet'
+                : 'No appointments in this view',
+            subtitle: isAm ? 'ሆስፒታል ወይም ሐኪም በመፈለግ አዲስ ቀጠሮ ይያዙ።' : 'Search for a healthcare facility or doctor to request a new appointment.',
           )
         else
-          for (final appt in visible)
+          for (var i = 0; i < visible.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.s12),
-              child: _AppointmentCard(
-                appt: appt,
-                isAm: isAm,
-                onTapDetails: () => _openDetailsSheet(context, appt),
-                onOpenTicket: () => widget.onOpenTicket(appt),
-                onCancel: () => widget.onCancelAppointment(appt),
-                onReschedule: widget.onRescheduleAppointment != null
-                    ? () => widget.onRescheduleAppointment!(appt)
-                    : null,
-                onReview: widget.onSubmitReview != null
-                    ? () => _openReviewSheet(context, appt)
-                    : null,
+              child: StaggeredEntrance(
+                index: i,
+                child: _AppointmentCard(
+                  appt: visible[i],
+                  isAm: isAm,
+                  onTapDetails: () => _openDetailsSheet(context, visible[i]),
+                  onOpenTicket: () => widget.onOpenTicket(visible[i]),
+                  onCancel: () => widget.onCancelAppointment(visible[i]),
+                  onReschedule: widget.onRescheduleAppointment != null
+                      ? () => widget.onRescheduleAppointment!(visible[i])
+                      : null,
+                  onReview: widget.onSubmitReview != null
+                      ? () => _openReviewSheet(context, visible[i])
+                      : null,
+                ),
               ),
             ),
       ],
@@ -605,10 +604,7 @@ class _AppointmentCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StitchAvatar(
-                name: appt.doctorName ?? 'Doctor',
-                size: 48,
-              ),
+              StitchAvatar(name: appt.doctorName ?? 'Doctor', size: 48),
               const SizedBox(width: Space.s12),
               Expanded(
                 child: Column(
@@ -744,11 +740,7 @@ class _DetailRow extends StatelessWidget {
         Text(label, style: t.bodyMedium?.copyWith(color: c.text2)),
         const SizedBox(width: Space.s12),
         Flexible(
-          child: Text(
-            value,
-            style: t.labelLarge,
-            textAlign: TextAlign.end,
-          ),
+          child: Text(value, style: t.labelLarge, textAlign: TextAlign.end),
         ),
       ],
     );

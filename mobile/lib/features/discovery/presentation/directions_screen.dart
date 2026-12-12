@@ -52,6 +52,13 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   bool _locationShared = false;
   DeviceLocation? _origin;
   Timer? _timer;
+  LocationService? _locationService;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _locationService = AppServices.maybeOf(context)?.location;
+  }
 
   @override
   void dispose() {

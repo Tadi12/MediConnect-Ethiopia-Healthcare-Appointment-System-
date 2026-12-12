@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/l10n/app_strings.dart';
+import 'animation/app_motion.dart';
 import 'tokens.dart';
 
 /// Shared theme control for every MediConnect app bar.
@@ -204,14 +205,22 @@ class StitchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = borderRadius ?? Radii.lg;
-    final box = Container(
+    final box = AnimatedContainer(
+      duration: appMotionDuration(context, AppMotion.medium),
+      curve: AppMotion.ease,
       decoration: BoxDecoration(
         color: color ?? c.surface1,
         borderRadius: radius,
         border: Border.all(color: borderColor ?? c.borderSubtle),
         boxShadow: AppShadow.s1,
       ),
-      child: Padding(padding: padding, child: child),
+      // Material sits inside the decorated box so interactive children
+      // (ListTile/InkWell rows) find their ink surface immediately above
+      // the card background instead of a distant ancestor.
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(padding: padding, child: child),
+      ),
     );
     if (onTap == null) return box;
     return Material(
@@ -316,11 +325,31 @@ class StitchIconButton extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(icon, size: iconSize, color: c.text1),
-                  if (showUnreadDot)
-                    Positioned(
-                      top: visualSize * 0.2,
-                      right: visualSize * 0.2,
+                  AnimatedSwitcher(
+                    duration: appMotionDuration(context, AppMotion.fast),
+                    switchInCurve: AppMotion.ease,
+                    switchOutCurve: AppMotion.ease,
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.9,
+                        end: 1,
+                      ).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      icon,
+                      key: ValueKey(icon),
+                      size: iconSize,
+                      color: c.text1,
+                    ),
+                  ),
+                  Positioned(
+                    top: visualSize * 0.2,
+                    right: visualSize * 0.2,
+                    child: AnimatedScale(
+                      scale: showUnreadDot ? 1 : 0,
+                      duration: appMotionDuration(context, AppMotion.medium),
+                      curve: AppMotion.ease,
                       child: Container(
                         width: 8,
                         height: 8,
@@ -331,6 +360,7 @@ class StitchIconButton extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
