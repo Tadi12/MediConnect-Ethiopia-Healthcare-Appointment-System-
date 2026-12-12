@@ -143,12 +143,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           StitchIconButton(
                             icon: Icons.arrow_back,
                             tooltip: 'Back to Login',
                             onPressed: _busy ? null : widget.onDone,
                           ),
+                          const MediConnectThemeToggle(),
                         ],
                       ),
                       const SizedBox(height: Space.s24),

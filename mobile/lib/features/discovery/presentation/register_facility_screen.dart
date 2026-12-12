@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 
@@ -357,6 +358,7 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
         appBar: AppBar(
           title: const Text('Register New Facility'),
           leading: IconButton(tooltip: 'Back to facilities', onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back)),
+          actions: const [MediConnectThemeToggle()],
         ),
         body: LayoutBuilder(builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;

@@ -651,7 +651,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
       if (member.role == 'DOCTOR' && member.doctorId != null)
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(member.fullName.isNotEmpty ? '${member.fullName} schedule' : 'Doctor schedule')),
+            appBar: AppBar(title: Text(member.fullName.isNotEmpty ? '${member.fullName} schedule' : 'Doctor schedule'), actions: const [MediConnectThemeToggle()]),
             body: SafeArea(child: DoctorScheduleScreen(accessToken: widget.accessToken, doctorId: member.doctorId!, api: widget.scheduleApi ?? ScheduleApiClient(), managementApi: widget.api, loadOwnProfile: false, allowSlotToggle: false)),
           ))),
           icon: const Icon(Icons.schedule_outlined),

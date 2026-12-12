@@ -126,7 +126,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 44),
+                            const MediConnectThemeToggle(),
                           ],
                         ),
                         const SizedBox(height: Space.s20),

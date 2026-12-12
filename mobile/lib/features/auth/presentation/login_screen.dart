@@ -96,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   const SizedBox(width: Space.s8),
                                   Flexible(
                                     child: Text(
-                                      s.appTitle,
+                                      'MediConnect',
                                       style: t.titleSmall,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -105,6 +105,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             const SizedBox(width: Space.s8),
+                            const MediConnectThemeToggle(),
+                            const SizedBox(width: Space.s4),
                             _LanguagePillToggle(
                               language: settings.language,
                               onChanged: (lang) {

@@ -364,6 +364,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                           builder: (_) => Scaffold(
                             appBar: AppBar(
                               title: const Text('Facility profile'),
+                              actions: const [MediConnectThemeToggle()],
                             ),
                             body: SafeArea(
                               child: FacilitySettingsScreen(
@@ -399,17 +400,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                     ),
                     onTap: () =>
                         context.read<AppSettingsCubit>().toggleCalendar(),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.brightness_6_outlined),
-                    title: Text(s.themeLabel),
-                    trailing: Text(
-                      settings.themeMode == ThemeMode.dark ? 'Dark' : 'Light',
-                      style: t.labelMedium?.copyWith(color: c.brand),
-                    ),
-                    onTap: () =>
-                        context.read<AppSettingsCubit>().toggleThemeMode(),
                   ),
                 ],
               ),
@@ -675,10 +665,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 children: [
                   const MediConnectLogo(size: 24),
                   const SizedBox(width: Space.s8),
-                  Expanded(child: Text(s.appTitle)),
+                  const Expanded(child: Text('MediConnect')),
                 ],
               ),
               actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.s8),
+                  child: const MediConnectThemeToggle(),
+                ),
                 Padding(
                   padding: const EdgeInsets.only(right: Space.s8),
                   child: StitchIconButton(

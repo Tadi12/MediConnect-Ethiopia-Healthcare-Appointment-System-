@@ -1,5 +1,23 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../core/l10n/app_strings.dart';
 import 'tokens.dart';
+
+/// Shared theme control for every MediConnect app bar.
+class MediConnectThemeToggle extends StatelessWidget {
+  const MediConnectThemeToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.watch<AppSettingsCubit>().state.themeMode;
+    final isDark = mode == ThemeMode.dark;
+    return StitchIconButton(
+      icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+      tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
+      onPressed: context.read<AppSettingsCubit>().toggleThemeMode,
+    );
+  }
+}
 
 /// Semantic tonal status badge matching Stitch `badge-status-*` components.
 enum StitchBadgeTone { success, warning, error, info, neutral, teal }

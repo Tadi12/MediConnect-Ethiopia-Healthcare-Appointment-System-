@@ -118,6 +118,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 spacing: Space.s8,
                 runSpacing: Space.s4,
                 children: [
+                  StitchIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: Space.s8),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -134,6 +140,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                     ],
                   ),
+                  const MediConnectThemeToggle(),
                   if (unreadCount > 0)
                     TextButton(
                       onPressed: _markAllRead,

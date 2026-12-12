@@ -66,7 +66,7 @@ class QrTicketScreen extends StatelessWidget {
                               textAlign: TextAlign.center,
                             ),
                           ),
-                          const SizedBox(width: 44),
+                          const MediConnectThemeToggle(),
                         ],
                       ),
                       const SizedBox(height: Space.s20),

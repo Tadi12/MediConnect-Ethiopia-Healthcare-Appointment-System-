@@ -56,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
                                 const SizedBox(width: Space.s8),
                                 Flexible(
                                   child: Text(
-                                    s.appTitle,
+                                    'MediConnect',
                                     style: t.titleSmall,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -64,6 +64,8 @@ class WelcomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                          const MediConnectThemeToggle(),
+                          const SizedBox(width: Space.s4),
                           TextButton(
                             onPressed: () => context
                                 .read<AppSettingsCubit>()

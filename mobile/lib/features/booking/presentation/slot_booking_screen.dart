@@ -144,6 +144,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             ),
           ],
         ),
+        actions: const [MediConnectThemeToggle()],
       ),
       body: SafeArea(
         child: LayoutBuilder(

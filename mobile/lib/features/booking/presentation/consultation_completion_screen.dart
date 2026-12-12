@@ -141,7 +141,7 @@ class _ConsultationCompletionScreenState
     final appointment = widget.appointment;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Consultation')),
+      appBar: AppBar(title: const Text('Consultation'), actions: const [MediConnectThemeToggle()]),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

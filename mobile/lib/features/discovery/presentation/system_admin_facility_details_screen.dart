@@ -356,7 +356,7 @@ class _SystemAdminFacilityDetailsScreenState
       appBar: AppBar(
         leading: IconButton(tooltip: 'Back to facilities', onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back)),
         title: const Text('Facility Details'),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh_outlined))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh_outlined)), const MediConnectThemeToggle()],
       ),
       body: _loading && overview == null
           ? const SingleChildScrollView(

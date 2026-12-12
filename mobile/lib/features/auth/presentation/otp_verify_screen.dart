@@ -114,20 +114,18 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                       children: [
                         // Top bar matching Stitch otp_verification
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const MediConnectLogo(
-                              size: 24,
-                              borderRadius: Radii.full,
-                            ),
-                            const SizedBox(width: Space.s8),
-                            Flexible(
-                              child: Text(
-                                'MediConnect',
-                                style: t.titleSmall,
-                                overflow: TextOverflow.ellipsis,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const MediConnectLogo(size: 24, borderRadius: Radii.full),
+                                  const SizedBox(width: Space.s8),
+                                  Flexible(child: Text('MediConnect', style: t.titleSmall, overflow: TextOverflow.ellipsis)),
+                                ],
                               ),
                             ),
+                            const MediConnectThemeToggle(),
                           ],
                         ),
                         const SizedBox(height: Space.s24),

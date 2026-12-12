@@ -220,6 +220,7 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
           icon: const Icon(Icons.arrow_back_outlined),
         ),
         title: const Text('Scan QR Ticket'),
+        actions: const [MediConnectThemeToggle()],
       ),
       body: SafeArea(
         child: Center(
