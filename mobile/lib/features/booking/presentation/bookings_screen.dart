@@ -2,9 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../design/animation/animated_states.dart';
-import '../../../design/animation/app_motion.dart';
-import '../../../design/animation/rive_rating_stars.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -301,6 +298,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final t = Theme.of(ctx).textTheme;
+          final c = ctx.colors;
           return Padding(
             padding: EdgeInsets.fromLTRB(
               Space.s16,
@@ -322,10 +320,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     child: StitchMonoBadge(text: appt.referenceCode),
                   ),
                   const SizedBox(height: Space.s16),
-                  RiveRatingStars(
-                    rating: selectedRating,
-                    onChanged: (value) =>
-                        setSheetState(() => selectedRating = value),
+                  Wrap(
+                    spacing: Space.s4,
+                    children: List.generate(5, (i) {
+                      final star = i + 1;
+                      return IconButton(
+                        tooltip: '$star stars',
+                        onPressed: () =>
+                            setSheetState(() => selectedRating = star),
+                        icon: Icon(
+                          star <= selectedRating
+                              ? Icons.star_outlined
+                              : Icons.star_outline,
+                          color: star <= selectedRating ? c.brand : c.text3,
+                        ),
+                      );
+                    }),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
@@ -465,10 +475,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ],
             const SizedBox(height: Space.s16),
             AnimatedSwitcher(
-              duration: appMotionDuration(context, AppMotion.medium),
+              duration: AppMotion.medium,
               switchInCurve: AppMotion.ease,
               switchOutCurve: AppMotion.ease,
-              transitionBuilder: appFadeSlideTransition,
               child: _buildStateBody(context, state, isAm, t, c),
             ),
           ],
@@ -524,11 +533,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: Space.s12),
         ],
         if (visible.isEmpty)
-          AnimatedEmptyState(
+          StitchEmptyState(
             icon: state.appointments.isEmpty
                 ? Icons.calendar_today_outlined
                 : Icons.event_busy_outlined,
-            asset: 'assets/lottie/empty_status.json',
             actionLabel: state.appointments.isEmpty ? 'Book Appointment' : null,
             onAction: state.appointments.isEmpty
                 ? widget.onBookAppointment
@@ -550,21 +558,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
           for (var i = 0; i < visible.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.s12),
-              child: StaggeredEntrance(
-                index: i,
-                child: _AppointmentCard(
-                  appt: visible[i],
-                  isAm: isAm,
-                  onTapDetails: () => _openDetailsSheet(context, visible[i]),
-                  onOpenTicket: () => widget.onOpenTicket(visible[i]),
-                  onCancel: () => widget.onCancelAppointment(visible[i]),
-                  onReschedule: widget.onRescheduleAppointment != null
-                      ? () => widget.onRescheduleAppointment!(visible[i])
-                      : null,
-                  onReview: widget.onSubmitReview != null
-                      ? () => _openReviewSheet(context, visible[i])
-                      : null,
-                ),
+              child: _AppointmentCard(
+                appt: visible[i],
+                isAm: isAm,
+                onTapDetails: () => _openDetailsSheet(context, visible[i]),
+                onOpenTicket: () => widget.onOpenTicket(visible[i]),
+                onCancel: () => widget.onCancelAppointment(visible[i]),
+                onReschedule: widget.onRescheduleAppointment != null
+                    ? () => widget.onRescheduleAppointment!(visible[i])
+                    : null,
+                onReview: widget.onSubmitReview != null
+                    ? () => _openReviewSheet(context, visible[i])
+                    : null,
               ),
             ),
       ],

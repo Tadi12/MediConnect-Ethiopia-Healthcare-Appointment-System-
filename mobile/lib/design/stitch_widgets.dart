@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/l10n/app_strings.dart';
-import 'animation/app_motion.dart';
 import 'tokens.dart';
 
 /// Shared theme control for every MediConnect app bar.
@@ -272,9 +271,7 @@ class StitchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = borderRadius ?? Radii.lg;
-    final box = AnimatedContainer(
-      duration: appMotionDuration(context, AppMotion.medium),
-      curve: AppMotion.ease,
+    final box = Container(
       decoration: BoxDecoration(
         color: color ?? c.surface1,
         borderRadius: radius,
@@ -392,31 +389,11 @@ class StitchIconButton extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  AnimatedSwitcher(
-                    duration: appMotionDuration(context, AppMotion.fast),
-                    switchInCurve: AppMotion.ease,
-                    switchOutCurve: AppMotion.ease,
-                    transitionBuilder: (child, animation) => ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.9,
-                        end: 1,
-                      ).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
-                    child: Icon(
-                      icon,
-                      key: ValueKey(icon),
-                      size: iconSize,
-                      color: c.text1,
-                    ),
-                  ),
-                  Positioned(
-                    top: visualSize * 0.2,
-                    right: visualSize * 0.2,
-                    child: AnimatedScale(
-                      scale: showUnreadDot ? 1 : 0,
-                      duration: appMotionDuration(context, AppMotion.medium),
-                      curve: AppMotion.ease,
+                  Icon(icon, size: iconSize, color: c.text1),
+                  if (showUnreadDot)
+                    Positioned(
+                      top: visualSize * 0.2,
+                      right: visualSize * 0.2,
                       child: Container(
                         width: 8,
                         height: 8,
@@ -427,7 +404,6 @@ class StitchIconButton extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -649,6 +625,42 @@ class StitchSkeletonCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Static loading placeholder card for discovery, booking, and notification
+/// screens.
+///
+/// Motion stays off: it presents a stable placeholder shape instead of an
+/// animated shimmer, so loading remains legible at every text scale.
+class StaticLoadingCard extends StatelessWidget {
+  /// Creates a static loading card.
+  ///
+  /// The [height] argument is required and specifies the height of the card.
+  const StaticLoadingCard({super.key, this.width, required this.height});
+
+  /// Creates a static loading card with a circular shape.
+  ///
+  /// The [size] argument is required and specifies the diameter of the circle.
+  const StaticLoadingCard.circle({super.key, required double size})
+    : width = size,
+      height = size;
+
+  final double? width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: c.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
       ),
     );
   }

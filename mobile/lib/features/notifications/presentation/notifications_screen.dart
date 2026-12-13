@@ -2,9 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../design/animation/animated_controls.dart';
-import '../../../design/animation/animated_states.dart';
-import '../../../design/animation/app_motion.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/notification_api_client.dart';
@@ -119,108 +116,97 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             padding: const EdgeInsets.all(Space.s16),
             children: [
               // Stitch Header
-              StaggeredEntrance(
-                index: 0,
-                // A Row (not a Wrap) so "Mark all read" stays trailing on the
-                // header line instead of wrapping alone under the back button.
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    StitchIconButton(
-                      icon: Icons.arrow_back_rounded,
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  StitchIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FitText(
+                          isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                          style: t.headlineSmall,
+                        ),
+                        const SizedBox(height: Space.s2),
+                        Text(
+                          isAm
+                              ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
+                              : 'Appointment updates & clinic reminders',
+                          style: t.bodyMedium?.copyWith(color: c.text2),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: Space.s8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FitText(
-                            isAm ? 'ማሳወቂያዎች' : 'Notifications',
-                            style: t.headlineSmall,
-                          ),
-                          const SizedBox(height: Space.s2),
-                          Text(
-                            isAm
-                                ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
-                                : 'Appointment updates & clinic reminders',
-                            style: t.bodyMedium?.copyWith(color: c.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Loose-flexed so the header row cannot overflow at
-                    // narrow widths / large text scales; label scales down.
-                    Flexible(
-                      child: AnimatedSwitcher(
-                        duration: appMotionDuration(context, AppMotion.medium),
-                        switchInCurve: AppMotion.ease,
-                        switchOutCurve: AppMotion.ease,
-                        transitionBuilder: appFadeSlideTransition,
-                        child: unreadCount > 0
-                            ? TextButton(
-                                key: const ValueKey('mark-all'),
-                                onPressed: _markAllRead,
-                                child: FitText(
-                                  isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
-                                ),
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey('mark-all-idle'),
+                  ),
+                  // Loose-flexed so the header row cannot overflow at
+                  // narrow widths / large text scales; label scales down.
+                  Flexible(
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.medium,
+                      switchInCurve: AppMotion.ease,
+                      switchOutCurve: AppMotion.ease,
+                      child: unreadCount > 0
+                          ? TextButton(
+                              key: const ValueKey('mark-all'),
+                              onPressed: _markAllRead,
+                              child: FitText(
+                                isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
                               ),
-                      ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey('mark-all-idle'),
+                            ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: Space.s16),
 
               // Filter Chips matching Stitch notifications/code.html
-              StaggeredEntrance(
-                index: 1,
-                child: Wrap(
-                  spacing: Space.s8,
-                  runSpacing: Space.s8,
-                  children: [
-                    ChoiceChip(
-                      label: Text(
-                        isAm
-                            ? 'ሁሉም (${_items.length})'
-                            : 'All (${_items.length})',
-                      ),
-                      selected: !_unreadOnly,
-                      onSelected: (_) => setState(() => _unreadOnly = false),
-                      selectedColor: c.brand,
-                      labelStyle: t.labelMedium?.copyWith(
-                        color: !_unreadOnly ? c.onBrand : c.text1,
-                      ),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(
-                        color: !_unreadOnly ? c.brand : c.borderSubtle,
-                      ),
-                      showCheckmark: false,
+              Wrap(
+                spacing: Space.s8,
+                runSpacing: Space.s8,
+                children: [
+                  ChoiceChip(
+                    label: Text(
+                      isAm
+                          ? 'ሁሉም (${_items.length})'
+                          : 'All (${_items.length})',
                     ),
-                    ChoiceChip(
-                      label: Text(
-                        isAm
-                            ? 'ያልተነበቡ ($unreadCount)'
-                            : 'Unread ($unreadCount)',
-                      ),
-                      selected: _unreadOnly,
-                      onSelected: (_) => setState(() => _unreadOnly = true),
-                      selectedColor: c.brand,
-                      labelStyle: t.labelMedium?.copyWith(
-                        color: _unreadOnly ? c.onBrand : c.text1,
-                      ),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(
-                        color: _unreadOnly ? c.brand : c.borderSubtle,
-                      ),
-                      showCheckmark: false,
+                    selected: !_unreadOnly,
+                    onSelected: (_) => setState(() => _unreadOnly = false),
+                    selectedColor: c.brand,
+                    labelStyle: t.labelMedium?.copyWith(
+                      color: !_unreadOnly ? c.onBrand : c.text1,
                     ),
-                  ],
-                ),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: !_unreadOnly ? c.brand : c.borderSubtle,
+                    ),
+                    showCheckmark: false,
+                  ),
+                  ChoiceChip(
+                    label: Text(
+                      isAm ? 'ያልተነበቡ ($unreadCount)' : 'Unread ($unreadCount)',
+                    ),
+                    selected: _unreadOnly,
+                    onSelected: (_) => setState(() => _unreadOnly = true),
+                    selectedColor: c.brand,
+                    labelStyle: t.labelMedium?.copyWith(
+                      color: _unreadOnly ? c.onBrand : c.text1,
+                    ),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: _unreadOnly ? c.brand : c.borderSubtle,
+                    ),
+                    showCheckmark: false,
+                  ),
+                ],
               ),
               const SizedBox(height: Space.s16),
 
@@ -241,7 +227,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   onRetry: _load,
                 )
               else if (visible.isEmpty)
-                AnimatedEmptyState(
+                StitchEmptyState(
                   icon: Icons.notifications_none_rounded,
                   actionLabel: isAm ? 'ወደ መነሻ ተመለስ' : 'Return to Home',
                   onAction: () => Navigator.of(context).maybePop(),
@@ -274,71 +260,63 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ? Icons.hourglass_top_rounded
                       : Icons.notifications_outlined;
 
-                  return AnimatedCard(
-                    index: visible.indexOf(item),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: Space.s12),
-                      child: StitchCard(
-                        onTap: () => _markRead(item),
-                        borderColor: item.isRead ? c.borderSubtle : c.brand,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: iconBg,
-                                borderRadius: Radii.md,
-                              ),
-                              child: Icon(iconData, color: iconFg, size: 22),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s12),
+                    child: StitchCard(
+                      onTap: () => _markRead(item),
+                      borderColor: item.isRead ? c.borderSubtle : c.brand,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: iconBg,
+                              borderRadius: Radii.md,
                             ),
-                            const SizedBox(width: Space.s12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: FitText(
-                                          title,
-                                          style: t.titleSmall,
-                                        ),
+                            child: Icon(iconData, color: iconFg, size: 22),
+                          ),
+                          const SizedBox(width: Space.s12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FitText(
+                                        title,
+                                        style: t.titleSmall,
                                       ),
-                                      AnimatedScale(
-                                        scale: item.isRead ? 0 : 1,
-                                        duration: appMotionDuration(
-                                          context,
-                                          AppMotion.medium,
-                                        ),
-                                        curve: AppMotion.ease,
-                                        child: Container(
-                                          width: 8,
-                                          height: 8,
-                                          margin: const EdgeInsets.only(
-                                            left: Space.s8,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: c.secondary,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: Space.s4),
-                                  Text(
-                                    body,
-                                    style: t.bodyMedium?.copyWith(
-                                      color: c.text2,
                                     ),
-                                  ),
-                                ],
-                              ),
+                                    AnimatedScale(
+                                      scale: item.isRead ? 0 : 1,
+                                      duration: AppMotion.medium,
+                                      curve: AppMotion.ease,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(
+                                          left: Space.s8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: c.secondary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: Space.s4),
+                                Text(
+                                  body,
+                                  style: t.bodyMedium?.copyWith(color: c.text2),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   );

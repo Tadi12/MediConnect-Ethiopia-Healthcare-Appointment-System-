@@ -106,7 +106,7 @@ void main() {
       findsOneWidget,
     );
 
-    // The success state dismisses itself after the Lottie reveal.
+    // The success state dismisses itself after a short delay.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('Open booking'), findsOneWidget);

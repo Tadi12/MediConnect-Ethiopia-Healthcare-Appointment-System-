@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../design/animation/app_motion.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import 'accessible_patient_experience_screen.dart';
@@ -43,8 +42,6 @@ class AccessibilitySettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cubit = context.read<AppSettingsCubit>();
     final settings = context.watch<AppSettingsCubit>().state;
-    // Captured during build for route factories called from tap handlers.
-    final reduceMotion = appAnimationsDisabled(context);
     final scaleLabel = _scaleLabel(settings.textScale);
     final contrastLabel = _contrastLabel(settings.contrastMode);
 
@@ -87,104 +84,49 @@ class AccessibilitySettingsScreen extends StatelessWidget {
             Space.s32,
           ),
           children: [
-            StaggeredEntrance(
-              index: 0,
-              child: Semantics(
-                container: true,
-                label:
-                    'Screen reader support. TalkBack supported. '
-                    'Buttons, appointment statuses, and forms are labeled for screen readers and follow a logical focus order.',
-                child: StitchCard(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _IconTile(
-                        icon: Icons.accessibility_new,
-                        background: colors.primaryContainer,
-                        foreground: colors.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: Space.s12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: Space.s8,
-                              runSpacing: Space.s4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  'Screen reader support',
-                                  style: text.titleSmall,
-                                ),
-                                const StitchStatusBadge(
-                                  label: 'TalkBack supported',
-                                  tone: StitchBadgeTone.success,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.s8),
-                            Text(
-                              'Buttons, appointment statuses, and forms are labeled '
-                              'for screen readers and follow a logical focus order.',
-                              style: text.bodyMedium?.copyWith(
-                                color: colors.text2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.s20),
-            const _SectionLabel(label: 'Live settings preview'),
-            const SizedBox(height: Space.s8),
-            StaggeredEntrance(
-              index: 1,
+            Semantics(
+              container: true,
+              label:
+                  'Screen reader support. TalkBack supported. '
+                  'Buttons, appointment statuses, and forms are labeled for screen readers and follow a logical focus order.',
               child: StitchCard(
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    _IconTile(
+                      icon: Icons.accessibility_new,
+                      background: colors.primaryContainer,
+                      foreground: colors.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: Space.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('Dr. Dawit Tadesse', style: text.titleSmall),
-                              const SizedBox(height: Space.s4),
                               Text(
-                                'Cardiology · Black Lion Hospital',
-                                style: text.bodyMedium?.copyWith(
-                                  color: colors.text2,
-                                ),
+                                'Screen reader support',
+                                style: text.titleSmall,
+                              ),
+                              const StitchStatusBadge(
+                                label: 'TalkBack supported',
+                                tone: StitchBadgeTone.success,
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: Space.s8),
-                        const StitchStatusBadge(
-                          label: 'Confirmed',
-                          tone: StitchBadgeTone.success,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: Space.s16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () {},
-                        icon: const Icon(Icons.qr_code_2),
-                        label: const Text('View QR ticket'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: Size.fromHeight(
-                            settings.largeTouchTargets ? 56 : 48,
+                          const SizedBox(height: Space.s8),
+                          Text(
+                            'Buttons, appointment statuses, and forms are labeled '
+                            'for screen readers and follow a logical focus order.',
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.text2,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ],
@@ -192,115 +134,147 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.s20),
-            const _SectionLabel(label: 'Display & readability'),
+            const _SectionLabel(label: 'Live settings preview'),
             const SizedBox(height: Space.s8),
-            StaggeredEntrance(
-              index: 2,
-              child: _SettingsGroup(
+            StitchCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _LinkSetting(
-                    icon: Icons.text_fields,
-                    title: 'Text size',
-                    subtitle: 'Current: $scaleLabel',
-                    onTap: () => Navigator.of(context).push(
-                      AppPageTransition.route<void>(
-                        reduceMotion: reduceMotion,
-                        builder: (_) => const TextSizeSettingsScreen(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Dr. Dawit Tadesse', style: text.titleSmall),
+                            const SizedBox(height: Space.s4),
+                            Text(
+                              'Cardiology · Black Lion Hospital',
+                              style: text.bodyMedium?.copyWith(
+                                color: colors.text2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Space.s8),
+                      const StitchStatusBadge(
+                        label: 'Confirmed',
+                        tone: StitchBadgeTone.success,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.s16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {},
+                      icon: const Icon(Icons.qr_code_2),
+                      label: const Text('View QR ticket'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size.fromHeight(
+                          settings.largeTouchTargets ? 56 : 48,
+                        ),
                       ),
                     ),
-                  ),
-                  _LinkSetting(
-                    icon: Icons.contrast,
-                    title: 'High contrast mode',
-                    subtitle: 'Current: $contrastLabel',
-                    onTap: () => Navigator.of(context).push(
-                      AppPageTransition.route<void>(
-                        reduceMotion: reduceMotion,
-                        builder: (_) => const HighContrastSettingsScreen(),
-                      ),
-                    ),
-                  ),
-                  _SwitchSetting(
-                    icon: Icons.touch_app_outlined,
-                    title: 'Large touch targets',
-                    subtitle: 'Increase buttons to 56 dp for easier tapping',
-                    value: settings.largeTouchTargets,
-                    onChanged: cubit.setLargeTouchTargets,
-                  ),
-                  _SwitchSetting(
-                    icon: Icons.animation_outlined,
-                    title: 'Reduce animations',
-                    subtitle: 'Minimize screen transitions and motion',
-                    value: settings.reduceAnimations,
-                    onChanged: cubit.setReduceAnimations,
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: Space.s20),
+            const _SectionLabel(label: 'Display & readability'),
+            const SizedBox(height: Space.s8),
+            _SettingsGroup(
+              children: [
+                _LinkSetting(
+                  icon: Icons.text_fields,
+                  title: 'Text size',
+                  subtitle: 'Current: $scaleLabel',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TextSizeSettingsScreen(),
+                    ),
+                  ),
+                ),
+                _LinkSetting(
+                  icon: Icons.contrast,
+                  title: 'High contrast mode',
+                  subtitle: 'Current: $contrastLabel',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HighContrastSettingsScreen(),
+                    ),
+                  ),
+                ),
+                _SwitchSetting(
+                  icon: Icons.touch_app_outlined,
+                  title: 'Large touch targets',
+                  subtitle: 'Increase buttons to 56 dp for easier tapping',
+                  value: settings.largeTouchTargets,
+                  onChanged: cubit.setLargeTouchTargets,
+                ),
+                _SwitchSetting(
+                  icon: Icons.animation_outlined,
+                  title: 'Reduce animations',
+                  subtitle: 'Minimize screen transitions and motion',
+                  value: settings.reduceAnimations,
+                  onChanged: cubit.setReduceAnimations,
+                ),
+              ],
             ),
             const SizedBox(height: Space.s20),
             const _SectionLabel(label: 'Voice & spoken audio'),
             const SizedBox(height: Space.s8),
-            StaggeredEntrance(
-              index: 3,
-              child: _SettingsGroup(
-                children: [
-                  _SwitchSetting(
-                    icon: Icons.record_voice_over_outlined,
-                    title: 'Voice assistance',
-                    subtitle: 'Use spoken commands to search and navigate',
-                    value: settings.voiceAssistance,
-                    onChanged: cubit.setVoiceAssistance,
-                  ),
-                  _SwitchSetting(
-                    icon: Icons.volume_up_outlined,
-                    title: 'Spoken notifications',
-                    subtitle: 'Hear appointment approvals and reminders aloud',
-                    value: settings.spokenNotifications,
-                    onChanged: cubit.setSpokenNotifications,
-                  ),
-                  _LinkSetting(
-                    icon: Icons.mic_none,
-                    title: 'Voice navigation & commands',
-                    subtitle:
-                        'Language: ${_voiceLangLabel(settings.voiceLanguage)}',
-                    onTap: () => Navigator.of(context).push(
-                      AppPageTransition.route<void>(
-                        reduceMotion: reduceMotion,
-                        builder: (_) => const VoiceAssistanceScreen(),
-                      ),
+            _SettingsGroup(
+              children: [
+                _SwitchSetting(
+                  icon: Icons.record_voice_over_outlined,
+                  title: 'Voice assistance',
+                  subtitle: 'Use spoken commands to search and navigate',
+                  value: settings.voiceAssistance,
+                  onChanged: cubit.setVoiceAssistance,
+                ),
+                _SwitchSetting(
+                  icon: Icons.volume_up_outlined,
+                  title: 'Spoken notifications',
+                  subtitle: 'Hear appointment approvals and reminders aloud',
+                  value: settings.spokenNotifications,
+                  onChanged: cubit.setSpokenNotifications,
+                ),
+                _LinkSetting(
+                  icon: Icons.mic_none,
+                  title: 'Voice navigation & commands',
+                  subtitle:
+                      'Language: ${_voiceLangLabel(settings.voiceLanguage)}',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const VoiceAssistanceScreen(),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: Space.s20),
-            StaggeredEntrance(
-              index: 4,
-              child: _SettingsGroup(
-                children: [
-                  _LinkSetting(
-                    icon: Icons.verified_user_outlined,
-                    title: 'Accessible patient experience',
-                    subtitle: 'Preview all ten steps with announcements and 56 dp targets',
-                    onTap: () => Navigator.of(context).push(
-                      AppPageTransition.route<void>(
-                        reduceMotion: reduceMotion,
-                        builder: (_) =>
-                            const AccessiblePatientExperienceScreen(),
-                      ),
+            _SettingsGroup(
+              children: [
+                _LinkSetting(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Accessible patient experience',
+                  subtitle: 'Preview all ten steps with announcements and 56 dp targets',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccessiblePatientExperienceScreen(),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: Space.s20),
-            StaggeredEntrance(
-              index: 5,
-              child: OutlinedButton.icon(
-                onPressed: () => _reset(context),
-                icon: const Icon(Icons.restart_alt),
-                label: const Text('Reset accessibility settings'),
-              ),
+            OutlinedButton.icon(
+              onPressed: () => _reset(context),
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('Reset accessibility settings'),
             ),
             const SizedBox(height: Space.s12),
             Text(

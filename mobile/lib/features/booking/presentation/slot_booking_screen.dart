@@ -5,9 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
-import '../../../design/animation/animated_controls.dart';
-import '../../../design/animation/animated_states.dart';
-import '../../../design/animation/app_motion.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -156,7 +153,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     final isAm = settings.language == AppLanguage.am;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    _reduceMotion = appAnimationsDisabled(context);
+    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _navigator = Navigator.of(context);
 
     final todayEat = toEatTime(DateTime.now().toUtc());
@@ -197,13 +194,35 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
           actions: const [MediConnectThemeToggle()],
         ),
         body: SafeArea(
-          child: AnimatedSuccessWidget(
-            title: title,
-            message: message,
-            asset: widget.isReschedule
-                ? 'assets/lottie/check_pop.json'
-                : 'assets/lottie/patient_successfully_added.json',
-            illustrationSize: 120,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Space.s24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 72,
+                      color: c.success,
+                    ),
+                    const SizedBox(height: Space.s16),
+                    Text(
+                      title,
+                      style: t.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Text(
+                      message,
+                      style: t.bodyMedium?.copyWith(color: c.text2),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -300,10 +319,9 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       ),
                     ),
                     AnimatedSwitcher(
-                      duration: appMotionDuration(context, AppMotion.medium),
+                      duration: AppMotion.medium,
                       switchInCurve: AppMotion.ease,
                       switchOutCurve: AppMotion.ease,
-                      transitionBuilder: appFadeSlideTransition,
                       child: errorMsg == null
                           ? const SizedBox.shrink()
                           : Padding(
@@ -333,10 +351,9 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                     ),
                     const SizedBox(height: Space.s12),
                     AnimatedSwitcher(
-                      duration: appMotionDuration(context, AppMotion.medium),
+                      duration: AppMotion.medium,
                       switchInCurve: AppMotion.ease,
                       switchOutCurve: AppMotion.ease,
-                      transitionBuilder: appFadeSlideTransition,
                       child: _loadingSlots
                           ? const Padding(
                               key: ValueKey('slots-loading'),
@@ -371,10 +388,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                         ? () => setState(() => _selected = slot)
                                         : null,
                                     child: AnimatedContainer(
-                                      duration: appMotionDuration(
-                                        context,
-                                        AppMotion.fast,
-                                      ),
+                                      duration: AppMotion.fast,
                                       curve: AppMotion.ease,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: Space.s16,
@@ -539,10 +553,9 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AnimatedSwitcher(
-                duration: appMotionDuration(context, AppMotion.medium),
+                duration: AppMotion.medium,
                 switchInCurve: AppMotion.ease,
                 switchOutCurve: AppMotion.ease,
-                transitionBuilder: appFadeSlideTransition,
                 child: errorMsg == null
                     ? const SizedBox.shrink()
                     : Padding(
@@ -551,10 +564,14 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                         child: AuthFeedbackBanner(message: errorMsg),
                       ),
               ),
-              AnimatedButton(
-                label: isAm ? 'ቀጠሮ ያረጋግጡ' : 'Confirm booking',
-                isLoading: busy,
+              FilledButton(
                 onPressed: (_selected == null || busy) ? null : _submitBooking,
+                child: busy
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(isAm ? 'ቀጠሮ ያረጋግጡ' : 'Confirm booking'),
               ),
             ],
           ),

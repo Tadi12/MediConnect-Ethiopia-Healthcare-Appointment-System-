@@ -6,8 +6,6 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
-import '../../../design/animation/animated_states.dart';
-import '../../../design/animation/app_motion.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/high_contrast_settings_screen.dart';
@@ -48,10 +46,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   bool _locationPanelVisible = false;
   String _typeFilter = 'All';
 
-  /// Refreshed in [build]; read by navigation helpers invoked from event
-  /// handlers, which must not perform inherited-widget lookups themselves.
-  bool _reduceMotion = false;
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -77,10 +71,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   Future<void> _requestLocation() async {
     final granted = await Navigator.of(context).push<bool>(
-      AppPageTransition.route<bool>(
-        reduceMotion: _reduceMotion,
-        builder: (_) => const LocationPermissionScreen(),
-      ),
+      MaterialPageRoute<bool>(builder: (_) => const LocationPermissionScreen()),
     );
     if (!mounted || granted == null) return;
     setState(() {
@@ -111,8 +102,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   void _openDirections(FacilitySummary facility) {
     Navigator.of(context).push(
-      AppPageTransition.route<void>(
-        reduceMotion: _reduceMotion,
+      MaterialPageRoute<void>(
         builder: (_) => DirectionsScreen(
           facility: facility,
           enableMapTiles: widget.enableMapTiles,
@@ -122,12 +112,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 
   void _openAccessibility(Widget screen) {
-    Navigator.of(context).push(
-      AppPageTransition.route<void>(
-        reduceMotion: _reduceMotion,
-        builder: (_) => screen,
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   String _greeting(bool isAm) {
@@ -143,7 +128,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final isAm = settings.language == AppLanguage.am;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    _reduceMotion = appAnimationsDisabled(context);
     final state = context.watch<DiscoveryBloc>().state;
 
     BookingState? bookingState;
@@ -169,135 +153,126 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         return ListView(
           padding: EdgeInsets.all(edge),
           children: [
-            StaggeredEntrance(
-              index: 0,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _greeting(isAm),
-                          style: t.labelMedium?.copyWith(color: c.brand),
-                        ),
-                        const SizedBox(height: Space.s2),
-                        FitText(
-                          isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
-                          style: t.headlineSmall,
-                        ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          isAm
-                              ? 'ሆስፒታሎች፣ ክሊኒኮች እና የጤና ጣቢያዎች'
-                              : 'Hospitals, clinics and health centers',
-                          style: t.bodySmall?.copyWith(color: c.text2),
-                        ),
-                      ],
-                    ),
-                  ),
-                  StitchIconButton(
-                    tooltip: _locationEnabled
-                        ? (isAm ? 'የአካባቢ መዳረሻ በርቷል' : 'Location access on')
-                        : (isAm
-                              ? 'በአቅራቢያዬ ያሉ ሆስፒታሎችን ፈልግ'
-                              : 'Find hospitals near me'),
-                    onPressed: _requestLocation,
-                    icon: _locationEnabled
-                        ? Icons.my_location
-                        : Icons.location_searching,
-                  ),
-                  const SizedBox(width: Space.s8),
-                  StitchIconButton(
-                    tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
-                    onPressed: () => setState(() => _savedOnly = !_savedOnly),
-                    icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
-                  ),
-                  const SizedBox(width: Space.s8),
-                  StitchIconButton(
-                    tooltip: _showMap ? 'List view' : 'Map view',
-                    onPressed: () => setState(() => _showMap = !_showMap),
-                    icon: _showMap
-                        ? Icons.view_list_outlined
-                        : Icons.map_outlined,
-                  ),
-                ],
-              ),
-            ),
-            if (nextAppt != null) ...[
-              const SizedBox(height: Space.s12),
-              StaggeredEntrance(
-                index: 1,
-                child: StitchCard(
-                  onTap: widget.onOpenBookings,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              isAm ? 'ቀጣይ ቀጠሮ' : 'Next appointment',
-                              style: t.labelMedium?.copyWith(color: c.text2),
-                            ),
-                          ),
-                          StitchStatusBadge.forStatus(nextAppt.status),
-                        ],
+                      Text(
+                        _greeting(isAm),
+                        style: t.labelMedium?.copyWith(color: c.brand),
                       ),
-                      const SizedBox(height: Space.s8),
-                      Wrap(
-                        spacing: Space.s8,
-                        runSpacing: Space.s4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StitchMonoBadge(text: nextAppt.referenceCode),
-                          Text(
-                            '${nextAppt.appointmentDate} · ${nextAppt.startTime}',
-                            style: t.bodyMedium?.copyWith(
-                              fontFeatures: AppType.tabular,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: Space.s2),
+                      FitText(
+                        isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
+                        style: t.headlineSmall,
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        isAm
+                            ? 'ሆስፒታሎች፣ ክሊኒኮች እና የጤና ጣቢያዎች'
+                            : 'Hospitals, clinics and health centers',
+                        style: t.bodySmall?.copyWith(color: c.text2),
                       ),
                     ],
                   ),
                 ),
+                StitchIconButton(
+                  tooltip: _locationEnabled
+                      ? (isAm ? 'የአካባቢ መዳረሻ በርቷል' : 'Location access on')
+                      : (isAm
+                            ? 'በአቅራቢያዬ ያሉ ሆስፒታሎችን ፈልግ'
+                            : 'Find hospitals near me'),
+                  onPressed: _requestLocation,
+                  icon: _locationEnabled
+                      ? Icons.my_location
+                      : Icons.location_searching,
+                ),
+                const SizedBox(width: Space.s8),
+                StitchIconButton(
+                  tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
+                  onPressed: () => setState(() => _savedOnly = !_savedOnly),
+                  icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
+                ),
+                const SizedBox(width: Space.s8),
+                StitchIconButton(
+                  tooltip: _showMap ? 'List view' : 'Map view',
+                  onPressed: () => setState(() => _showMap = !_showMap),
+                  icon: _showMap
+                      ? Icons.view_list_outlined
+                      : Icons.map_outlined,
+                ),
+              ],
+            ),
+            if (nextAppt != null) ...[
+              const SizedBox(height: Space.s12),
+              StitchCard(
+                onTap: widget.onOpenBookings,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isAm ? 'ቀጣይ ቀጠሮ' : 'Next appointment',
+                            style: t.labelMedium?.copyWith(color: c.text2),
+                          ),
+                        ),
+                        StitchStatusBadge.forStatus(nextAppt.status),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Wrap(
+                      spacing: Space.s8,
+                      runSpacing: Space.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StitchMonoBadge(text: nextAppt.referenceCode),
+                        Text(
+                          '${nextAppt.appointmentDate} · ${nextAppt.startTime}',
+                          style: t.bodyMedium?.copyWith(
+                            fontFeatures: AppType.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: Space.s12),
-            StaggeredEntrance(
-              index: 2,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final spec in const [
-                      'Cardiology',
-                      'Pediatrics',
-                      'Internal Medicine',
-                      'Dermatology',
-                      'OB/GYN',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: Space.s8),
-                        child: ActionChip(
-                          avatar: Icon(
-                            Icons.medical_services_outlined,
-                            size: 16,
-                            color: c.brand,
-                          ),
-                          label: Text(spec),
-                          backgroundColor: c.surface1,
-                          side: BorderSide(color: c.borderSubtle),
-                          onPressed: () {
-                            _searchController.text = spec;
-                            _triggerSearch();
-                          },
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final spec in const [
+                    'Cardiology',
+                    'Pediatrics',
+                    'Internal Medicine',
+                    'Dermatology',
+                    'OB/GYN',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: Space.s8),
+                      child: ActionChip(
+                        avatar: Icon(
+                          Icons.medical_services_outlined,
+                          size: 16,
+                          color: c.brand,
                         ),
+                        label: Text(spec),
+                        backgroundColor: c.surface1,
+                        side: BorderSide(color: c.borderSubtle),
+                        onPressed: () {
+                          _searchController.text = spec;
+                          _triggerSearch();
+                        },
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: Space.s12),
@@ -392,10 +367,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               const SizedBox(height: Space.s12),
             ],
             AnimatedSwitcher(
-              duration: appMotionDuration(context, AppMotion.medium),
+              duration: AppMotion.medium,
               switchInCurve: AppMotion.ease,
               switchOutCurve: AppMotion.ease,
-              transitionBuilder: appFadeSlideTransition,
               child: _buildBody(
                 context,
                 state,
@@ -484,10 +458,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final visibleFacilities = filtered;
 
     if (visibleFacilities.isEmpty) {
-      return AnimatedEmptyState(
+      return StitchEmptyState(
         key: const ValueKey('empty'),
         icon: Icons.local_hospital_outlined,
-        asset: 'assets/lottie/empty_status.json',
         actionLabel: _savedOnly ? 'Browse Facilities' : 'Reset Search Filters',
         onAction: () {
           setState(() {
@@ -829,27 +802,24 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         for (var i = 0; i < visibleFacilities.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: Space.s12),
-            child: StaggeredEntrance(
-              index: i,
-              child: _FacilityCard(
-                facility: visibleFacilities[i],
-                isBookmarked: _bookmarkedIds.contains(
-                  visibleFacilities[i].facilityId,
-                ),
-                isAm: isAm,
-                onTap: () => context.read<DiscoveryBloc>().add(
-                  DiscoveryDoctorsRequested(facility: visibleFacilities[i]),
-                ),
-                onDirections: () => _openDirections(visibleFacilities[i]),
-                onToggleBookmark: () => setState(() {
-                  final id = visibleFacilities[i].facilityId;
-                  if (_bookmarkedIds.contains(id)) {
-                    _bookmarkedIds.remove(id);
-                  } else {
-                    _bookmarkedIds.add(id);
-                  }
-                }),
+            child: _FacilityCard(
+              facility: visibleFacilities[i],
+              isBookmarked: _bookmarkedIds.contains(
+                visibleFacilities[i].facilityId,
               ),
+              isAm: isAm,
+              onTap: () => context.read<DiscoveryBloc>().add(
+                DiscoveryDoctorsRequested(facility: visibleFacilities[i]),
+              ),
+              onDirections: () => _openDirections(visibleFacilities[i]),
+              onToggleBookmark: () => setState(() {
+                final id = visibleFacilities[i].facilityId;
+                if (_bookmarkedIds.contains(id)) {
+                  _bookmarkedIds.remove(id);
+                } else {
+                  _bookmarkedIds.add(id);
+                }
+              }),
             ),
           ),
       ],

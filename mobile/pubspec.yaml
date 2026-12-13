@@ -51,11 +51,6 @@ dependencies:
   shared_preferences: ^2.5.6
   geolocator: ^14.0.2
   speech_to_text: ^7.5.0
-  lottie: ^3.8.2
-  flutter_animate: ^4.5.2
-  animations: ^3.0.0
-  shimmer: ^4.0.0
-  rive: ^0.14.11
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -80,10 +75,6 @@ flutter:
 
   assets:
     - assets/images/mediconnect_logo.png
-    # Lottie samples: MIT, github.com/xvrh/lottie-flutter (example assets).
-    - assets/lottie/
-    # Rive rating sample: MIT, github.com/rive-app/rive-flutter (example assets).
-    - assets/rive/
 
   fonts:
     - family: Inter

@@ -6,7 +6,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   flutter_secure_storage_windows
   geolocator_windows
-  rive_native
   speech_to_text_windows
 )
 
