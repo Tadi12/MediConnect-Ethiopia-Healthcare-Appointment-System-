@@ -171,9 +171,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Nearby hospitals'), findsOneWidget);
-    expect(find.text('1.4 km away · from facility record'), findsOneWidget);
-    expect(find.text('3.1 km away · from facility record'), findsOneWidget);
+    expect(find.text('Nearby facilities'), findsOneWidget);
+    expect(find.textContaining('1.4 km away'), findsOneWidget);
+    expect(find.textContaining('3.1 km away'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Directions').first,
@@ -212,13 +212,13 @@ void main() {
     expect(find.text('Large text'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('View details'),
+      find.text('Book appointment'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('View details'));
+    await tester.ensureVisible(find.text('Book appointment'));
     await tester.pumpAndSettle();
-    expect(find.text('View details'), findsOneWidget);
+    expect(find.text('Book appointment'), findsOneWidget);
     expect(find.text('Directions'), findsOneWidget);
   });
 
@@ -323,5 +323,42 @@ void main() {
     await tester.tap(find.text('Addis Ababa').last);
     await tester.pumpAndSettle();
     expect(find.text('Location access off'), findsNothing);
+  });
+
+  testWidgets('DiscoveryScreen greets the patient by name', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final settings = AppSettingsCubit();
+    final discovery = DiscoveryBloc(api: _FakeDiscoveryApi())
+      ..add(const DiscoveryLoadRequested());
+    addTearDown(settings.close);
+    addTearDown(discovery.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: settings),
+          BlocProvider.value(value: discovery),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: SafeArea(
+              child: DiscoveryScreen(
+                onSelectDoctor: (_, _) {},
+                enableMapTiles: false,
+                patientName: 'Selam',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(', Selam'), findsOneWidget);
+    expect(find.text('Explore facilities'), findsOneWidget);
   });
 }

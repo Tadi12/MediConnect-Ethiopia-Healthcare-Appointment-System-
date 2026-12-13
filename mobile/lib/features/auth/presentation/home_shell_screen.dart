@@ -130,6 +130,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       initialState: widget.initialSyncState,
     );
     _refreshUnreadNotifications();
+    if (widget.session.user.role == UserRole.patient) {
+      _loadMyProfile();
+    }
     if (widget.session.user.role == UserRole.facilityAdmin ||
         widget.session.user.role == UserRole.checkInStaff) {
       _loadMyFacility();
@@ -149,6 +152,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     if (updated != null && mounted) {
       setState(() => _editedProfile = updated);
     }
+  }
+
+  Future<void> _loadMyProfile() async {
+    try {
+      final profile = await _userProfileApi.getMyProfile(
+        accessToken: widget.session.accessToken,
+      );
+      if (!mounted) return;
+      setState(() => _editedProfile = profile);
+    } catch (_) {}
   }
 
   Future<void> _loadMyFacility() async {
@@ -613,6 +626,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => DiscoveryScreen(
             onSelectDoctor: _openSlotBooking,
             onOpenBookings: () => setState(() => _selectedIndex = 1),
+            patientName: _editedProfile?.firstName,
           ),
         ),
         (

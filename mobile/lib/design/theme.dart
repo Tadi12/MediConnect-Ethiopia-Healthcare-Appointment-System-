@@ -3,6 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 abstract final class AppTheme {
+  /// Pointer cursor on hover for enabled buttons; default cursor when disabled.
+  static final _pointerCursor = WidgetStateProperty.resolveWith<MouseCursor>(
+    (states) => states.contains(WidgetState.disabled)
+        ? SystemMouseCursors.basic
+        : SystemMouseCursors.click,
+  );
+
   static final light = _build(AppColors.light, Brightness.light);
   static final dark = _build(AppColors.dark, Brightness.dark);
   static final highContrastLight = _build(
@@ -26,6 +33,7 @@ abstract final class AppTheme {
     final minButton = largeTouchTargets ? const Size(56, 56) : null;
     final iconStyle = largeTouchTargets
         ? IconButton.styleFrom(minimumSize: const Size(56, 56))
+              .copyWith(mouseCursor: _pointerCursor)
         : base.iconButtonTheme.style;
 
     return base.copyWith(
@@ -211,7 +219,7 @@ abstract final class AppTheme {
           shape: controlShape,
           textStyle: text.labelLarge,
           elevation: 0,
-        ),
+        ).copyWith(mouseCursor: _pointerCursor),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -222,7 +230,7 @@ abstract final class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: Space.s20),
           shape: controlShape,
           textStyle: text.labelLarge,
-        ),
+        ).copyWith(mouseCursor: _pointerCursor),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -231,7 +239,10 @@ abstract final class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: Space.s12),
           shape: controlShape,
           textStyle: text.labelLarge,
-        ),
+        ).copyWith(mouseCursor: _pointerCursor),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom().copyWith(mouseCursor: _pointerCursor),
       ),
       iconTheme: IconThemeData(color: c.text2, size: 22),
       listTileTheme: ListTileThemeData(

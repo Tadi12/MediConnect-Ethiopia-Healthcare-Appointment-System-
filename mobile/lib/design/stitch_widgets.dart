@@ -290,7 +290,12 @@ class StitchCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       borderRadius: radius,
-      child: InkWell(onTap: onTap, borderRadius: radius, child: box),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        mouseCursor: SystemMouseCursors.click,
+        child: box,
+      ),
     );
   }
 }
@@ -373,6 +378,9 @@ class StitchIconButton extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
+        mouseCursor: onPressed == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         borderRadius: Radii.full,
         child: SizedBox(
           width: 44,
