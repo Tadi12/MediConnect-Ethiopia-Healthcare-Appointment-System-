@@ -47,7 +47,7 @@ import '../../sync/presentation/sync_cubit.dart';
 import '../../sync/presentation/sync_status_banner.dart';
 import '../domain/auth_models.dart';
 import 'auth_bloc.dart';
-import 'accessibility_settings_screen.dart';
+import 'settings_screen.dart';
 import '../../../core/utils/error_message.dart';
 
 class HomeShellScreen extends StatefulWidget {
@@ -387,37 +387,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   const Divider(height: 1),
                 ],
                 ListTile(
-                  leading: const Icon(Icons.translate_outlined),
-                  title: Text(s.languageLabel),
-                  trailing: Text(
-                    settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                    style: t.labelMedium?.copyWith(color: c.brand),
-                  ),
-                  onTap: () =>
-                      context.read<AppSettingsCubit>().toggleLanguage(),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.event_outlined),
-                  title: Text(s.calendarLabel),
-                  trailing: Text(
-                    settings.calendar == CalendarPreference.gc
-                        ? 'Gregorian'
-                        : "Ge'ez",
-                    style: t.labelMedium?.copyWith(color: c.brand),
-                  ),
-                  onTap: () =>
-                      context.read<AppSettingsCubit>().toggleCalendar(),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.accessibility_new_outlined),
-                  title: const Text('Accessibility'),
-                  subtitle: const Text('Text, contrast, and voice options'),
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('Settings'),
+                  subtitle: const Text('Calendar, language, and accessibility'),
                   trailing: const Icon(Icons.chevron_right_outlined),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const AccessibilitySettingsScreen(),
+                      builder: (_) => const SettingsScreen(),
                     ),
                   ),
                 ),

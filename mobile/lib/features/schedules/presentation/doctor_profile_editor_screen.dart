@@ -1,13 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/doctor_management_api_client.dart';
+import '../../auth/presentation/settings_screen.dart';
 import '../../../../core/utils/error_message.dart';
 
 class DoctorProfileEditorScreen extends StatefulWidget {
@@ -243,7 +242,12 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         border: Border.all(color: colors.borderSubtle),
         borderRadius: Radii.lg,
       ),
-      child: Padding(padding: const EdgeInsets.all(Space.s16), child: child),
+      // Transparent Material so tile ink splashes (switch tiles, Settings
+      // tile) render above this card's decorated background.
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s16),
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
     );
   }
 
@@ -251,7 +255,6 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
-    final settings = context.watch<AppSettingsCubit>().state;
     final avatarUrl = _avatarController.text.trim();
 
     if (_loading) {
@@ -283,7 +286,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
             Text('Profile & Settings', style: text.headlineSmall),
             const SizedBox(height: Space.s4),
             Text(
-              'Manage your public profile, language, and alerts.',
+              'Manage your public profile and alerts.',
               style: text.bodyMedium?.copyWith(color: colors.text2),
             ),
             const SizedBox(height: Space.s16),
@@ -450,24 +453,6 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
               ),
             ],
             const SizedBox(height: Space.s20),
-            Text('Language / ቋንቋ', style: text.titleMedium),
-            const SizedBox(height: Space.s8),
-            _sectionCard(
-              child: SegmentedButton<AppLanguage>(
-                segments: const [
-                  ButtonSegment(value: AppLanguage.en, label: Text('English')),
-                  ButtonSegment(value: AppLanguage.am, label: Text('አማርኛ')),
-                ],
-                selected: {settings.language},
-                onSelectionChanged: (selection) {
-                  if (selection.isNotEmpty &&
-                      selection.first != settings.language) {
-                    context.read<AppSettingsCubit>().toggleLanguage();
-                  }
-                },
-              ),
-            ),
-            const SizedBox(height: Space.s20),
             Text('Notifications', style: text.titleMedium),
             const SizedBox(height: Space.s8),
             _sectionCard(
@@ -508,6 +493,23 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       child: LinearProgressIndicator(),
                     ),
                 ],
+              ),
+            ),
+            const SizedBox(height: Space.s20),
+            Text('Settings', style: text.titleMedium),
+            const SizedBox(height: Space.s8),
+            _sectionCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Settings'),
+                subtitle: const Text('Calendar, language, and accessibility'),
+                trailing: const Icon(Icons.chevron_right_outlined),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: Space.s24),

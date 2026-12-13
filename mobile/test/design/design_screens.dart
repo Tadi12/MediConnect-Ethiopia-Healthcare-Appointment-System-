@@ -15,6 +15,7 @@ import 'package:mediconnect_mobile/features/auth/presentation/otp_verify_screen.
 import 'package:mediconnect_mobile/features/auth/presentation/register_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/welcome_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/accessibility_settings_screen.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/settings_screen.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/booking_bloc.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen.dart';
@@ -509,6 +510,7 @@ final Map<String, Widget Function()> designScreens = {
   ),
   'welcome': () => _wrap(WelcomeScreen(onGetStarted: () {}, onLogin: () {})),
   'accessibility_settings': () => _wrap(const AccessibilitySettingsScreen()),
+  'settings': () => _wrap(const SettingsScreen()),
   'bookings_empty': () {
     final bloc = BookingBloc(api: _PreviewBookingGateway())
       ..add(const BookingLoadMyRequested('preview'));
