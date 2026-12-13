@@ -121,11 +121,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               // Stitch Header
               StaggeredEntrance(
                 index: 0,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: Space.s8,
-                  runSpacing: Space.s4,
+                // A Row (not a Wrap) so "Mark all read" stays trailing on the
+                // header line instead of wrapping alone under the back button.
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     StitchIconButton(
                       icon: Icons.arrow_back_rounded,
@@ -133,36 +132,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
                     const SizedBox(width: Space.s8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAm ? 'ማሳወቂያዎች' : 'Notifications',
-                          style: t.headlineSmall,
-                        ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          isAm
-                              ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
-                              : 'Appointment updates & clinic reminders',
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                        ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FitText(
+                            isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                            style: t.headlineSmall,
+                          ),
+                          const SizedBox(height: Space.s2),
+                          Text(
+                            isAm
+                                ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
+                                : 'Appointment updates & clinic reminders',
+                            style: t.bodyMedium?.copyWith(color: c.text2),
+                          ),
+                        ],
+                      ),
                     ),
-                    AnimatedSwitcher(
-                      duration: appMotionDuration(context, AppMotion.medium),
-                      switchInCurve: AppMotion.ease,
-                      switchOutCurve: AppMotion.ease,
-                      transitionBuilder: appFadeSlideTransition,
-                      child: unreadCount > 0
-                          ? TextButton(
-                              key: const ValueKey('mark-all'),
-                              onPressed: _markAllRead,
-                              child: Text(isAm ? 'ሁሉንም አንብብ' : 'Mark all read'),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('mark-all-idle'),
-                            ),
+                    // Loose-flexed so the header row cannot overflow at
+                    // narrow widths / large text scales; label scales down.
+                    Flexible(
+                      child: AnimatedSwitcher(
+                        duration: appMotionDuration(context, AppMotion.medium),
+                        switchInCurve: AppMotion.ease,
+                        switchOutCurve: AppMotion.ease,
+                        transitionBuilder: appFadeSlideTransition,
+                        child: unreadCount > 0
+                            ? TextButton(
+                                key: const ValueKey('mark-all'),
+                                onPressed: _markAllRead,
+                                child: FitText(
+                                  isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
+                                ),
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('mark-all-idle'),
+                              ),
+                      ),
                     ),
                   ],
                 ),
@@ -294,7 +301,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: Text(title, style: t.titleSmall),
+                                        child: FitText(
+                                          title,
+                                          style: t.titleSmall,
+                                        ),
                                       ),
                                       AnimatedScale(
                                         scale: item.isRead ? 0 : 1,

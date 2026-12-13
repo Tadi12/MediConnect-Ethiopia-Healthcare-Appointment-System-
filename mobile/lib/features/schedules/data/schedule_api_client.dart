@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../../../core/config/api_config.dart';
 
 abstract class ScheduleGateway {
@@ -37,8 +39,8 @@ abstract class ScheduleGateway {
 
 class ScheduleApiClient implements ScheduleGateway {
   ScheduleApiClient({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final http.Client _client;
   final String _baseUrl;
@@ -55,7 +57,9 @@ class ScheduleApiClient implements ScheduleGateway {
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      throw Exception((data['error'] as String?) ?? 'Could not update working days.');
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not update working days.',
+      );
     }
   }
 
@@ -76,7 +80,9 @@ class ScheduleApiClient implements ScheduleGateway {
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      throw Exception((data['error'] as String?) ?? 'Could not update slot availability.');
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not update slot availability.',
+      );
     }
   }
 
@@ -97,7 +103,7 @@ class ScheduleApiClient implements ScheduleGateway {
         'Authorization': 'Bearer $accessToken',
       },
       body: jsonEncode({
-        if (scheduleId != null) 'scheduleId': scheduleId,
+        'scheduleId': ?scheduleId,
         'dayOfWeek': dayOfWeek,
         'startTime': startTime,
         'endTime': endTime,
@@ -132,7 +138,9 @@ class ScheduleApiClient implements ScheduleGateway {
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      throw Exception((data['error'] as String?) ?? 'Could not save exception.');
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not save exception.',
+      );
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     return (data['requiresBulkTriage'] as bool?) ?? false;

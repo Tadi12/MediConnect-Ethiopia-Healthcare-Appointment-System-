@@ -151,10 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                     const SizedBox(width: Space.s8),
                                     Flexible(
-                                      child: Text(
+                                      child: FitText(
                                         'MediConnect',
                                         style: t.titleSmall,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ],

@@ -96,9 +96,7 @@ class AppSettingsState extends Equatable {
 }
 
 class AppSettingsCubit extends Cubit<AppSettingsState> {
-  AppSettingsCubit({AppSettingsStorage? storage})
-    : _storage = storage,
-      super(const AppSettingsState()) {
+  AppSettingsCubit({this._storage}) : super(const AppSettingsState()) {
     _restore();
   }
 

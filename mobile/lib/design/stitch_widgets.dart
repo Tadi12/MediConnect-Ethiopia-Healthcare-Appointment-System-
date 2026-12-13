@@ -36,6 +36,75 @@ class MediConnectThemeToggle extends StatelessWidget {
   }
 }
 
+/// Allows line breaks after punctuation in long unspaced tokens (emails,
+/// reference codes) so they wrap at `.`/`@`/`-`/`_` instead of being split
+/// mid-word with a hyphen. The inserted zero-width spaces are invisible.
+String allowBreaks(String text) =>
+    text.replaceAllMapped(RegExp(r'([.@_\-])'), (m) => '${m[1]}\u200B');
+
+/// Single-line text that scales down instead of breaking mid-word or
+/// truncating when its width is constrained (app-bar titles, headlines in
+/// rows at large text scales). At normal scales it renders identically to
+/// [Text]; give it a flex-bound width (Expanded/Flexible) to engage.
+class FitText extends StatelessWidget {
+  const FitText(
+    this.text, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(text, style: style, textAlign: textAlign, maxLines: 1),
+    );
+  }
+}
+
+/// Centers [child] when it fits the viewport, and scrolls instead of
+/// overflowing when it does not (landscape phones, large text scales).
+/// Use for full-screen error/loading states that would otherwise be
+/// squeezed by a plain [Center] in short viewports.
+class ScrollCenter extends StatelessWidget {
+  const ScrollCenter({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.s24),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final verticalPadding = padding.vertical;
+        final minHeight = (constraints.maxHeight - verticalPadding).clamp(
+          0.0,
+          double.infinity,
+        );
+        return SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Center(child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Semantic tonal status badge matching Stitch `badge-status-*` components.
 enum StitchBadgeTone { success, warning, error, info, neutral, teal }
 
@@ -147,11 +216,9 @@ class StitchStatusBadge extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           Flexible(
-            child: Text(
-              label,
-              style: t.labelMedium?.copyWith(color: fg),
-              overflow: TextOverflow.ellipsis,
-            ),
+            // Scale down instead of ellipsizing when a row squeezes the
+            // badge (large text scales): the label stays fully readable.
+            child: FitText(label, style: t.labelMedium?.copyWith(color: fg)),
           ),
         ],
       ),

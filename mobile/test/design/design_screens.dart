@@ -13,7 +13,11 @@ import 'package:mediconnect_mobile/features/auth/presentation/home_shell_screen.
 import 'package:mediconnect_mobile/features/auth/presentation/login_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/otp_verify_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/register_screen.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/welcome_screen.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/accessibility_settings_screen.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/booking_bloc.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen.dart';
 import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/qr_ticket_screen.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_screen.dart';
@@ -501,6 +505,92 @@ final Map<String, Widget Function()> designScreens = {
           createdAt: '2026-12-07T09:00:00Z',
         ),
       ],
+    ),
+  ),
+  'welcome': () => _wrap(WelcomeScreen(onGetStarted: () {}, onLogin: () {})),
+  'accessibility_settings': () => _wrap(const AccessibilitySettingsScreen()),
+  'bookings_empty': () {
+    final bloc = BookingBloc(api: _PreviewBookingGateway())
+      ..add(const BookingLoadMyRequested('preview'));
+    return BlocProvider.value(
+      value: bloc,
+      child: _wrap(
+        Scaffold(
+          body: BookingsScreen(
+            onOpenTicket: (_) {},
+            onCancelAppointment: (_) {},
+            onRefresh: () {},
+            onBookAppointment: () {},
+            onBrowseFacilities: () {},
+          ),
+        ),
+      ),
+    );
+  },
+  'home_doctor': () => _wrap(
+    HomeShellScreen(
+      session: const AuthSession(
+        accessToken: 'preview',
+        refreshToken: 'preview',
+        user: AuthUser(
+          userId: '1',
+          phoneE164: '+251911223344',
+          email: 'doctor@example.et',
+          role: UserRole.doctor,
+        ),
+      ),
+      discoveryGateway: _PreviewDiscoveryGateway(),
+      bookingGateway: _PreviewBookingGateway(),
+      checkInGateway: _PreviewCheckInGateway(),
+      syncGateway: _PreviewSyncGateway(),
+      reportGateway: _PreviewReportGateway(),
+      scheduleGateway: _PreviewScheduleGateway(),
+      notificationGateway: _PreviewNotificationGateway(),
+      cacheStore: InMemoryLocalCacheStore(),
+    ),
+  ),
+  'home_facility_admin': () => _wrap(
+    HomeShellScreen(
+      session: const AuthSession(
+        accessToken: 'preview',
+        refreshToken: 'preview',
+        user: AuthUser(
+          userId: '1',
+          phoneE164: '+251911223344',
+          email: 'admin@example.et',
+          role: UserRole.facilityAdmin,
+        ),
+      ),
+      discoveryGateway: _PreviewDiscoveryGateway(),
+      bookingGateway: _PreviewBookingGateway(),
+      checkInGateway: _PreviewCheckInGateway(),
+      syncGateway: _PreviewSyncGateway(),
+      reportGateway: _PreviewReportGateway(),
+      scheduleGateway: _PreviewScheduleGateway(),
+      notificationGateway: _PreviewNotificationGateway(),
+      cacheStore: InMemoryLocalCacheStore(),
+    ),
+  ),
+  'home_system_admin': () => _wrap(
+    HomeShellScreen(
+      session: const AuthSession(
+        accessToken: 'preview',
+        refreshToken: 'preview',
+        user: AuthUser(
+          userId: '1',
+          phoneE164: '+251911223344',
+          email: 'system@example.et',
+          role: UserRole.systemAdmin,
+        ),
+      ),
+      discoveryGateway: _PreviewDiscoveryGateway(),
+      bookingGateway: _PreviewBookingGateway(),
+      checkInGateway: _PreviewCheckInGateway(),
+      syncGateway: _PreviewSyncGateway(),
+      reportGateway: _PreviewReportGateway(),
+      scheduleGateway: _PreviewScheduleGateway(),
+      notificationGateway: _PreviewNotificationGateway(),
+      cacheStore: InMemoryLocalCacheStore(),
     ),
   ),
 };

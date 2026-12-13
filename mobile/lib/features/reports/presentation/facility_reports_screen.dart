@@ -339,13 +339,13 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                       widget.facilities!.length > 1) ...[
                     const SizedBox(height: Space.s16),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue:
                           widget.facilities!.any(
                             (f) => f.facilityId == _selectedFacilityId,
                           )
                           ? _selectedFacilityId
                           : widget.facilities!.first.facilityId,
-                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Facility'),
                       items: widget.facilities!
                           .map(
@@ -356,8 +356,9 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                           )
                           .toList(),
                       onChanged: (value) {
-                        if (value == null || value == _selectedFacilityId)
+                        if (value == null || value == _selectedFacilityId) {
                           return;
+                        }
                         setState(() => _selectedFacilityId = value);
                         _load();
                       },
@@ -367,15 +368,23 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                   Wrap(
                     spacing: Space.s8,
                     runSpacing: Space.s8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _periodButton('Last 30 days', _ReportPeriod.last30Days),
                       _periodButton('This quarter', _ReportPeriod.thisQuarter),
                       _periodButton('Year to date', _ReportPeriod.yearToDate),
-                      Text(
-                        'Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}',
-                        style: t.bodySmall?.copyWith(
-                          color: context.colors.text2,
+                    ],
+                  ),
+                  const SizedBox(height: Space.s8),
+                  // Own row: inside the buttons Wrap the refresh icon ended
+                  // up stranded far from the window text it belongs to.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}',
+                          style: t.bodySmall?.copyWith(
+                            color: context.colors.text2,
+                          ),
                         ),
                       ),
                       IconButton(

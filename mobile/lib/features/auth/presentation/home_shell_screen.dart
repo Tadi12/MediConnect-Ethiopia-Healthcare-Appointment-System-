@@ -49,6 +49,7 @@ import '../../sync/presentation/sync_status_banner.dart';
 import '../domain/auth_models.dart';
 import 'auth_bloc.dart';
 import 'accessibility_settings_screen.dart';
+import '../../../core/utils/error_message.dart';
 
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({
@@ -179,7 +180,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         dateYmd: dateYmd,
       );
     } catch (e) {
-      initialError = e.toString().replaceFirst('Exception: ', '');
+      initialError = errorMessageOf(e);
     }
 
     if (!mounted) return;
@@ -261,7 +262,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         dateYmd: dateYmd,
       );
     } catch (e) {
-      initialError = e.toString().replaceFirst('Exception: ', '');
+      initialError = errorMessageOf(e);
     }
 
     var selectedVisitType = 'INITIAL';
@@ -687,10 +688,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   layoutBuilder: (currentChild, previousChildren) => Stack(
                     alignment: Alignment.topCenter,
                     fit: StackFit.expand,
-                    children: [
-                      ...previousChildren,
-                      if (currentChild != null) currentChild,
-                    ],
+                    children: [...previousChildren, ?currentChild],
                   ),
                   child: KeyedSubtree(
                     key: ValueKey(activeIndex),
@@ -706,7 +704,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 children: [
                   const MediConnectLogo(size: 24),
                   const SizedBox(width: Space.s8),
-                  const Expanded(child: Text('MediConnect')),
+                  const Expanded(child: FitText('MediConnect')),
                 ],
               ),
               actions: [
@@ -744,26 +742,26 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                           color: c.surface1,
                           child: SizedBox(
                             width: 240,
-                            child: Padding(
+                            // ListView (not Column) so the rail scrolls
+                            // instead of overflowing at large text scales
+                            // or in short landscape viewports.
+                            child: ListView(
                               padding: const EdgeInsets.all(Space.s12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (var i = 0; i < destinations.length; i++)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: Space.s4,
-                                      ),
-                                      child: ListTile(
-                                        selected: i == activeIndex,
-                                        leading: destinations[i].icon,
-                                        title: Text(destinations[i].label),
-                                        onTap: () =>
-                                            setState(() => _selectedIndex = i),
-                                      ),
+                              children: [
+                                for (var i = 0; i < destinations.length; i++)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: Space.s4,
                                     ),
-                                ],
-                              ),
+                                    child: ListTile(
+                                      selected: i == activeIndex,
+                                      leading: destinations[i].icon,
+                                      title: Text(destinations[i].label),
+                                      onTap: () =>
+                                          setState(() => _selectedIndex = i),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),

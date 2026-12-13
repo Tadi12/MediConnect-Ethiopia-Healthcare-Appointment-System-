@@ -8,6 +8,7 @@ import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../data/doctor_management_api_client.dart';
 import '../data/schedule_api_client.dart';
+import '../../../core/utils/error_message.dart';
 
 class DoctorScheduleScreen extends StatefulWidget {
   const DoctorScheduleScreen({
@@ -140,7 +141,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
       if (!mounted) return;
       setState(() {
         _profileLoading = false;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
       await _loadSlots();
@@ -165,7 +166,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
       setState(() {
         _slots = const [];
         _slotsLoading = false;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     }
@@ -246,7 +247,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     } finally {
@@ -272,7 +273,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     } finally {
@@ -282,8 +283,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
 
   bool _canToggle(TimeSlotItem slot) {
     if (!widget.allowSlotToggle ||
-        (slot.status != 'AVAILABLE' && slot.status != 'BLOCKED'))
+        (slot.status != 'AVAILABLE' && slot.status != 'BLOCKED')) {
       return false;
+    }
     final parts = slot.startTimeEat.split(':');
     if (parts.length < 2) return false;
     final hour = int.tryParse(parts[0]);
@@ -324,7 +326,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     } finally {
@@ -423,37 +425,47 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           const SizedBox(height: Space.s20),
           Text('Working Days', style: text.titleMedium),
           const SizedBox(height: Space.s8),
-          Wrap(
-            spacing: Space.s8,
-            runSpacing: Space.s8,
+          // One equal segment per day on a single row; a Wrap stranded the
+          // seventh day (Sunday) alone on its own line at phone widths.
+          Row(
             children: List.generate(7, (day) {
               final active = _workingDays.contains(day);
-              return Semantics(
-                button: true,
-                selected: active,
-                label: _dayNames[day],
-                child: ChoiceChip(
-                  label: Text(_shortDays[day]),
-                  selected: active,
-                  onSelected: _busy
-                      ? null
-                      : (selected) => setState(() {
-                          if (selected) {
-                            _workingDays.add(day);
-                          } else {
-                            _workingDays.remove(day);
-                          }
-                        }),
-                  showCheckmark: false,
-                  selectedColor: colors.primaryContainer,
-                  labelStyle: TextStyle(
-                    color: active ? colors.onPrimaryContainer : colors.text2,
-                    fontWeight: FontWeight.w700,
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: day < 6 ? Space.s8 : 0),
+                  child: Semantics(
+                    button: true,
+                    selected: active,
+                    label: _dayNames[day],
+                    child: ChoiceChip(
+                      // shrinkWrap: the padded tap target (48) is wider than a
+                      // 1/7-width segment on narrow phones and overflowed the row.
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      label: Text(_shortDays[day]),
+                      selected: active,
+                      onSelected: _busy
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected) {
+                                _workingDays.add(day);
+                              } else {
+                                _workingDays.remove(day);
+                              }
+                            }),
+                      showCheckmark: false,
+                      selectedColor: colors.primaryContainer,
+                      labelStyle: TextStyle(
+                        color: active
+                            ? colors.onPrimaryContainer
+                            : colors.text2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      side: BorderSide(
+                        color: active ? colors.brand : colors.borderSubtle,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+                    ),
                   ),
-                  side: BorderSide(
-                    color: active ? colors.brand : colors.borderSubtle,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: Space.s4),
                 ),
               );
             }),
@@ -463,29 +475,40 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           const SizedBox(height: Space.s8),
           Row(
             children: [
+              // Short labels + HH:MM hints: the long floating labels
+              // overflowed these half-width fields at large text scales.
               Expanded(
                 child: TextField(
                   controller: _startController,
                   enabled: !_busy,
                   keyboardType: TextInputType.datetime,
-                  decoration: const InputDecoration(labelText: 'Start (HH:MM)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Start',
+                    hintText: 'HH:MM',
+                  ),
                 ),
               ),
-              const SizedBox(width: Space.s12),
+              const SizedBox(width: Space.s8),
               Text('–', style: text.titleLarge),
-              const SizedBox(width: Space.s12),
+              const SizedBox(width: Space.s8),
               Expanded(
                 child: TextField(
                   controller: _endController,
                   enabled: !_busy,
                   keyboardType: TextInputType.datetime,
-                  decoration: const InputDecoration(labelText: 'End (HH:MM)'),
+                  decoration: const InputDecoration(
+                    labelText: 'End',
+                    hintText: 'HH:MM',
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: Space.s12),
           DropdownButtonFormField<int>(
+            // isExpanded: without it the selected item sizes intrinsically
+            // and overflows the decorator row at large text scales.
+            isExpanded: true,
             initialValue: _durations.contains(_slotDurationMin)
                 ? _slotDurationMin
                 : 30,

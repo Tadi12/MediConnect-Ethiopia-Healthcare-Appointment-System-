@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/checkin_api_client.dart';
+import '../../../../core/utils/error_message.dart';
 
 enum CheckInResultType { invalid, expired, redeemed, wrongFacility, wrongDate, valid, completed }
 
@@ -76,7 +77,7 @@ class _CheckInResultScreenState extends State<CheckInResultScreen> {
           'CHECK_IN_PROHIBITED' => CheckInResultType.invalid,
           _ => _type,
         };
-        _message = error.toString().replaceFirst('Exception: ', '');
+        _message = errorMessageOf(error);
         _busy = false;
       });
     }

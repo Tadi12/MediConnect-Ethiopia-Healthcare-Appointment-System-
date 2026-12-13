@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
+
 import '../../../core/config/api_config.dart';
 
 class FacilityReportSummary extends Equatable {
@@ -51,22 +53,25 @@ class FacilityReportSummary extends Equatable {
 
   @override
   List<Object?> get props => [
-        facilityId,
-        totalBookings,
-        confirmedCount,
-        checkedInCount,
-        completedCount,
-        missedCount,
-        cancelledCount,
-        approvalRatePct,
-        checkInRatePct,
-        noShowRatePct,
-        departmentBreakdown,
-      ];
+    facilityId,
+    totalBookings,
+    confirmedCount,
+    checkedInCount,
+    completedCount,
+    missedCount,
+    cancelledCount,
+    approvalRatePct,
+    checkInRatePct,
+    noShowRatePct,
+    departmentBreakdown,
+  ];
 }
 
 class FacilityDepartmentReport extends Equatable {
-  const FacilityDepartmentReport({required this.name, required this.appointmentCount});
+  const FacilityDepartmentReport({
+    required this.name,
+    required this.appointmentCount,
+  });
   final String name;
   final int appointmentCount;
 
@@ -99,8 +104,8 @@ abstract class ReportGateway {
 
 class ReportApiClient implements ReportGateway {
   ReportApiClient({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final http.Client _client;
   final String _baseUrl;
@@ -113,12 +118,8 @@ class ReportApiClient implements ReportGateway {
     String? toDate,
   }) async {
     final res = await _client.get(
-      Uri.parse('$_baseUrl/reports/facility/$facilityId/summary').replace(
-        queryParameters: {
-          if (fromDate != null) 'from': fromDate,
-          if (toDate != null) 'to': toDate,
-        },
-      ),
+      Uri.parse('$_baseUrl/reports/facility/$facilityId/summary')
+          .replace(queryParameters: {'from': ?fromDate, 'to': ?toDate}),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {
@@ -138,12 +139,9 @@ class ReportApiClient implements ReportGateway {
     String? toDate,
   }) async {
     final res = await _client.get(
-      Uri.parse('$_baseUrl/reports/facility/$facilityId/export')
-          .replace(queryParameters: {
-        'format': format,
-        if (fromDate != null) 'from': fromDate,
-        if (toDate != null) 'to': toDate,
-      }),
+      Uri.parse('$_baseUrl/reports/facility/$facilityId/export').replace(
+        queryParameters: {'format': format, 'from': ?fromDate, 'to': ?toDate},
+      ),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {

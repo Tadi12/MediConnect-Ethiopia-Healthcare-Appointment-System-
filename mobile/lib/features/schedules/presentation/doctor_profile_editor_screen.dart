@@ -8,6 +8,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/doctor_management_api_client.dart';
+import '../../../../core/utils/error_message.dart';
 
 class DoctorProfileEditorScreen extends StatefulWidget {
   const DoctorProfileEditorScreen({
@@ -72,7 +73,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       _loadError = null;
     });
     try {
-      final profile = await widget.api.getMyProfile(accessToken: widget.accessToken);
+      final profile = await widget.api.getMyProfile(
+        accessToken: widget.accessToken,
+      );
       if (!mounted) return;
       _nameController.text = profile.fullName;
       _qualificationController.text = profile.qualification ?? '';
@@ -82,7 +85,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       _bioController.text = profile.bio ?? '';
       _avatarController.text = profile.profilePictureUrl ?? '';
       setState(() {
-        _appointmentRequests = profile.notificationPreferences.appointmentRequests;
+        _appointmentRequests =
+            profile.notificationPreferences.appointmentRequests;
         _checkInAlerts = profile.notificationPreferences.patientCheckinAlerts;
         _loading = false;
       });
@@ -90,7 +94,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = error.toString().replaceFirst('Exception: ', '');
+        _loadError = errorMessageOf(error);
       });
     }
   }
@@ -115,8 +119,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       final mimeType = lower.endsWith('.png')
           ? 'image/png'
           : lower.endsWith('.webp')
-              ? 'image/webp'
-              : 'image/jpeg';
+          ? 'image/webp'
+          : 'image/jpeg';
       final updated = await widget.api.uploadMyAvatar(
         accessToken: widget.accessToken,
         mimeType: mimeType,
@@ -134,7 +138,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       setState(() {
         _uploadingPhoto = false;
         _localPreviewBytes = null;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     }
@@ -184,7 +188,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     }
@@ -225,7 +229,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         _savingPreferences = false;
         _appointmentRequests = previousAppointments;
         _checkInAlerts = previousCheckIns;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     }
@@ -239,10 +243,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         border: Border.all(color: colors.borderSubtle),
         borderRadius: Radii.lg,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.s16),
-        child: child,
-      ),
+      child: Padding(padding: const EdgeInsets.all(Space.s16), child: child),
     );
   }
 
@@ -257,16 +258,13 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       return const Center(child: StitchSkeletonCard());
     }
     if (_loadError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(Space.s24),
-          child: StitchErrorState(
-            title: 'Could not load your profile',
-            message: _loadError!,
-            icon: Icons.wifi_off_rounded,
-            retryLabel: 'Retry connection',
-            onRetry: _load,
-          ),
+      return ScrollCenter(
+        child: StitchErrorState(
+          title: 'Could not load your profile',
+          message: _loadError!,
+          icon: Icons.wifi_off_rounded,
+          retryLabel: 'Retry connection',
+          onRetry: _load,
         ),
       );
     }
@@ -275,11 +273,19 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.s16, Space.s16, Space.s16, Space.s32),
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s16,
+            Space.s16,
+            Space.s32,
+          ),
           children: [
             Text('Profile & Settings', style: text.headlineSmall),
             const SizedBox(height: Space.s4),
-            Text('Manage your public profile, language, and alerts.', style: text.bodyMedium?.copyWith(color: colors.text2)),
+            Text(
+              'Manage your public profile, language, and alerts.',
+              style: text.bodyMedium?.copyWith(color: colors.text2),
+            ),
             const SizedBox(height: Space.s16),
             _sectionCard(
               child: Row(
@@ -292,14 +298,21 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       child: SizedBox.square(
                         dimension: 68,
                         child: _localPreviewBytes != null
-                            ? Image.memory(_localPreviewBytes!, fit: BoxFit.cover)
+                            ? Image.memory(
+                                _localPreviewBytes!,
+                                fit: BoxFit.cover,
+                              )
                             : avatarUrl.isNotEmpty
-                                ? Image.network(
-                                    avatarUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(Icons.person_outline),
-                                  )
-                                : StitchAvatar(name: _nameController.text, size: 68),
+                            ? Image.network(
+                                avatarUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const Icon(Icons.person_outline),
+                              )
+                            : StitchAvatar(
+                                name: _nameController.text,
+                                size: 68,
+                              ),
                       ),
                     ),
                   ),
@@ -310,9 +323,15 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       children: [
                         Text(_nameController.text, style: text.titleMedium),
                         const SizedBox(height: Space.s4),
-                        Text(_qualificationController.text, style: text.bodyMedium?.copyWith(color: colors.text2)),
+                        Text(
+                          _qualificationController.text,
+                          style: text.bodyMedium?.copyWith(color: colors.text2),
+                        ),
                         const SizedBox(height: Space.s4),
-                        Text(widget.email, style: text.bodySmall?.copyWith(color: colors.text2)),
+                        Text(
+                          widget.email,
+                          style: text.bodySmall?.copyWith(color: colors.text2),
+                        ),
                       ],
                     ),
                   ),
@@ -335,27 +354,37 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                   TextField(
                     controller: _qualificationController,
                     enabled: !_saving,
-                    decoration: const InputDecoration(labelText: 'Clinical title'),
+                    decoration: const InputDecoration(
+                      labelText: 'Clinical title',
+                    ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: _yearsController,
                     enabled: !_saving,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Years of experience'),
+                    decoration: const InputDecoration(
+                      labelText: 'Years of experience',
+                    ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: _languagesController,
                     enabled: !_saving,
-                    decoration: const InputDecoration(labelText: 'Spoken languages'),
+                    decoration: const InputDecoration(
+                      labelText: 'Spoken languages',
+                    ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: _feeController,
                     enabled: !_saving,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Consultation fee (ETB)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Consultation fee (ETB)',
+                    ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
@@ -363,21 +392,33 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                     enabled: !_saving,
                     maxLines: 4,
                     maxLength: 2000,
-                    decoration: const InputDecoration(labelText: 'Professional biography'),
+                    decoration: const InputDecoration(
+                      labelText: 'Professional biography',
+                    ),
                   ),
                   const SizedBox(height: Space.s8),
                   OutlinedButton.icon(
                     onPressed: _uploadingPhoto ? null : _pickAndUploadPhoto,
                     icon: _uploadingPhoto
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.photo_camera_outlined),
-                    label: Text(_uploadingPhoto ? 'Uploading photo…' : 'Change profile photo'),
+                    label: Text(
+                      _uploadingPhoto
+                          ? 'Uploading photo…'
+                          : 'Change profile photo',
+                    ),
                   ),
                   const SizedBox(height: Space.s12),
                   FilledButton(
                     onPressed: _saving ? null : _saveProfile,
                     child: _saving
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Text('Save Profile Changes'),
                   ),
                 ],
@@ -388,12 +429,23 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
               Row(
                 children: [
                   Icon(
-                    _feedbackSuccess ? Icons.check_circle_outline : Icons.info_outline,
+                    _feedbackSuccess
+                        ? Icons.check_circle_outline
+                        : Icons.info_outline,
                     color: _feedbackSuccess ? colors.success : colors.danger,
                     size: 20,
                   ),
                   const SizedBox(width: Space.s8),
-                  Expanded(child: Text(_feedback!, style: text.bodySmall?.copyWith(color: _feedbackSuccess ? colors.success : colors.danger))),
+                  Expanded(
+                    child: Text(
+                      _feedback!,
+                      style: text.bodySmall?.copyWith(
+                        color: _feedbackSuccess
+                            ? colors.success
+                            : colors.danger,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -408,7 +460,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 ],
                 selected: {settings.language},
                 onSelectionChanged: (selection) {
-                  if (selection.isNotEmpty && selection.first != settings.language) {
+                  if (selection.isNotEmpty &&
+                      selection.first != settings.language) {
                     context.read<AppSettingsCubit>().toggleLanguage();
                   }
                 },
@@ -423,21 +476,31 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('New appointment requests'),
-                    subtitle: const Text('Alert when a patient requests a slot.'),
+                    subtitle: const Text(
+                      'Alert when a patient requests a slot.',
+                    ),
                     value: _appointmentRequests,
                     onChanged: _savingPreferences
                         ? null
-                        : (value) => _savePreferences(appointmentRequests: true, value: value),
+                        : (value) => _savePreferences(
+                            appointmentRequests: true,
+                            value: value,
+                          ),
                   ),
                   const Divider(height: 1),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Patient check-in alerts'),
-                    subtitle: const Text('Alert when reception checks in a patient.'),
+                    subtitle: const Text(
+                      'Alert when reception checks in a patient.',
+                    ),
                     value: _checkInAlerts,
                     onChanged: _savingPreferences
                         ? null
-                        : (value) => _savePreferences(appointmentRequests: false, value: value),
+                        : (value) => _savePreferences(
+                            appointmentRequests: false,
+                            value: value,
+                          ),
                   ),
                   if (_savingPreferences)
                     const Padding(

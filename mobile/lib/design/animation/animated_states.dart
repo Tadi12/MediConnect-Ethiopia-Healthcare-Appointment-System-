@@ -173,12 +173,14 @@ class AnimatedEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (asset != null)
+              // The bundled empty-state art carries generous transparent
+              // padding, so it needs a larger box to read at a sane size.
               LottieAnimationWidget(
                 asset: asset!,
-                width: 56,
-                height: 56,
+                width: 120,
+                height: 120,
                 semanticsLabel: title,
-                fallback: Icon(icon, size: 28, color: c.brand),
+                fallback: Icon(icon, size: 40, color: c.brand),
               )
             else
               Container(

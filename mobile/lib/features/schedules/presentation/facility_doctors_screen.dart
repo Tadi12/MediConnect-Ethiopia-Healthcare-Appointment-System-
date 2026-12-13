@@ -5,6 +5,7 @@ import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/doctor_management_api_client.dart';
 import '../data/schedule_api_client.dart';
 import 'doctor_schedule_screen.dart';
+import '../../../../core/utils/error_message.dart';
 
 class FacilityDoctorsScreen extends StatefulWidget {
   const FacilityDoctorsScreen({
@@ -73,7 +74,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(e);
         _feedbackSuccess = false;
       });
     }
@@ -242,7 +243,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                               setSheetState(() {
                                 submitting = false;
                                 sheetError =
-                                    e.toString().replaceFirst('Exception: ', '');
+                                    errorMessageOf(e);
                               });
                             }
                           },
@@ -371,7 +372,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                               setSheetState(() {
                                 submitting = false;
                                 sheetError =
-                                    e.toString().replaceFirst('Exception: ', '');
+                                    errorMessageOf(e);
                               });
                             }
                           },
@@ -412,7 +413,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(e);
         _feedbackSuccess = false;
       });
     }

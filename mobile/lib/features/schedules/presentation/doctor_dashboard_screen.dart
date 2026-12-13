@@ -6,6 +6,7 @@ import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../data/doctor_management_api_client.dart';
+import '../../../../core/utils/error_message.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
   const DoctorDashboardScreen({
@@ -131,9 +132,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       await _load();
     } catch (error) {
       if (!mounted) return;
-      setState(
-        () => _actionMessage = error.toString().replaceFirst('Exception: ', ''),
-      );
+      setState(() => _actionMessage = errorMessageOf(error));
     }
   }
 
@@ -173,16 +172,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       );
     }
     if (_failed && profile == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(Space.s24),
-          child: StitchErrorState(
-            title: 'Could not load your dashboard',
-            message: 'Check your connection and try again.',
-            icon: Icons.wifi_off_rounded,
-            retryLabel: 'Retry connection',
-            onRetry: _load,
-          ),
+      // ScrollCenter: a plain Center overflows in short (landscape)
+      // viewports because the error card is taller than the body.
+      return ScrollCenter(
+        child: StitchErrorState(
+          title: 'Could not load your dashboard',
+          message: 'Check your connection and try again.',
+          icon: Icons.wifi_off_rounded,
+          retryLabel: 'Retry connection',
+          onRetry: _load,
         ),
       );
     }

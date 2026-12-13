@@ -14,6 +14,7 @@ import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../domain/booking_models.dart';
+import '../../../core/utils/error_message.dart';
 
 class SlotBookingScreen extends StatefulWidget {
   const SlotBookingScreen({
@@ -114,7 +115,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
       setState(() {
         _slots = const [];
         _loadingSlots = false;
-        _localError = e.toString().replaceFirst('Exception: ', '');
+        _localError = errorMessageOf(e);
       });
     }
   }
@@ -144,7 +145,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
       if (!mounted) return;
       setState(() {
         _localSubmitting = false;
-        _localError = e.toString().replaceFirst('Exception: ', '');
+        _localError = errorMessageOf(e);
       });
     }
   }
@@ -215,7 +216,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             const MediConnectLogo(size: 24),
             const SizedBox(width: Space.s8),
             Expanded(
-              child: Text(isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot'),
+              child: FitText(isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot'),
             ),
           ],
         ),

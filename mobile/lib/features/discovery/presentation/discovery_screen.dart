@@ -182,7 +182,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           style: t.labelMedium?.copyWith(color: c.brand),
                         ),
                         const SizedBox(height: Space.s2),
-                        Text(
+                        FitText(
                           isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
                           style: t.headlineSmall,
                         ),

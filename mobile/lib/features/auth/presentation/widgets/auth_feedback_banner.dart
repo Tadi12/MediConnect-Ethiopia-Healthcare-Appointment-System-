@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../design/stitch_widgets.dart';
 import '../../../../design/tokens.dart';
 
 class AuthFeedbackBanner extends StatelessWidget {
@@ -36,7 +38,8 @@ class AuthFeedbackBanner extends StatelessWidget {
           const SizedBox(width: Space.s8),
           Expanded(
             child: Text(
-              message,
+              // Break long emails/codes at punctuation, not mid-word.
+              allowBreaks(message),
               style: t.bodyMedium?.copyWith(color: c.text1),
             ),
           ),

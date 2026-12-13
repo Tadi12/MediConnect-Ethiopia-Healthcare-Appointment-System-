@@ -4,6 +4,7 @@ import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/auth_api_client.dart';
 import 'widgets/auth_feedback_banner.dart';
+import '../../../../core/utils/error_message.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({
@@ -64,7 +65,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(e);
         _feedbackSuccess = false;
       });
     } finally {
@@ -109,7 +110,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _feedback = e.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(e);
         _feedbackSuccess = false;
       });
     } finally {

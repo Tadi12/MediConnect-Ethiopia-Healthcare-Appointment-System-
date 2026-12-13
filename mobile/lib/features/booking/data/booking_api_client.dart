@@ -211,8 +211,7 @@ class BookingApiClient implements BookingGateway {
           'rejectionReason': rejectionReason,
         if (consultationSummary != null && consultationSummary.isNotEmpty)
           'consultationSummary': consultationSummary,
-        if (followUpRecommendation != null)
-          'followUpRecommendation': followUpRecommendation,
+        'followUpRecommendation': ?followUpRecommendation,
       }),
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;

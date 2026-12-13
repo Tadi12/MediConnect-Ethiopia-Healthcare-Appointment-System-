@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
@@ -10,11 +11,7 @@ import 'auth_bloc.dart';
 import 'widgets/auth_feedback_banner.dart';
 
 class OtpVerifyScreen extends StatefulWidget {
-  const OtpVerifyScreen({
-    super.key,
-    required this.email,
-    this.feedback,
-  });
+  const OtpVerifyScreen({super.key, required this.email, this.feedback});
 
   final String email;
   final String? feedback;
@@ -63,10 +60,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    context.read<AuthBloc>().add(AuthVerifyOtpRequested(
-          email: widget.email,
-          otpCode: _otpController.text.trim(),
-        ));
+    context.read<AuthBloc>().add(
+      AuthVerifyOtpRequested(
+        email: widget.email,
+        otpCode: _otpController.text.trim(),
+      ),
+    );
   }
 
   void _resend() {
@@ -103,8 +102,10 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: 448,
-                    minHeight: (constraints.maxHeight - Space.s40)
-                        .clamp(0.0, double.infinity),
+                    minHeight: (constraints.maxHeight - Space.s40).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
                   ),
                   child: Form(
                     key: _formKey,
@@ -119,9 +120,18 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                             Expanded(
                               child: Row(
                                 children: [
-                                  const MediConnectLogo(size: 24, borderRadius: Radii.full),
+                                  const MediConnectLogo(
+                                    size: 24,
+                                    borderRadius: Radii.full,
+                                  ),
                                   const SizedBox(width: Space.s8),
-                                  Flexible(child: Text('MediConnect', style: t.titleSmall, overflow: TextOverflow.ellipsis)),
+                                  Flexible(
+                                    child: Text(
+                                      'MediConnect',
+                                      style: t.titleSmall,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -156,9 +166,11 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                             ),
                             const SizedBox(height: Space.s8),
                             Text(
-                              s.isAm
-                                  ? 'ወደ ${widget.email} የተላከውን ባለ 6-አሃዝ ኮድ ያስገቡ።'
-                                  : 'Enter the 6-digit verification code sent via Email to ${widget.email}.',
+                              allowBreaks(
+                                s.isAm
+                                    ? 'ወደ ${widget.email} የተላከውን ባለ 6-አሃዝ ኮድ ያስገቡ።'
+                                    : 'Enter the 6-digit verification code sent via Email to ${widget.email}.',
+                              ),
                               style: t.bodyMedium?.copyWith(color: c.text2),
                               textAlign: TextAlign.center,
                             ),
@@ -169,8 +181,9 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                               child: widget.feedback != null
                                   ? Padding(
                                       key: ValueKey(widget.feedback),
-                                      padding:
-                                          const EdgeInsets.only(top: Space.s16),
+                                      padding: const EdgeInsets.only(
+                                        top: Space.s16,
+                                      ),
                                       child: AuthFeedbackBanner(
                                         message: widget.feedback!,
                                       ),
@@ -197,8 +210,8 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                       builder: (context, boxConstraints) {
                                         final gap =
                                             boxConstraints.maxWidth < 280
-                                                ? Space.s4
-                                                : Space.s8;
+                                            ? Space.s4
+                                            : Space.s8;
                                         return Row(
                                           children: [
                                             for (var i = 0; i < 6; i++) ...[
@@ -213,14 +226,16 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                                     color: c.surface1,
                                                     borderRadius: Radii.md,
                                                     border: Border.all(
-                                                      color: (i == code.length ||
+                                                      color:
+                                                          (i == code.length ||
                                                                   (i == 5 &&
                                                                       code.length ==
                                                                           6)) ||
                                                               (i < code.length)
                                                           ? c.brand
                                                           : c.borderSubtle,
-                                                      width: (i == code.length ||
+                                                      width:
+                                                          (i == code.length ||
                                                               (i == 5 &&
                                                                   code.length ==
                                                                       6))
@@ -267,8 +282,8 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                         },
                                         validator: (v) =>
                                             (v == null || v.trim().length != 6)
-                                                ? 'Enter the 6-digit code.'
-                                                : null,
+                                            ? 'Enter the 6-digit code.'
+                                            : null,
                                       ),
                                     ),
                                   ),
@@ -312,7 +327,8 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                           ],
                                         ),
                                         TextButton(
-                                          onPressed: (isLoading ||
+                                          onPressed:
+                                              (isLoading ||
                                                   _secondsRemaining > 0)
                                               ? null
                                               : _resend,

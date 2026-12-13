@@ -6,6 +6,7 @@ import '../../../design/tokens.dart';
 import '../data/checkin_api_client.dart';
 import 'checkin_result_screen.dart';
 import 'qr_camera_scanner_screen.dart';
+import '../../../core/utils/error_message.dart';
 
 class StaffCheckInScreen extends StatefulWidget {
   const StaffCheckInScreen({
@@ -32,7 +33,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   String? _feedback;
   bool _feedbackSuccess = false;
   String? _queueError;
-  String _verificationMethod = 'QR_SCAN';
+  final String _verificationMethod = 'QR_SCAN';
 
   @override
   void initState() {
@@ -90,7 +91,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       if (!mounted) return;
       setState(() {
         _loadingQueue = false;
-        _queueError = error.toString().replaceFirst('Exception: ', '');
+        _queueError = errorMessageOf(error);
       });
     }
   }
@@ -107,7 +108,11 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     );
     if (!mounted || result == null) return;
     if (result['checkedIn'] == true) {
-      setState(() { _feedback = 'Patient checked in.'; _feedbackSuccess = true; _verifiedAppointment = null; });
+      setState(() {
+        _feedback = 'Patient checked in.';
+        _feedbackSuccess = true;
+        _verifiedAppointment = null;
+      });
       await _loadQueue();
     }
   }
@@ -129,7 +134,12 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       }
     }
     if (match == null) {
-      await _showCheckInResult(CheckInResultType.invalid, message: 'No appointment with that reference was found in today’s queue.', scannedCode: reference);
+      await _showCheckInResult(
+        CheckInResultType.invalid,
+        message:
+            'No appointment with that reference was found in today’s queue.',
+        scannedCode: reference,
+      );
       return;
     }
     if (match['status'] != 'Confirmed') {
@@ -138,29 +148,73 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     }
     final date = DateTime.tryParse('${match['appointmentDate'] ?? ''}');
     final today = DateTime.parse(_todayYmd());
-    final type = date != null && date.isBefore(today) ? CheckInResultType.expired : date != null && date.isAfter(today) ? CheckInResultType.wrongDate : CheckInResultType.valid;
-    await _showCheckInResult(type, appointment: match, method: 'MANUAL_FALLBACK');
+    final type = date != null && date.isBefore(today)
+        ? CheckInResultType.expired
+        : date != null && date.isAfter(today)
+        ? CheckInResultType.wrongDate
+        : CheckInResultType.valid;
+    await _showCheckInResult(
+      type,
+      appointment: match,
+      method: 'MANUAL_FALLBACK',
+    );
   }
 
-  Future<void> _showCheckInResult(CheckInResultType type, {Map<String, dynamic>? appointment, String method = 'QR_SCAN', String? message, String? scannedCode}) async {
-    final result = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute<Map<String, dynamic>>(
-      builder: (_) => CheckInResultScreen(type: type, accessToken: widget.accessToken, api: widget.api, method: method, appointment: appointment, message: message, scannedCode: scannedCode),
-    ));
+  Future<void> _showCheckInResult(
+    CheckInResultType type, {
+    Map<String, dynamic>? appointment,
+    String method = 'QR_SCAN',
+    String? message,
+    String? scannedCode,
+  }) async {
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => CheckInResultScreen(
+          type: type,
+          accessToken: widget.accessToken,
+          api: widget.api,
+          method: method,
+          appointment: appointment,
+          message: message,
+          scannedCode: scannedCode,
+        ),
+      ),
+    );
     if (!mounted) return;
     if (result?['checkedIn'] == true) {
-      setState(() { _feedback = 'Patient checked in.'; _feedbackSuccess = true; _verifiedAppointment = null; });
+      setState(() {
+        _feedback = 'Patient checked in.';
+        _feedbackSuccess = true;
+        _verifiedAppointment = null;
+      });
       await _loadQueue();
     }
   }
 
-  Future<void> _confirmCheckIn(Map<String, dynamic> appointment, String method) async {
+  Future<void> _confirmCheckIn(
+    Map<String, dynamic> appointment,
+    String method,
+  ) async {
     if (_busy) return;
     setState(() => _busy = true);
-    await _showCheckInResult(CheckInResultType.valid, appointment: appointment, method: method);
-    if (mounted) setState(() { _busy = false; _verifiedAppointment = null; _referenceController.clear(); });
+    await _showCheckInResult(
+      CheckInResultType.valid,
+      appointment: appointment,
+      method: method,
+    );
+    if (mounted)
+      setState(() {
+        _busy = false;
+        _verifiedAppointment = null;
+        _referenceController.clear();
+      });
   }
 
-  Widget _panel(BuildContext context, {required Widget child, EdgeInsetsGeometry? padding}) {
+  Widget _panel(
+    BuildContext context, {
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+  }) {
     final colors = context.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -188,17 +242,27 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final checkedInCount = _queue.where((item) => item['status'] == 'Checked-In').length;
+    final checkedInCount = _queue
+        .where((item) => item['status'] == 'Checked-In')
+        .length;
     final facilityName = _queue
         .map((item) => item['facilityName'] as String?)
-        .firstWhere((name) => name != null && name.isNotEmpty, orElse: () => null);
+        .firstWhere(
+          (name) => name != null && name.isNotEmpty,
+          orElse: () => null,
+        );
     final verified = _verifiedAppointment;
 
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.s16, Space.s16, Space.s16, Space.s32),
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s16,
+            Space.s16,
+            Space.s32,
+          ),
           children: [
             Text('Front Desk Check-In', style: text.headlineSmall),
             const SizedBox(height: Space.s4),
@@ -244,7 +308,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
               Row(
                 children: [
                   Icon(
-                    _feedbackSuccess ? Icons.check_circle_outline : Icons.info_outline,
+                    _feedbackSuccess
+                        ? Icons.check_circle_outline
+                        : Icons.info_outline,
                     color: _feedbackSuccess ? colors.success : colors.danger,
                     size: 20,
                   ),
@@ -253,7 +319,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     child: Text(
                       _feedback!,
                       style: text.bodySmall?.copyWith(
-                        color: _feedbackSuccess ? colors.success : colors.danger,
+                        color: _feedbackSuccess
+                            ? colors.success
+                            : colors.danger,
                       ),
                     ),
                   ),
@@ -269,13 +337,25 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.verified_outlined, color: colors.success, size: 20),
+                        Icon(
+                          Icons.verified_outlined,
+                          color: colors.success,
+                          size: 20,
+                        ),
                         const SizedBox(width: Space.s8),
-                        Expanded(child: Text('Confirmed appointment', style: text.titleSmall)),
+                        Expanded(
+                          child: Text(
+                            'Confirmed appointment',
+                            style: text.titleSmall,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: Space.s12),
-                    Text((verified['patientName'] as String?) ?? 'Patient', style: text.titleMedium),
+                    Text(
+                      (verified['patientName'] as String?) ?? 'Patient',
+                      style: text.titleMedium,
+                    ),
                     const SizedBox(height: Space.s4),
                     Text(
                       [
@@ -285,22 +365,36 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                       style: text.bodyMedium?.copyWith(color: colors.text2),
                     ),
                     const SizedBox(height: Space.s12),
-                    Text('Ticket reference', style: text.bodySmall?.copyWith(color: colors.text2)),
+                    Text(
+                      'Ticket reference',
+                      style: text.bodySmall?.copyWith(color: colors.text2),
+                    ),
                     const SizedBox(height: Space.s4),
                     Text(
                       (verified['referenceCode'] as String?) ?? '',
-                      style: text.titleSmall?.copyWith(fontFeatures: AppType.tabular),
+                      style: text.titleSmall?.copyWith(
+                        fontFeatures: AppType.tabular,
+                      ),
                     ),
                     const SizedBox(height: Space.s4),
                     Text(
                       '${verified['appointmentDate'] ?? _todayYmd()} · ${_timeLabel((verified['startTime'] as String?) ?? '')}',
-                      style: text.bodyMedium?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
+                      style: text.bodyMedium?.copyWith(
+                        color: colors.text2,
+                        fontFeatures: AppType.tabular,
+                      ),
                     ),
                     const SizedBox(height: Space.s16),
                     FilledButton.icon(
-                      onPressed: _busy ? null : () => _confirmCheckIn(verified, _verificationMethod),
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                _confirmCheckIn(verified, _verificationMethod),
                       icon: _busy
-                          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.how_to_reg_outlined),
                       label: const Text('Check In Patient'),
                     ),
@@ -321,7 +415,10 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
             ),
             Text(
               '$checkedInCount of ${_queue.length} checked in today',
-              style: text.bodyMedium?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
+              style: text.bodyMedium?.copyWith(
+                color: colors.text2,
+                fontFeatures: AppType.tabular,
+              ),
             ),
             const SizedBox(height: Space.s8),
             if (_loadingQueue)
@@ -331,9 +428,16 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                 context,
                 child: Column(
                   children: [
-                    Text(_queueError!, textAlign: TextAlign.center, style: text.bodyMedium),
+                    Text(
+                      _queueError!,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium,
+                    ),
                     const SizedBox(height: Space.s8),
-                    OutlinedButton(onPressed: _loadQueue, child: const Text('Retry')),
+                    OutlinedButton(
+                      onPressed: _loadQueue,
+                      child: const Text('Retry'),
+                    ),
                   ],
                 ),
               )
@@ -363,20 +467,32 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          StitchAvatar(name: (item['patientName'] as String?) ?? 'Patient', size: 42),
+          StitchAvatar(
+            name: (item['patientName'] as String?) ?? 'Patient',
+            size: 42,
+          ),
           const SizedBox(width: Space.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text((item['patientName'] as String?) ?? 'Patient', style: text.titleSmall),
+                Text(
+                  (item['patientName'] as String?) ?? 'Patient',
+                  style: text.titleSmall,
+                ),
                 const SizedBox(height: Space.s4),
                 Text(
                   '${_timeLabel((item['startTime'] as String?) ?? '')} · ${(item['doctorName'] as String?) ?? 'Doctor'}',
-                  style: text.bodySmall?.copyWith(color: colors.text2, fontFeatures: AppType.tabular),
+                  style: text.bodySmall?.copyWith(
+                    color: colors.text2,
+                    fontFeatures: AppType.tabular,
+                  ),
                 ),
                 const SizedBox(height: Space.s4),
-                Text((item['referenceCode'] as String?) ?? '', style: text.bodySmall?.copyWith(color: colors.text3)),
+                Text(
+                  (item['referenceCode'] as String?) ?? '',
+                  style: text.bodySmall?.copyWith(color: colors.text3),
+                ),
               ],
             ),
           ),
@@ -385,14 +501,18 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Icon(
-                checkedIn ? Icons.check_circle_outline : Icons.schedule_outlined,
+                checkedIn
+                    ? Icons.check_circle_outline
+                    : Icons.schedule_outlined,
                 color: checkedIn ? colors.success : colors.text3,
                 size: 20,
               ),
               const SizedBox(height: Space.s4),
               Text(
                 checkedIn ? 'Checked-In' : 'Confirmed',
-                style: text.bodySmall?.copyWith(color: checkedIn ? colors.success : colors.text2),
+                style: text.bodySmall?.copyWith(
+                  color: checkedIn ? colors.success : colors.text2,
+                ),
               ),
             ],
           ),

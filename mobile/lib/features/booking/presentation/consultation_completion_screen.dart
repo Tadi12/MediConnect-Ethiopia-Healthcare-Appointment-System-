@@ -5,6 +5,7 @@ import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../data/booking_api_client.dart';
 import '../domain/booking_models.dart';
+import '../../../core/utils/error_message.dart';
 
 class ConsultationCompletionScreen extends StatefulWidget {
   const ConsultationCompletionScreen({
@@ -89,7 +90,7 @@ class _ConsultationCompletionScreenState
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = errorMessageOf(error);
       });
     }
   }
@@ -129,7 +130,7 @@ class _ConsultationCompletionScreenState
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = errorMessageOf(error);
       });
     }
   }
@@ -141,7 +142,10 @@ class _ConsultationCompletionScreenState
     final appointment = widget.appointment;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Consultation'), actions: const [MediConnectThemeToggle()]),
+      appBar: AppBar(
+        title: const Text('Consultation'),
+        actions: const [MediConnectThemeToggle()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -245,7 +249,8 @@ class _ConsultationCompletionScreenState
                   Text('Follow-up Recommendation', style: text.titleMedium),
                   const SizedBox(height: Space.s8),
                   DropdownButtonFormField<String>(
-                    value: _followUp,
+                    isExpanded: true,
+                    initialValue: _followUp,
                     decoration: const InputDecoration(
                       labelText: 'Recommended follow-up',
                     ),
@@ -263,8 +268,9 @@ class _ConsultationCompletionScreenState
                     onChanged: _busy
                         ? null
                         : (value) {
-                            if (value != null)
+                            if (value != null) {
                               setState(() => _followUp = value);
+                            }
                           },
                   ),
                 ],

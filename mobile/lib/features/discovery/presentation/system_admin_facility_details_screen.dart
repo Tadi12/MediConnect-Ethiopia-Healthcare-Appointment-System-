@@ -8,6 +8,7 @@ import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/discovery_models.dart';
+import '../../../../core/utils/error_message.dart';
 
 class SystemAdminFacilityDetailsScreen extends StatefulWidget {
   const SystemAdminFacilityDetailsScreen({
@@ -160,7 +161,7 @@ class _SystemAdminFacilityDetailsScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _message = error.toString().replaceFirst('Exception: ', '');
+        _message = errorMessageOf(error);
         _messageSuccess = false;
       });
     }
@@ -195,7 +196,7 @@ class _SystemAdminFacilityDetailsScreenState
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _message = error.toString().replaceFirst('Exception: ', '');
+        _message = errorMessageOf(error);
         _messageSuccess = false;
       });
     }
@@ -256,7 +257,7 @@ class _SystemAdminFacilityDetailsScreenState
                 setState(() { _message = 'Facility administrator assigned.'; _messageSuccess = true; });
                 await _load(keepMessage: true);
               } catch (e) {
-                setDialogState(() { submitting = false; error = e.toString().replaceFirst('Exception: ', ''); });
+                setDialogState(() { submitting = false; error = errorMessageOf(e); });
               }
             },
             child: submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign admin'),

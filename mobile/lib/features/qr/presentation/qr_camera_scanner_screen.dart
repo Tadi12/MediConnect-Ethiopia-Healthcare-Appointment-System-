@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/utils/error_message.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -78,7 +79,7 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
       if (!mounted) return;
       setState(() {
         _loadingQueue = false;
-        _queueError = error.toString().replaceFirst('Exception: ', '');
+        _queueError = errorMessageOf(error);
       });
     }
   }
@@ -86,13 +87,19 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
   Future<void> _toggleTorch() async {
     try {
       if (_controller.value.torchState == TorchState.unavailable) {
-        if (mounted) setState(() => _feedback = 'The flashlight is not available on this camera.');
+        if (mounted)
+          setState(
+            () => _feedback = 'The flashlight is not available on this camera.',
+          );
         return;
       }
       await _controller.toggleTorch();
       if (mounted) setState(() => _torchOn = !_torchOn);
     } catch (_) {
-      if (mounted) setState(() => _feedback = 'The flashlight is not available on this camera.');
+      if (mounted)
+        setState(
+          () => _feedback = 'The flashlight is not available on this camera.',
+        );
     }
   }
 
@@ -121,40 +128,60 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
       if (appointment is! Map<String, dynamic>) {
         throw const FormatException('Ticket details could not be read.');
       }
-      final appointmentDate = DateTime.tryParse('${appointment['appointmentDate'] ?? ''}');
+      final appointmentDate = DateTime.tryParse(
+        '${appointment['appointmentDate'] ?? ''}',
+      );
       final today = DateTime.parse(_todayYmd());
       final type = appointmentDate != null && appointmentDate.isBefore(today)
           ? CheckInResultType.expired
           : appointmentDate != null && appointmentDate.isAfter(today)
-              ? CheckInResultType.wrongDate
-              : CheckInResultType.valid;
+          ? CheckInResultType.wrongDate
+          : CheckInResultType.valid;
       await _showResult(type, appointment: appointment, method: 'QR_SCAN');
     } catch (error) {
       if (!mounted) return;
       final code = error is CheckInApiException ? error.code : null;
       final type = switch (code) {
         'QR_EXPIRED' => CheckInResultType.expired,
-        'QR_WRONG_FACILITY' || 'WRONG_FACILITY' => CheckInResultType.wrongFacility,
+        'QR_WRONG_FACILITY' ||
+        'WRONG_FACILITY' => CheckInResultType.wrongFacility,
         'QR_NOT_ACTIVE' => CheckInResultType.redeemed,
         _ => CheckInResultType.invalid,
       };
-      await _showResult(type, method: 'QR_SCAN', message: error is FormatException ? error.message : error.toString().replaceFirst('Exception: ', ''), scannedCode: raw);
+      await _showResult(
+        type,
+        method: 'QR_SCAN',
+        message: error is FormatException
+            ? error.message
+            : errorMessageOf(error),
+        scannedCode: raw,
+      );
     }
   }
 
-  Future<void> _showResult(CheckInResultType type, {Map<String, dynamic>? appointment, required String method, String? message, String? scannedCode}) async {
+  Future<void> _showResult(
+    CheckInResultType type, {
+    Map<String, dynamic>? appointment,
+    required String method,
+    String? message,
+    String? scannedCode,
+  }) async {
     if (!mounted) return;
-    try { await _controller.stop(); } catch (_) {}
+    try {
+      await _controller.stop();
+    } catch (_) {}
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute<Map<String, dynamic>>(builder: (_) => CheckInResultScreen(
-        type: type,
-        accessToken: widget.accessToken,
-        api: widget.api,
-        method: method,
-        appointment: appointment,
-        message: message,
-        scannedCode: scannedCode,
-      )),
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => CheckInResultScreen(
+          type: type,
+          accessToken: widget.accessToken,
+          api: widget.api,
+          method: method,
+          appointment: appointment,
+          message: message,
+          scannedCode: scannedCode,
+        ),
+      ),
     );
     if (!mounted) return;
     if (result?['scanNext'] == true) _didCheckIn = true;
@@ -164,7 +191,9 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
     }
     if (result?['manual'] == true) _referenceFocus.requestFocus();
     setState(() => _busy = false);
-    try { await _controller.start(); } catch (_) {}
+    try {
+      await _controller.start();
+    } catch (_) {}
   }
 
   void _verifyReference() {
@@ -181,25 +210,49 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
       }
     }
     if (appointment == null) {
-      _showResult(CheckInResultType.invalid, method: 'MANUAL_FALLBACK', message: 'No appointment with that reference was found in today’s queue.', scannedCode: reference);
+      _showResult(
+        CheckInResultType.invalid,
+        method: 'MANUAL_FALLBACK',
+        message:
+            'No appointment with that reference was found in today’s queue.',
+        scannedCode: reference,
+      );
       return;
     }
     if (appointment['status'] != 'Confirmed') {
-      _showResult(CheckInResultType.redeemed, appointment: appointment, method: 'MANUAL_FALLBACK');
+      _showResult(
+        CheckInResultType.redeemed,
+        appointment: appointment,
+        method: 'MANUAL_FALLBACK',
+      );
       return;
     }
-    _showResult(CheckInResultType.valid, appointment: appointment, method: 'MANUAL_FALLBACK');
+    _showResult(
+      CheckInResultType.valid,
+      appointment: appointment,
+      method: 'MANUAL_FALLBACK',
+    );
   }
 
-  Widget _inlineMessage(BuildContext context, String message, {bool error = true}) {
+  Widget _inlineMessage(
+    BuildContext context,
+    String message, {
+    bool error = true,
+  }) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final color = error ? colors.danger : colors.text2;
     return Row(
       children: [
-        Icon(error ? Icons.info_outline : Icons.check_circle_outline, color: color, size: 20),
+        Icon(
+          error ? Icons.info_outline : Icons.check_circle_outline,
+          color: color,
+          size: 20,
+        ),
         const SizedBox(width: Space.s8),
-        Expanded(child: Text(message, style: text.bodySmall?.copyWith(color: color))),
+        Expanded(
+          child: Text(message, style: text.bodySmall?.copyWith(color: color)),
+        ),
       ],
     );
   }
@@ -210,13 +263,18 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
     final text = Theme.of(context).textTheme;
     final facilityName = _queue
         .map((item) => item['facilityName'] as String?)
-        .firstWhere((name) => name != null && name.isNotEmpty, orElse: () => null);
+        .firstWhere(
+          (name) => name != null && name.isNotEmpty,
+          orElse: () => null,
+        );
 
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back to check-in queue',
-          onPressed: () => Navigator.of(context).pop(<String, dynamic>{'checkedIn': _didCheckIn}),
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop(<String, dynamic>{'checkedIn': _didCheckIn}),
           icon: const Icon(Icons.arrow_back_outlined),
         ),
         title: const Text('Scan QR Ticket'),
@@ -227,17 +285,33 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(Space.s16, Space.s8, Space.s16, Space.s24),
+              padding: const EdgeInsets.fromLTRB(
+                Space.s16,
+                Space.s8,
+                Space.s16,
+                Space.s24,
+              ),
               children: [
-                Text('${facilityName ?? 'Healthcare facility'} · Reception desk', style: text.bodyMedium?.copyWith(color: colors.text2)),
+                Text(
+                  '${facilityName ?? 'Healthcare facility'} · Reception desk',
+                  style: text.bodyMedium?.copyWith(color: colors.text2),
+                ),
                 const SizedBox(height: Space.s12),
                 Row(
                   children: [
-                    Expanded(child: Text('Scan QR Ticket', style: text.titleLarge)),
+                    Expanded(
+                      child: Text('Scan QR Ticket', style: text.titleLarge),
+                    ),
                     IconButton(
-                      tooltip: _torchOn ? 'Turn flashlight off' : 'Turn flashlight on',
+                      tooltip: _torchOn
+                          ? 'Turn flashlight off'
+                          : 'Turn flashlight on',
                       onPressed: _busy ? null : _toggleTorch,
-                      icon: Icon(_torchOn ? Icons.flashlight_off_outlined : Icons.flashlight_on_outlined),
+                      icon: Icon(
+                        _torchOn
+                            ? Icons.flashlight_off_outlined
+                            : Icons.flashlight_on_outlined,
+                      ),
                     ),
                   ],
                 ),
@@ -260,7 +334,9 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                               child: Center(
                                 child: Text(
                                   'Camera is unavailable. Enter the ticket reference below.',
-                                  style: text.bodyMedium?.copyWith(color: colors.text1),
+                                  style: text.bodyMedium?.copyWith(
+                                    color: colors.text1,
+                                  ),
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -270,11 +346,18 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                         IgnorePointer(
                           child: Center(
                             child: Container(
-                              width: MediaQuery.sizeOf(context).width < 420 ? 244 : 284,
-                              height: MediaQuery.sizeOf(context).width < 420 ? 244 : 284,
+                              width: MediaQuery.sizeOf(context).width < 420
+                                  ? 244
+                                  : 284,
+                              height: MediaQuery.sizeOf(context).width < 420
+                                  ? 244
+                                  : 284,
                               decoration: BoxDecoration(
                                 borderRadius: Radii.lg,
-                                border: Border.all(color: colors.text1, width: 2),
+                                border: Border.all(
+                                  color: colors.text1,
+                                  width: 2,
+                                ),
                               ),
                             ),
                           ),
@@ -286,7 +369,11 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                   ),
                 ),
                 const SizedBox(height: Space.s12),
-                Text('Position the QR code in the frame.', style: text.titleSmall, textAlign: TextAlign.center),
+                Text(
+                  'Position the QR code in the frame.',
+                  style: text.titleSmall,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: Space.s4),
                 Text(
                   'The ticket is checked against today’s facility schedule.',
@@ -320,7 +407,10 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                 if (_queueError != null) ...[
                   const SizedBox(height: Space.s8),
                   _inlineMessage(context, _queueError!),
-                  TextButton(onPressed: _loadQueue, child: const Text('Retry queue lookup')),
+                  TextButton(
+                    onPressed: _loadQueue,
+                    child: const Text('Retry queue lookup'),
+                  ),
                 ],
                 if (_loadingQueue) ...[
                   const SizedBox(height: Space.s8),
@@ -328,7 +418,9 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                 ],
                 const SizedBox(height: Space.s8),
                 TextButton.icon(
-                  onPressed: () => Navigator.of(context).pop(<String, dynamic>{'checkedIn': _didCheckIn}),
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .pop(<String, dynamic>{'checkedIn': _didCheckIn}),
                   icon: const Icon(Icons.groups_outlined),
                   label: const Text("View Today's Queue"),
                 ),

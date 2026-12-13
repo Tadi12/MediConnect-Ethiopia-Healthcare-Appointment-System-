@@ -7,6 +7,7 @@ import '../../../core/config/api_config.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../../../../core/utils/error_message.dart';
 
 class _Department {
   const _Department({
@@ -119,7 +120,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = error.toString().replaceFirst('Exception: ', ''); });
+      setState(() { _loading = false; _error = errorMessageOf(error); });
     }
   }
 
@@ -169,7 +170,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                   Navigator.of(dialogContext).pop();
                   await _load();
                 } catch (e) {
-                  setDialogState(() { saving = false; error = e.toString().replaceFirst('Exception: ', ''); });
+                  setDialogState(() { saving = false; error = errorMessageOf(e); });
                 }
               },
               child: saving ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(department == null ? 'Add department' : 'Save changes'),
@@ -194,7 +195,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${department.name} ${department.isActive ? 'paused' : 'activated'}.')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessageOf(error))));
     }
   }
 

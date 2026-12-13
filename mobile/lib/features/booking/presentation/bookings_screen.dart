@@ -380,7 +380,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      FitText(
                         isAm ? 'የእኔ ቀጠሮዎች' : 'My Appointments',
                         style: t.headlineSmall,
                       ),

@@ -1,13 +1,15 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
+
 import '../../../core/config/api_config.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../domain/booking_models.dart';
+import '../../../core/utils/error_message.dart';
 
 class FacilityMonitorScreen extends StatefulWidget {
   const FacilityMonitorScreen({
@@ -67,24 +69,35 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     super.dispose();
   }
 
-  String _ymd(DateTime date) => '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  String _ymd(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   Future<void> _loadDepartments() async {
     try {
-      final res = await _client.get(Uri.parse('$_baseUrl/facilities/my-facility'), headers: {'Authorization': 'Bearer ${widget.accessToken}'});
+      final res = await _client.get(
+        Uri.parse('$_baseUrl/facilities/my-facility'),
+        headers: {'Authorization': 'Bearer ${widget.accessToken}'},
+      );
       if (res.statusCode < 200 || res.statusCode >= 300) return;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final facility = (data['facility'] as Map<String, dynamic>?) ?? data;
-      final raw = (data['departments'] as List<dynamic>?) ?? (facility['departments'] as List<dynamic>?) ?? const [];
+      final raw =
+          (data['departments'] as List<dynamic>?) ??
+          (facility['departments'] as List<dynamic>?) ??
+          const [];
       if (!mounted) return;
-      setState(() => _departments = raw.whereType<Map<String, dynamic>>().toList());
+      setState(
+        () => _departments = raw.whereType<Map<String, dynamic>>().toList(),
+      );
     } catch (_) {
       // Appointment monitoring remains usable if department metadata is unavailable.
     }
   }
 
   Future<void> _chooseDate() async {
-    final current = _dateYmd == null ? DateTime.now() : DateTime.tryParse(_dateYmd!) ?? DateTime.now();
+    final current = _dateYmd == null
+        ? DateTime.now()
+        : DateTime.tryParse(_dateYmd!) ?? DateTime.now();
     final selected = await showDatePicker(
       context: context,
       initialDate: current,
@@ -98,15 +111,41 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
 
   Future<void> _copyCsv() async {
     final rows = <List<String>>[
-      ['Reference', 'Patient', 'Phone', 'Doctor', 'Department', 'Date', 'Start', 'End', 'Status', 'Visit type'],
+      [
+        'Reference',
+        'Patient',
+        'Phone',
+        'Doctor',
+        'Department',
+        'Date',
+        'Start',
+        'End',
+        'Status',
+        'Visit type',
+      ],
       for (final item in _items)
-        [item.referenceCode, item.patientName ?? '', item.patientPhone ?? '', item.doctorName ?? '', item.departmentName ?? '', item.appointmentDate, item.startTime, item.endTime, item.status, item.visitType],
+        [
+          item.referenceCode,
+          item.patientName ?? '',
+          item.patientPhone ?? '',
+          item.doctorName ?? '',
+          item.departmentName ?? '',
+          item.appointmentDate,
+          item.startTime,
+          item.endTime,
+          item.status,
+          item.visitType,
+        ],
     ];
     String escape(String value) => '"${value.replaceAll('"', '""')}"';
     final csv = rows.map((row) => row.map(escape).join(',')).join('\r\n');
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Daily log copied as CSV. Paste it into a spreadsheet.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Daily log copied as CSV. Paste it into a spreadsheet.'),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -118,9 +157,10 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
       final uri = Uri.parse('$_baseUrl/appointments/facility-monitor').replace(
         queryParameters: {
           if (_statusFilter != 'All') 'status': _statusFilter,
-          if (_departmentId != null) 'departmentId': _departmentId!,
-          if (_dateYmd != null) 'date': _dateYmd!,
-          if (_searchController.text.trim().isNotEmpty) 'q': _searchController.text.trim(),
+          'departmentId': ?_departmentId,
+          'date': ?_dateYmd,
+          if (_searchController.text.trim().isNotEmpty)
+            'q': _searchController.text.trim(),
         },
       );
       final res = await _client.get(
@@ -130,7 +170,8 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode < 200 || res.statusCode >= 300) {
         throw Exception(
-            (data['error'] as String?) ?? 'Could not load facility monitor.');
+          (data['error'] as String?) ?? 'Could not load facility monitor.',
+        );
       }
       final rawCounts = (data['counts'] as Map<String, dynamic>?) ?? const {};
       final rawItems = (data['items'] as List<dynamic>?) ?? const [];
@@ -147,7 +188,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _error = errorMessageOf(e);
       });
     }
   }
@@ -158,25 +199,43 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
       useSafeArea: true,
       builder: (ctx) {
         final t = Theme.of(ctx).textTheme;
-        return Padding(padding: const EdgeInsets.all(Space.s20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Appointment details', style: t.titleLarge),
-          const SizedBox(height: Space.s16),
-          _detail(ctx, 'Reference', item.referenceCode),
-          _detail(ctx, 'Patient', item.patientName ?? 'Patient'),
-          if (item.patientPhone != null) _detail(ctx, 'Phone', item.patientPhone!),
-          _detail(ctx, 'Doctor', item.doctorName ?? 'Doctor'),
-          _detail(ctx, 'Department', item.departmentName ?? 'Not assigned'),
-          _detail(ctx, 'Date & time', item.appointmentDate + ' · ' + _formatTime(item.startTime) + '–' + _formatTime(item.endTime)),
-          _detail(ctx, 'Status', _statusLabel(item.status)),
-          if (item.reasonForVisit?.isNotEmpty == true) ...[
-            const SizedBox(height: Space.s8),
-            Text('Reason for visit', style: t.labelLarge),
-            const SizedBox(height: Space.s4),
-            Text(item.reasonForVisit!, style: t.bodyMedium),
-          ],
-          const SizedBox(height: Space.s16),
-          SizedBox(width: double.infinity, child: OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))),
-        ]));
+        return Padding(
+          padding: const EdgeInsets.all(Space.s20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Appointment details', style: t.titleLarge),
+              const SizedBox(height: Space.s16),
+              _detail(ctx, 'Reference', item.referenceCode),
+              _detail(ctx, 'Patient', item.patientName ?? 'Patient'),
+              if (item.patientPhone != null)
+                _detail(ctx, 'Phone', item.patientPhone!),
+              _detail(ctx, 'Doctor', item.doctorName ?? 'Doctor'),
+              _detail(ctx, 'Department', item.departmentName ?? 'Not assigned'),
+              _detail(
+                ctx,
+                'Date & time',
+                '${item.appointmentDate} · ${_formatTime(item.startTime)}–${_formatTime(item.endTime)}',
+              ),
+              _detail(ctx, 'Status', _statusLabel(item.status)),
+              if (item.reasonForVisit?.isNotEmpty == true) ...[
+                const SizedBox(height: Space.s8),
+                Text('Reason for visit', style: t.labelLarge),
+                const SizedBox(height: Space.s4),
+                Text(item.reasonForVisit!, style: t.bodyMedium),
+              ],
+              const SizedBox(height: Space.s16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
@@ -184,10 +243,19 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
   Widget _detail(BuildContext context, String label, String value) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    return Padding(padding: const EdgeInsets.symmetric(vertical: Space.s4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 108, child: Text(label, style: t.bodySmall?.copyWith(color: c.text2))),
-      Expanded(child: Text(value, style: t.bodyMedium)),
-    ]));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 108,
+            child: Text(label, style: t.bodySmall?.copyWith(color: c.text2)),
+          ),
+          Expanded(child: Text(value, style: t.bodyMedium)),
+        ],
+      ),
+    );
   }
 
   String _formatTime(String raw) {
@@ -195,10 +263,11 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     if (parts.length < 2) return raw;
     final hour = int.tryParse(parts[0]);
     if (hour == null) return raw;
-    return (hour % 12 == 0 ? 12 : hour % 12).toString() + ':' + parts[1] + (hour >= 12 ? ' PM' : ' AM');
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]}${hour >= 12 ? ' PM' : ' AM'}';
   }
 
-  String _statusLabel(String status) => status == 'Pending' ? 'Pending Doctor Review' : status;
+  String _statusLabel(String status) =>
+      status == 'Pending' ? 'Pending Doctor Review' : status;
 
   Color _statusColor(BuildContext context, String status) {
     final c = context.colors;
@@ -212,208 +281,458 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
 
   Widget _filters(BuildContext context) {
     final c = context.colors;
-    return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-      for (final filter in _statusFilters)
-        Padding(padding: const EdgeInsets.only(right: Space.s8), child: ChoiceChip(
-          label: Text(filter),
-          selected: _statusFilter == filter,
-          onSelected: (_) { setState(() => _statusFilter = filter); _load(); },
-          side: BorderSide(color: _statusFilter == filter ? c.brand : c.borderSubtle),
-        )),
-    ]));
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final filter in _statusFilters)
+            Padding(
+              padding: const EdgeInsets.only(right: Space.s8),
+              child: ChoiceChip(
+                label: Text(filter),
+                selected: _statusFilter == filter,
+                onSelected: (_) {
+                  setState(() => _statusFilter = filter);
+                  _load();
+                },
+                side: BorderSide(
+                  color: _statusFilter == filter ? c.brand : c.borderSubtle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _appointmentCard(BuildContext context, AppointmentItem item) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    return Card(child: Padding(padding: const EdgeInsets.all(Space.s16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text(item.patientName ?? 'Patient', style: t.titleMedium)),
-        Text(_statusLabel(item.status), style: t.bodySmall?.copyWith(color: _statusColor(context, item.status))),
-      ]),
-      const SizedBox(height: Space.s4),
-      Text(item.referenceCode, style: t.bodySmall?.copyWith(color: c.text2, fontFeatures: AppType.tabular)),
-      const SizedBox(height: Space.s12),
-      Text((item.doctorName ?? 'Doctor') + ' · ' + (item.departmentName ?? 'Department not assigned'), style: t.bodyMedium),
-      const SizedBox(height: Space.s4),
-      Text(item.appointmentDate + ' · ' + _formatTime(item.startTime) + '–' + _formatTime(item.endTime) + ' · ' + (item.visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'), style: t.bodySmall?.copyWith(color: c.text2, fontFeatures: AppType.tabular)),
-      if (item.patientPhone != null) ...[const SizedBox(height: Space.s4), Text(item.patientPhone!, style: t.bodySmall?.copyWith(color: c.text2))],
-      Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _showDetails(item), icon: const Icon(Icons.open_in_new_outlined), label: const Text('Details'))),
-    ])));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.patientName ?? 'Patient',
+                    style: t.titleMedium,
+                  ),
+                ),
+                Text(
+                  _statusLabel(item.status),
+                  style: t.bodySmall?.copyWith(
+                    color: _statusColor(context, item.status),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.s4),
+            Text(
+              item.referenceCode,
+              style: t.bodySmall?.copyWith(
+                color: c.text2,
+                fontFeatures: AppType.tabular,
+              ),
+            ),
+            const SizedBox(height: Space.s12),
+            Text(
+              '${item.doctorName ?? 'Doctor'} · ${item.departmentName ?? 'Department not assigned'}',
+              style: t.bodyMedium,
+            ),
+            const SizedBox(height: Space.s4),
+            Text(
+              '${item.appointmentDate} · ${_formatTime(item.startTime)}–${_formatTime(item.endTime)} · ${item.visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'}',
+              style: t.bodySmall?.copyWith(
+                color: c.text2,
+                fontFeatures: AppType.tabular,
+              ),
+            ),
+            if (item.patientPhone != null) ...[
+              const SizedBox(height: Space.s4),
+              Text(
+                item.patientPhone!,
+                style: t.bodySmall?.copyWith(color: c.text2),
+              ),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _showDetails(item),
+                icon: const Icon(Icons.open_in_new_outlined),
+                label: const Text('Details'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _appointmentTable(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    return Card(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
-      columnSpacing: 20,
-      columns: const [
-        DataColumn(label: Text('REFERENCE')),
-        DataColumn(label: Text('PATIENT')),
-        DataColumn(label: Text('DOCTOR & DEPARTMENT')),
-        DataColumn(label: Text('TIME SLOT')),
-        DataColumn(label: Text('STATUS')),
-        DataColumn(label: Text('ACTION')),
-      ],
-      rows: _items.map((item) => DataRow(cells: [
-        DataCell(Text(item.referenceCode, style: t.bodySmall?.copyWith(fontFeatures: AppType.tabular))),
-        DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.patientName ?? 'Patient', style: t.titleSmall),
-          if (item.patientPhone != null) Text(item.patientPhone!, style: t.bodySmall?.copyWith(color: c.text2)),
-        ])),
-        DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.doctorName ?? 'Doctor'),
-          Text(item.departmentName ?? 'Department not assigned', style: t.bodySmall?.copyWith(color: c.text2)),
-        ])),
-        DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.appointmentDate, style: t.bodySmall),
-          Text(_formatTime(item.startTime) + '–' + _formatTime(item.endTime), style: t.bodySmall?.copyWith(color: c.text2, fontFeatures: AppType.tabular)),
-        ])),
-        DataCell(Text(_statusLabel(item.status), style: t.bodySmall?.copyWith(color: _statusColor(context, item.status)))),
-        DataCell(TextButton(onPressed: () => _showDetails(item), child: const Text('Details'))),
-      ])).toList(),
-    )));
+    return Card(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 20,
+          columns: const [
+            DataColumn(label: Text('REFERENCE')),
+            DataColumn(label: Text('PATIENT')),
+            DataColumn(label: Text('DOCTOR & DEPARTMENT')),
+            DataColumn(label: Text('TIME SLOT')),
+            DataColumn(label: Text('STATUS')),
+            DataColumn(label: Text('ACTION')),
+          ],
+          rows: _items
+              .map(
+                (item) => DataRow(
+                  cells: [
+                    DataCell(
+                      Text(
+                        item.referenceCode,
+                        style: t.bodySmall?.copyWith(
+                          fontFeatures: AppType.tabular,
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.patientName ?? 'Patient',
+                            style: t.titleSmall,
+                          ),
+                          if (item.patientPhone != null)
+                            Text(
+                              item.patientPhone!,
+                              style: t.bodySmall?.copyWith(color: c.text2),
+                            ),
+                        ],
+                      ),
+                    ),
+                    DataCell(
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.doctorName ?? 'Doctor'),
+                          Text(
+                            item.departmentName ?? 'Department not assigned',
+                            style: t.bodySmall?.copyWith(color: c.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    DataCell(
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.appointmentDate, style: t.bodySmall),
+                          Text(
+                            '${_formatTime(item.startTime)}–${_formatTime(item.endTime)}',
+                            style: t.bodySmall?.copyWith(
+                              color: c.text2,
+                              fontFeatures: AppType.tabular,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    DataCell(
+                      Text(
+                        _statusLabel(item.status),
+                        style: t.bodySmall?.copyWith(
+                          color: _statusColor(context, item.status),
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      TextButton(
+                        onPressed: () => _showDetails(item),
+                        child: const Text('Details'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 850;
-      final edge = wide ? Space.s24 : Space.s16;
-      final departmentItems = <DropdownMenuItem<String>>[
-        const DropdownMenuItem(value: '', child: Text('All departments')),
-        for (final department in _departments)
-          DropdownMenuItem(value: department['departmentId'] as String, child: Text((department['name'] as String?) ?? 'Department')),
-      ];
-      final search = TextField(
-        controller: _searchController,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _load(),
-        decoration: const InputDecoration(labelText: 'Search patient or reference ID', prefixIcon: Icon(Icons.search_outlined)),
-      );
-      final department = DropdownButtonFormField<String>(
-        initialValue: _departmentId ?? '',
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Department'),
-        items: departmentItems,
-        onChanged: (value) { setState(() => _departmentId = value?.isEmpty == true ? null : value); _load(); },
-      );
-      final dateButton = OutlinedButton.icon(
-        onPressed: _chooseDate,
-        icon: const Icon(Icons.calendar_today_outlined),
-        label: Text(_dateYmd ?? 'All dates'),
-      );
-      final clearDate = _dateYmd == null ? const SizedBox.shrink() : IconButton(
-        tooltip: 'Clear date filter',
-        onPressed: () { setState(() => _dateYmd = null); _load(); },
-        icon: const Icon(Icons.close),
-      );
-      return Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1280),
-        child: ListView(padding: EdgeInsets.all(edge), children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Appointment monitoring', style: t.headlineSmall),
-              const SizedBox(height: Space.s4),
-              Text('Track bookings, doctor approvals, and front-desk check-ins.', style: t.bodyMedium?.copyWith(color: c.text2)),
-            ])),
-            if (wide && !_loading && _items.isNotEmpty) ...[
-              OutlinedButton.icon(onPressed: _copyCsv, icon: const Icon(Icons.download_outlined), label: const Text('Export daily log')),
-              const SizedBox(width: Space.s8),
-            ],
-            StitchIconButton(tooltip: 'Refresh appointments', onPressed: _loading ? null : _load, icon: Icons.refresh_rounded),
-          ]),
-          if (!wide && !_loading && _items.isNotEmpty) ...[
-            const SizedBox(height: Space.s8),
-            Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: _copyCsv, icon: const Icon(Icons.download_outlined), label: const Text('Export daily log'))),
-          ],
-          const SizedBox(height: Space.s20),
-          if (_counts.isNotEmpty) ...[
-            Card(child: Padding(padding: const EdgeInsets.all(Space.s16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(_dateYmd == null ? 'Appointments by status' : 'Scheduled on ' + _dateYmd!, style: t.titleMedium)),
-                Text((_counts['total'] ?? 0).toString() + ' total', style: t.labelMedium?.copyWith(color: c.text2, fontFeatures: AppType.tabular)),
-              ]),
-              const SizedBox(height: Space.s12),
-              ClipRRect(borderRadius: Radii.sm, child: LinearProgressIndicator(
-                value: (_counts['total'] ?? 0) > 0
-                    ? (((_counts['confirmed'] ?? 0) + (_counts['checkedIn'] ?? 0) + (_counts['completed'] ?? 0)) / (_counts['total'] ?? 1)).clamp(0.0, 1.0)
-                    : 0,
-                minHeight: 8,
-                backgroundColor: c.surface2,
-                color: c.brand,
-              )),
-              const SizedBox(height: Space.s12),
-              Wrap(spacing: Space.s8, runSpacing: Space.s8, children: [
-                _CountTile(label: 'Pending review', value: _counts['pending'] ?? 0),
-                _CountTile(label: 'Confirmed', value: _counts['confirmed'] ?? 0),
-                _CountTile(label: 'Checked in', value: _counts['checkedIn'] ?? 0),
-                _CountTile(label: 'Completed', value: _counts['completed'] ?? 0),
-                _CountTile(label: 'Cancelled', value: _counts['cancelled'] ?? 0),
-                _CountTile(label: 'Expired', value: _counts['expired'] ?? 0),
-                _CountTile(label: 'Missed', value: _counts['missed'] ?? 0),
-              ]),
-            ]))),
-            const SizedBox(height: Space.s20),
-          ],
-          if (wide)
-            Row(children: [
-              Expanded(flex: 4, child: search),
-              const SizedBox(width: Space.s12),
-              Expanded(flex: 2, child: department),
-              const SizedBox(width: Space.s8),
-              dateButton,
-              clearDate,
-            ])
-          else ...[
-            search,
-            const SizedBox(height: Space.s8),
-            Row(children: [
-              Expanded(child: department),
-              const SizedBox(width: Space.s8),
-              dateButton,
-              clearDate,
-            ]),
-          ],
-          const SizedBox(height: Space.s16),
-          _filters(context),
-          const SizedBox(height: Space.s12),
-          if (_error != null)
-            StitchErrorState(
-              title: 'Could not load appointments',
-              message: _error!,
-              icon: Icons.wifi_off_rounded,
-              retryLabel: 'Retry connection',
-              onRetry: _load,
-              codeLabel: 'Appointments · facility monitor',
-            )
-          else if (_loading)
-            const Column(children: [StitchSkeletonCard(height: 132), SizedBox(height: Space.s12), StitchSkeletonCard(height: 132), SizedBox(height: Space.s12), StitchSkeletonCard(height: 132)])
-          else if (_items.isEmpty)
-            StitchEmptyState(
-              icon: Icons.event_busy_outlined,
-              title: 'No matching appointments',
-              subtitle: 'Change the filters or date range to see other visits.',
-              actionLabel: 'Clear filters',
-              onAction: () {
-                setState(() {
-                  _searchController.clear();
-                  _departmentId = null;
-                  _dateYmd = null;
-                  _statusFilter = 'All';
-                });
-                _load();
-              },
-            )
-          else if (wide)
-            _appointmentTable(context)
-          else
-            for (final item in _items) ...[_appointmentCard(context, item), const SizedBox(height: Space.s8)],
-        ]),
-      ));
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 850;
+        final edge = wide ? Space.s24 : Space.s16;
+        final departmentItems = <DropdownMenuItem<String>>[
+          const DropdownMenuItem(value: '', child: Text('All departments')),
+          for (final department in _departments)
+            DropdownMenuItem(
+              value: department['departmentId'] as String,
+              child: Text((department['name'] as String?) ?? 'Department'),
+            ),
+        ];
+        final search = TextField(
+          controller: _searchController,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _load(),
+          decoration: const InputDecoration(
+            labelText: 'Search patient or reference ID',
+            prefixIcon: Icon(Icons.search_outlined),
+          ),
+        );
+        final department = DropdownButtonFormField<String>(
+          initialValue: _departmentId ?? '',
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Department'),
+          items: departmentItems,
+          onChanged: (value) {
+            setState(
+              () => _departmentId = value?.isEmpty == true ? null : value,
+            );
+            _load();
+          },
+        );
+        final dateButton = OutlinedButton.icon(
+          onPressed: _chooseDate,
+          icon: const Icon(Icons.calendar_today_outlined),
+          label: Text(_dateYmd ?? 'All dates'),
+        );
+        final clearDate = _dateYmd == null
+            ? const SizedBox.shrink()
+            : IconButton(
+                tooltip: 'Clear date filter',
+                onPressed: () {
+                  setState(() => _dateYmd = null);
+                  _load();
+                },
+                icon: const Icon(Icons.close),
+              );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1280),
+            child: ListView(
+              padding: EdgeInsets.all(edge),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Appointment monitoring',
+                            style: t.headlineSmall,
+                          ),
+                          const SizedBox(height: Space.s4),
+                          Text(
+                            'Track bookings, doctor approvals, and front-desk check-ins.',
+                            style: t.bodyMedium?.copyWith(color: c.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (wide && !_loading && _items.isNotEmpty) ...[
+                      OutlinedButton.icon(
+                        onPressed: _copyCsv,
+                        icon: const Icon(Icons.download_outlined),
+                        label: const Text('Export daily log'),
+                      ),
+                      const SizedBox(width: Space.s8),
+                    ],
+                    StitchIconButton(
+                      tooltip: 'Refresh appointments',
+                      onPressed: _loading ? null : _load,
+                      icon: Icons.refresh_rounded,
+                    ),
+                  ],
+                ),
+                if (!wide && !_loading && _items.isNotEmpty) ...[
+                  const SizedBox(height: Space.s8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _copyCsv,
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('Export daily log'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: Space.s20),
+                if (_counts.isNotEmpty) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _dateYmd == null
+                                      ? 'Appointments by status'
+                                      : 'Scheduled on ${_dateYmd!}',
+                                  style: t.titleMedium,
+                                ),
+                              ),
+                              Text(
+                                '${_counts['total'] ?? 0} total',
+                                style: t.labelMedium?.copyWith(
+                                  color: c.text2,
+                                  fontFeatures: AppType.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.s12),
+                          ClipRRect(
+                            borderRadius: Radii.sm,
+                            child: LinearProgressIndicator(
+                              value: (_counts['total'] ?? 0) > 0
+                                  ? (((_counts['confirmed'] ?? 0) +
+                                                (_counts['checkedIn'] ?? 0) +
+                                                (_counts['completed'] ?? 0)) /
+                                            (_counts['total'] ?? 1))
+                                        .clamp(0.0, 1.0)
+                                  : 0,
+                              minHeight: 8,
+                              backgroundColor: c.surface2,
+                              color: c.brand,
+                            ),
+                          ),
+                          const SizedBox(height: Space.s12),
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s8,
+                            children: [
+                              _CountTile(
+                                label: 'Pending review',
+                                value: _counts['pending'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Confirmed',
+                                value: _counts['confirmed'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Checked in',
+                                value: _counts['checkedIn'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Completed',
+                                value: _counts['completed'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Cancelled',
+                                value: _counts['cancelled'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Expired',
+                                value: _counts['expired'] ?? 0,
+                              ),
+                              _CountTile(
+                                label: 'Missed',
+                                value: _counts['missed'] ?? 0,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.s20),
+                ],
+                if (wide)
+                  Row(
+                    children: [
+                      Expanded(flex: 4, child: search),
+                      const SizedBox(width: Space.s12),
+                      Expanded(flex: 2, child: department),
+                      const SizedBox(width: Space.s8),
+                      dateButton,
+                      clearDate,
+                    ],
+                  )
+                else ...[
+                  search,
+                  const SizedBox(height: Space.s8),
+                  // Full-width rows: squeezing the department dropdown beside the
+                  // date button truncated values like "All departments".
+                  department,
+                  const SizedBox(height: Space.s8),
+                  Row(
+                    children: [
+                      Expanded(child: dateButton),
+                      clearDate,
+                    ],
+                  ),
+                ],
+                const SizedBox(height: Space.s16),
+                _filters(context),
+                const SizedBox(height: Space.s12),
+                if (_error != null)
+                  StitchErrorState(
+                    title: 'Could not load appointments',
+                    message: _error!,
+                    icon: Icons.wifi_off_rounded,
+                    retryLabel: 'Retry connection',
+                    onRetry: _load,
+                    codeLabel: 'Appointments · facility monitor',
+                  )
+                else if (_loading)
+                  const Column(
+                    children: [
+                      StitchSkeletonCard(height: 132),
+                      SizedBox(height: Space.s12),
+                      StitchSkeletonCard(height: 132),
+                      SizedBox(height: Space.s12),
+                      StitchSkeletonCard(height: 132),
+                    ],
+                  )
+                else if (_items.isEmpty)
+                  StitchEmptyState(
+                    icon: Icons.event_busy_outlined,
+                    title: 'No matching appointments',
+                    subtitle:
+                        'Change the filters or date range to see other visits.',
+                    actionLabel: 'Clear filters',
+                    onAction: () {
+                      setState(() {
+                        _searchController.clear();
+                        _departmentId = null;
+                        _dateYmd = null;
+                        _statusFilter = 'All';
+                      });
+                      _load();
+                    },
+                  )
+                else if (wide)
+                  _appointmentTable(context)
+                else
+                  for (final item in _items) ...[
+                    _appointmentCard(context, item),
+                    const SizedBox(height: Space.s8),
+                  ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

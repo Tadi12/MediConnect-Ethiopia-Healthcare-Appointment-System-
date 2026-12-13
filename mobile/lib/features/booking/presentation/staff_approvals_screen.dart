@@ -6,6 +6,7 @@ import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
+import '../../../core/utils/error_message.dart';
 
 enum _RequestFilter { pending, approved, rejected }
 
@@ -115,7 +116,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
       if (!mounted) return;
       setState(() {
         _updating = false;
-        _feedback = error.toString().replaceFirst('Exception: ', '');
+        _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
     }
@@ -173,8 +174,9 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                     child: FilledButton(
                       onPressed: () {
                         final value = controller.text.trim();
-                        if (value.isNotEmpty)
+                        if (value.isNotEmpty) {
                           Navigator.pop(sheetContext, value);
+                        }
                       },
                       child: const Text('Reject'),
                     ),
@@ -228,7 +230,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
           Space.s24,
         ),
         children: [
-          Text('Appointment Requests', style: text.headlineSmall),
+          FitText('Appointment Requests', style: text.headlineSmall),
           const SizedBox(height: Space.s4),
           Text(
             'Approve to issue the patient’s QR ticket.',
@@ -403,7 +405,7 @@ class _AppointmentRequestCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    FitText(
                       appointment.patientName ?? 'Patient',
                       style: text.titleMedium,
                     ),
@@ -415,6 +417,8 @@ class _AppointmentRequestCard extends StatelessWidget {
                   ],
                 ),
               ),
+              // Loose-flexed: badge label scales down (never truncates) and
+              // the row cannot overflow at large text scales.
               Flexible(child: StitchStatusBadge.forStatus(appointment.status)),
             ],
           ),

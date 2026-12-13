@@ -57,10 +57,11 @@ class QrTicketScreen extends StatelessWidget {
                             onPressed: () => Navigator.of(context).maybePop(),
                           ),
                           Expanded(
-                            child: Text(
+                            child: FitText(
                               isAm ? 'የQR ቀጠሮ ቲኬት' : 'QR Appointment Ticket',
                               style: t.titleMedium,
                               textAlign: TextAlign.center,
+                              alignment: Alignment.center,
                             ),
                           ),
                           const MediConnectThemeToggle(),
@@ -88,10 +89,9 @@ class QrTicketScreen extends StatelessWidget {
                                 vertical: Space.s12,
                               ),
                               child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
+                                    flex: 3,
                                     child: Row(
                                       children: [
                                         const MediConnectLogo(
@@ -100,19 +100,23 @@ class QrTicketScreen extends StatelessWidget {
                                         ),
                                         const SizedBox(width: Space.s8),
                                         Flexible(
-                                          child: Text(
+                                          child: FitText(
                                             'MediConnect Ethiopia',
                                             style: t.titleSmall?.copyWith(
                                               color: c.onBrand,
                                             ),
-                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   const SizedBox(width: Space.s8),
+                                  // Flexed (not intrinsic) so the badge can
+                                  // never push the row into overflow at large
+                                  // text scales; its label scales down instead
+                                  // of truncating (see StitchStatusBadge).
                                   Flexible(
+                                    flex: 2,
                                     child: StitchStatusBadge.forStatus(
                                       appointment.status,
                                     ),
