@@ -1,4 +1,7 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/l10n/app_strings.dart';
@@ -17,7 +20,61 @@ import 'features/auth/presentation/otp_verify_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Centralized framework error handling: preserve the default console
+  // reporting (chain the previous handler, or present the error), add a
+  // log line, and never surface raw framework errors to users in release.
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    if (previousOnError != null) {
+      previousOnError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+    debugPrint('[MediConnect] Flutter error: ${details.exception}');
+  };
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    debugPrint('[MediConnect] Unhandled error: $error\n$stackTrace');
+    // Mark handled so a stray async/platform error cannot kill the isolate
+    // and take unrelated screens down with it. The full error and stack
+    // trace are logged above for diagnosis; nothing is swallowed silently
+    // and no operation reports success on failure.
+    return true;
+  };
+  if (kReleaseMode) {
+    ErrorWidget.builder = (details) => const _FriendlyErrorWidget();
+  }
+
   runApp(const MediConnectApp());
+}
+
+/// Release-mode replacement for the red error screen: a calm, themed
+/// message with no stack traces or raw exception text. Debug builds keep
+/// the default red screen so defects stay visible during development.
+class _FriendlyErrorWidget extends StatelessWidget {
+  const _FriendlyErrorWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final theme = Theme.of(context);
+      return Container(
+        color: theme.colorScheme.errorContainer,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'Something went wrong in MediConnect.\nPlease restart the app.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onErrorContainer,
+          ),
+        ),
+      );
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
+  }
 }
 
 class MediConnectApp extends StatelessWidget {

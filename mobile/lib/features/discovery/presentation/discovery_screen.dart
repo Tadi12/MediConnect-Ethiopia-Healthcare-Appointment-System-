@@ -18,6 +18,7 @@ import '../domain/discovery_models.dart';
 import 'directions_screen.dart';
 import 'discovery_bloc.dart';
 import 'location_permission_screen.dart';
+import 'safe_tile_layer.dart';
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({
@@ -608,47 +609,49 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   aspectRatio: maxWidth >= 600 ? 1.8 : 1.2,
                   child: ClipRRect(
                     borderRadius: Radii.md,
-                    child: FlutterMap(
-                      options: MapOptions(
-                        initialCenter: LatLng(
-                          selectedMapFac.latitude ?? 9.0205,
-                          selectedMapFac.longitude ?? 38.7495,
-                        ),
-                        initialZoom: 12.5,
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        if (widget.enableMapTiles)
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName:
-                                'et.mediconnect.mediconnect_mobile',
+                        if (widget.enableMapTiles) MapTilesFallback(isAm: isAm),
+                        FlutterMap(
+                          options: MapOptions(
+                            initialCenter: LatLng(
+                              selectedMapFac.latitude ?? 9.0205,
+                              selectedMapFac.longitude ?? 38.7495,
+                            ),
+                            initialZoom: 12.5,
                           ),
-                        MarkerLayer(
-                          markers: mapped.map((f) {
-                            final active =
-                                f.facilityId == selectedMapFac.facilityId;
-                            return Marker(
-                              point: LatLng(f.latitude!, f.longitude!),
-                              width: 48,
-                              height: 48,
-                              child: Semantics(
-                                label: f.name,
-                                button: true,
-                                selected: active,
-                                child: IconButton(
-                                  tooltip: f.name,
-                                  onPressed: () =>
-                                      setState(() => _mapSelectedFacility = f),
-                                  icon: Icon(
-                                    active
-                                        ? Icons.location_on
-                                        : Icons.location_on_outlined,
-                                    color: active ? c.brand : c.text1,
+                          children: [
+                            if (widget.enableMapTiles) const SafeMapTiles(),
+                            MarkerLayer(
+                              markers: mapped.map((f) {
+                                final active =
+                                    f.facilityId == selectedMapFac.facilityId;
+                                return Marker(
+                                  point: LatLng(f.latitude!, f.longitude!),
+                                  width: 48,
+                                  height: 48,
+                                  child: Semantics(
+                                    label: f.name,
+                                    button: true,
+                                    selected: active,
+                                    child: IconButton(
+                                      tooltip: f.name,
+                                      onPressed: () => setState(
+                                        () => _mapSelectedFacility = f,
+                                      ),
+                                      icon: Icon(
+                                        active
+                                            ? Icons.location_on
+                                            : Icons.location_on_outlined,
+                                        color: active ? c.brand : c.text1,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                                );
+                              }).toList(),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1364,41 +1367,41 @@ class _FacilityLocationCard extends StatelessWidget {
                 borderRadius: Radii.md,
                 child: SizedBox(
                   height: 160,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(
-                        facility.latitude!,
-                        facility.longitude!,
-                      ),
-                      initialZoom: 14,
-                      interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.none,
-                      ),
-                    ),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      if (enableMapTiles)
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName:
-                              'et.mediconnect.mediconnect_mobile',
+                      if (enableMapTiles) MapTilesFallback(isAm: isAm),
+                      FlutterMap(
+                        options: MapOptions(
+                          initialCenter: LatLng(
+                            facility.latitude!,
+                            facility.longitude!,
+                          ),
+                          initialZoom: 14,
+                          interactionOptions: const InteractionOptions(
+                            flags: InteractiveFlag.none,
+                          ),
                         ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: LatLng(
-                              facility.latitude!,
-                              facility.longitude!,
-                            ),
-                            width: 48,
-                            height: 48,
-                            child: ExcludeSemantics(
-                              child: Icon(
-                                Icons.location_on,
-                                size: 40,
-                                color: c.brand,
+                        children: [
+                          if (enableMapTiles) const SafeMapTiles(),
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: LatLng(
+                                  facility.latitude!,
+                                  facility.longitude!,
+                                ),
+                                width: 48,
+                                height: 48,
+                                child: ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.location_on,
+                                    size: 40,
+                                    color: c.brand,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ],
                       ),

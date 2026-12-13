@@ -170,6 +170,7 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
     try {
       await _controller.stop();
     } catch (_) {}
+    if (!mounted) return;
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute<Map<String, dynamic>>(
         builder: (_) => CheckInResultScreen(

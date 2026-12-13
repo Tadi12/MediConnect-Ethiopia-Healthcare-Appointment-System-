@@ -353,7 +353,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(commentController.dispose);
   }
 
   @override

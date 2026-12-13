@@ -103,12 +103,13 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Snap to the finished state immediately when reduced motion is on.
-    // (Reading MediaQuery here is build-phase-adjacent and legitimate;
-    // event-handler reads are not.) The subtree structure below never
-    // changes shape, so toggling the setting cannot reparent [child].
+    // Stop (not value-assign) when reduced motion turns on: setting
+    // value during dependency notification would synchronously fire
+    // AnimatedBuilder listeners mid-build. build() already forces the
+    // finished visual state, and the subtree structure never changes
+    // shape, so toggling cannot reparent [child].
     if (appAnimationsDisabled(context)) {
-      _controller?.value = 1;
+      _controller?.stop();
     }
   }
 

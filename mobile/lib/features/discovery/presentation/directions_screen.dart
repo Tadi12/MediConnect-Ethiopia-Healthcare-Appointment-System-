@@ -13,6 +13,7 @@ import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../domain/discovery_models.dart';
 import 'location_permission_screen.dart';
+import 'safe_tile_layer.dart';
 
 enum _RouteStatus { loading, unavailable }
 
@@ -107,7 +108,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     if (!mounted || granted == null) return;
     DeviceLocation? origin;
     if (granted) {
-      final service = AppServices.maybeOf(context)?.location;
+      // Cached in didChangeDependencies: maybeOf() registers an inherited
+      // dependency and must not be called from async callbacks like this.
+      final service = _locationService;
       if (service != null) {
         origin = await service.currentLocation();
         if (!mounted) return;
@@ -371,32 +374,41 @@ class _LocationPreview extends StatelessWidget {
         borderRadius: Radii.md,
         child: SizedBox(
           height: 180,
-          child: FlutterMap(
-            options: MapOptions(
-              initialCenter: LatLng(facility.latitude!, facility.longitude!),
-              initialZoom: 14,
-              interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.none,
-              ),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              if (enableTiles)
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'et.mediconnect.mediconnect_mobile',
+              if (enableTiles) MapTilesFallback(isAm: isAm),
+              FlutterMap(
+                options: MapOptions(
+                  initialCenter: LatLng(
+                    facility.latitude!,
+                    facility.longitude!,
+                  ),
+                  initialZoom: 14,
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.none,
+                  ),
                 ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: LatLng(facility.latitude!, facility.longitude!),
-                    width: 48,
-                    height: 48,
-                    child: Semantics(
-                      label: isAm
-                          ? '${facility.name} የሚያሳይ ካርታ'
-                          : '${facility.name} location',
-                      child: Icon(Icons.location_on, size: 40, color: c.brand),
-                    ),
+                children: [
+                  if (enableTiles) const SafeMapTiles(),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: LatLng(facility.latitude!, facility.longitude!),
+                        width: 48,
+                        height: 48,
+                        child: Semantics(
+                          label: isAm
+                              ? '${facility.name} የሚያሳይ ካርታ'
+                              : '${facility.name} location',
+                          child: Icon(
+                            Icons.location_on,
+                            size: 40,
+                            color: c.brand,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

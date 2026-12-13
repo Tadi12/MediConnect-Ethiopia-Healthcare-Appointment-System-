@@ -15,7 +15,7 @@ String errorMessageOf(Object error) {
       ? text.substring('Exception: '.length)
       : text;
   final firstLine = stripped.split('\n').first.trim();
-  return firstLine.isEmpty
+  return firstLine.isEmpty || firstLine == 'Exception'
       ? 'Something went wrong. Please try again.'
       : firstLine;
 }
