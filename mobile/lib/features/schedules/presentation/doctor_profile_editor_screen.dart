@@ -16,12 +16,22 @@ class DoctorProfileEditorScreen extends StatefulWidget {
     required this.email,
     required this.api,
     required this.onSignOut,
+    this.standalone = false,
+    this.onProfileChanged,
   });
 
   final String accessToken;
   final String email;
   final DoctorManagementGateway api;
   final VoidCallback onSignOut;
+
+  /// True when pushed as the standalone Edit Profile route (from the
+  /// Profile tab's Edit Profile button): saving pops back to the tab.
+  final bool standalone;
+
+  /// Called after a standalone save returns, so the embedded tab editor
+  /// reloads from the backend.
+  final VoidCallback? onProfileChanged;
 
   @override
   State<DoctorProfileEditorScreen> createState() =>
@@ -183,6 +193,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         _feedback = 'Profile changes saved.';
         _feedbackSuccess = true;
       });
+      if (widget.standalone) {
+        Navigator.of(context).pop(true);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -190,6 +203,36 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
+    }
+  }
+
+  Future<void> _openStandaloneEditor() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Back to Profile',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back),
+            ),
+            title: const Text('Edit Profile'),
+            actions: const [MediConnectThemeToggle()],
+          ),
+          body: SafeArea(
+            child: DoctorProfileEditorScreen(
+              accessToken: widget.accessToken,
+              email: widget.email,
+              api: widget.api,
+              onSignOut: widget.onSignOut,
+              standalone: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      widget.onProfileChanged?.call();
     }
   }
 
@@ -341,92 +384,102 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: Space.s20),
-            Text('Public doctor profile', style: text.titleMedium),
-            const SizedBox(height: Space.s8),
-            _sectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _nameController,
-                    enabled: !_saving,
-                    decoration: const InputDecoration(labelText: 'Full name'),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  TextField(
-                    controller: _qualificationController,
-                    enabled: !_saving,
-                    decoration: const InputDecoration(
-                      labelText: 'Clinical title',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  TextField(
-                    controller: _yearsController,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Years of experience',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  TextField(
-                    controller: _languagesController,
-                    enabled: !_saving,
-                    decoration: const InputDecoration(
-                      labelText: 'Spoken languages',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  TextField(
-                    controller: _feeController,
-                    enabled: !_saving,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Consultation fee (ETB)',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  TextField(
-                    controller: _bioController,
-                    enabled: !_saving,
-                    maxLines: 4,
-                    maxLength: 2000,
-                    decoration: const InputDecoration(
-                      labelText: 'Professional biography',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s8),
-                  OutlinedButton.icon(
-                    onPressed: _uploadingPhoto ? null : _pickAndUploadPhoto,
-                    icon: _uploadingPhoto
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.photo_camera_outlined),
-                    label: Text(
-                      _uploadingPhoto
-                          ? 'Uploading photo…'
-                          : 'Change profile photo',
-                    ),
-                  ),
-                  const SizedBox(height: Space.s12),
-                  FilledButton(
-                    onPressed: _saving ? null : _saveProfile,
-                    child: _saving
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Save Profile Changes'),
-                  ),
-                ],
+            if (!widget.standalone) ...[
+              const SizedBox(height: Space.s12),
+              FilledButton.icon(
+                onPressed: _openStandaloneEditor,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit Profile'),
               ),
-            ),
+            ],
+            if (widget.standalone) ...[
+              const SizedBox(height: Space.s20),
+              Text('Public doctor profile', style: text.titleMedium),
+              const SizedBox(height: Space.s8),
+              _sectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _nameController,
+                      enabled: !_saving,
+                      decoration: const InputDecoration(labelText: 'Full name'),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _qualificationController,
+                      enabled: !_saving,
+                      decoration: const InputDecoration(
+                        labelText: 'Clinical title',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _yearsController,
+                      enabled: !_saving,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Years of experience',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _languagesController,
+                      enabled: !_saving,
+                      decoration: const InputDecoration(
+                        labelText: 'Spoken languages',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _feeController,
+                      enabled: !_saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Consultation fee (ETB)',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextField(
+                      controller: _bioController,
+                      enabled: !_saving,
+                      maxLines: 4,
+                      maxLength: 2000,
+                      decoration: const InputDecoration(
+                        labelText: 'Professional biography',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    OutlinedButton.icon(
+                      onPressed: _uploadingPhoto ? null : _pickAndUploadPhoto,
+                      icon: _uploadingPhoto
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.photo_camera_outlined),
+                      label: Text(
+                        _uploadingPhoto
+                            ? 'Uploading photo…'
+                            : 'Change profile photo',
+                      ),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    FilledButton(
+                      onPressed: _saving ? null : _saveProfile,
+                      child: _saving
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save Profile Changes'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_feedback != null) ...[
               const SizedBox(height: Space.s12),
               Row(
@@ -452,72 +505,74 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 ],
               ),
             ],
-            const SizedBox(height: Space.s20),
-            Text('Notifications', style: text.titleMedium),
-            const SizedBox(height: Space.s8),
-            _sectionCard(
-              child: Column(
-                children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('New appointment requests'),
-                    subtitle: const Text(
-                      'Alert when a patient requests a slot.',
+            if (!widget.standalone) ...[
+              const SizedBox(height: Space.s20),
+              Text('Notifications', style: text.titleMedium),
+              const SizedBox(height: Space.s8),
+              _sectionCard(
+                child: Column(
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('New appointment requests'),
+                      subtitle: const Text(
+                        'Alert when a patient requests a slot.',
+                      ),
+                      value: _appointmentRequests,
+                      onChanged: _savingPreferences
+                          ? null
+                          : (value) => _savePreferences(
+                              appointmentRequests: true,
+                              value: value,
+                            ),
                     ),
-                    value: _appointmentRequests,
-                    onChanged: _savingPreferences
-                        ? null
-                        : (value) => _savePreferences(
-                            appointmentRequests: true,
-                            value: value,
-                          ),
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Patient check-in alerts'),
-                    subtitle: const Text(
-                      'Alert when reception checks in a patient.',
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Patient check-in alerts'),
+                      subtitle: const Text(
+                        'Alert when reception checks in a patient.',
+                      ),
+                      value: _checkInAlerts,
+                      onChanged: _savingPreferences
+                          ? null
+                          : (value) => _savePreferences(
+                              appointmentRequests: false,
+                              value: value,
+                            ),
                     ),
-                    value: _checkInAlerts,
-                    onChanged: _savingPreferences
-                        ? null
-                        : (value) => _savePreferences(
-                            appointmentRequests: false,
-                            value: value,
-                          ),
-                  ),
-                  if (_savingPreferences)
-                    const Padding(
-                      padding: EdgeInsets.only(top: Space.s8),
-                      child: LinearProgressIndicator(),
-                    ),
-                ],
+                    if (_savingPreferences)
+                      const Padding(
+                        padding: EdgeInsets.only(top: Space.s8),
+                        child: LinearProgressIndicator(),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: Space.s20),
-            Text('Settings', style: text.titleMedium),
-            const SizedBox(height: Space.s8),
-            _sectionCard(
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.settings_outlined),
-                title: const Text('Settings'),
-                subtitle: const Text('Calendar, language, and accessibility'),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SettingsScreen(),
+              const SizedBox(height: Space.s20),
+              Text('Settings', style: text.titleMedium),
+              const SizedBox(height: Space.s8),
+              _sectionCard(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('Settings'),
+                  subtitle: const Text('Calendar, language, and accessibility'),
+                  trailing: const Icon(Icons.chevron_right_outlined),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SettingsScreen(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: Space.s24),
-            OutlinedButton.icon(
-              onPressed: widget.onSignOut,
-              icon: const Icon(Icons.logout_outlined),
-              label: const Text('Sign out'),
-            ),
+              const SizedBox(height: Space.s24),
+              OutlinedButton.icon(
+                onPressed: widget.onSignOut,
+                icon: const Icon(Icons.logout_outlined),
+                label: const Text('Sign out'),
+              ),
+            ],
           ],
         ),
       ),

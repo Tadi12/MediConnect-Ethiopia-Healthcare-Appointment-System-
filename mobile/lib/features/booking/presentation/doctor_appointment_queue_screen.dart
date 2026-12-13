@@ -242,7 +242,7 @@ class _DoctorAppointmentQueueScreenState
               const SizedBox(width: Space.s8),
               Expanded(
                 child: Text(
-                  '$_todayLabel()${facility == null ? '' : ' · $facility'}',
+                  '${_todayLabel()}${facility == null ? '' : ' · $facility'}',
                   style: text.bodyMedium?.copyWith(color: colors.text2),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -364,7 +364,7 @@ class _QueueFilterChip extends StatelessWidget {
       selectedColor: colors.primaryContainer,
       labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
         color: selected ? colors.onPrimaryContainer : colors.text2,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
       ),
       side: BorderSide(color: selected ? colors.brand : colors.borderSubtle),
       showCheckmark: false,

@@ -45,8 +45,11 @@ import '../../sync/data/local_cache_store.dart';
 import '../../sync/data/sync_api_client.dart';
 import '../../sync/presentation/sync_cubit.dart';
 import '../../sync/presentation/sync_status_banner.dart';
+import '../data/user_profile_api_client.dart';
 import '../domain/auth_models.dart';
+import '../domain/user_profile.dart';
 import 'auth_bloc.dart';
+import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import '../../../core/utils/error_message.dart';
 
@@ -62,6 +65,7 @@ class HomeShellScreen extends StatefulWidget {
     this.scheduleGateway,
     this.doctorManagementGateway,
     this.notificationGateway,
+    this.userProfileGateway,
     this.cacheStore,
     this.initialSyncState,
   });
@@ -75,6 +79,7 @@ class HomeShellScreen extends StatefulWidget {
   final ScheduleGateway? scheduleGateway;
   final DoctorManagementGateway? doctorManagementGateway;
   final NotificationGateway? notificationGateway;
+  final UserProfileGateway? userProfileGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
 
@@ -92,6 +97,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final ScheduleGateway _scheduleApi;
   late final DoctorManagementGateway _doctorMgmtApi;
   late final NotificationGateway _notificationApi;
+  late final UserProfileGateway _userProfileApi;
+  UserProfile? _editedProfile;
+  int _doctorProfileRevision = 0;
   late final SyncCubit _syncCubit;
   bool _hasUnreadNotifications = false;
   String? _myFacilityId;
@@ -111,6 +119,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _doctorMgmtApi =
         widget.doctorManagementGateway ?? DoctorManagementApiClient();
     _notificationApi = widget.notificationGateway ?? NotificationApiClient();
+    _userProfileApi = widget.userProfileGateway ?? UserProfileApiClient();
     final defaultStore =
         (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
@@ -124,6 +133,21 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     if (widget.session.user.role == UserRole.facilityAdmin ||
         widget.session.user.role == UserRole.checkInStaff) {
       _loadMyFacility();
+    }
+  }
+
+  Future<void> _openEditProfile() async {
+    final updated = await Navigator.of(context).push<UserProfile>(
+      MaterialPageRoute<UserProfile>(
+        builder: (_) => EditProfileScreen(
+          accessToken: widget.session.accessToken,
+          role: widget.session.user.role,
+          gateway: _userProfileApi,
+        ),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _editedProfile = updated);
     }
   }
 
@@ -318,33 +342,64 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     Widget buildProfileTab() {
       if (widget.session.user.role == UserRole.doctor) {
         return DoctorProfileEditorScreen(
+          key: ValueKey(_doctorProfileRevision),
           accessToken: widget.session.accessToken,
           email: widget.session.user.email,
           api: _doctorMgmtApi,
           onSignOut: () =>
               context.read<AuthBloc>().add(const AuthLogoutRequested()),
+          onProfileChanged: () {
+            if (mounted) {
+              setState(() => _doctorProfileRevision++);
+            }
+          },
         );
       }
+      final edited = _editedProfile;
+      final displayName = (edited?.fullName?.trim().isNotEmpty ?? false)
+          ? edited!.fullName!
+          : widget.session.user.email;
+      final displayPhone = edited?.phoneE164 ?? widget.session.user.phoneE164;
+      final displayEmail = edited?.email ?? widget.session.user.email;
+      final photoUrl = edited?.profilePictureUrl;
       return ListView(
         padding: const EdgeInsets.all(Space.s16),
         children: [
           StitchCard(
             child: Row(
               children: [
-                StitchAvatar(name: widget.session.user.email, size: 56),
+                if (photoUrl != null && photoUrl.isNotEmpty)
+                  ClipOval(
+                    child: SizedBox.square(
+                      dimension: 56,
+                      child: Image.network(
+                        photoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            StitchAvatar(name: displayName, size: 56),
+                      ),
+                    ),
+                  )
+                else
+                  StitchAvatar(name: displayName, size: 56),
                 const SizedBox(width: Space.s16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.session.user.email, style: t.titleSmall),
+                      Text(displayName, style: t.titleSmall),
                       const SizedBox(height: Space.s4),
                       Text(
-                        widget.session.user.phoneE164,
+                        displayPhone,
                         style: t.bodySmall?.copyWith(
                           color: c.text2,
                           fontFeatures: AppType.tabular,
                         ),
+                      ),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        displayEmail,
+                        style: t.bodySmall?.copyWith(color: c.text3),
                       ),
                       const SizedBox(height: Space.s8),
                       StitchStatusBadge(
@@ -356,6 +411,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: Space.s12),
+          FilledButton.icon(
+            onPressed: _openEditProfile,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit Profile'),
           ),
           const SizedBox(height: Space.s16),
           StitchCard(
@@ -477,16 +538,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             managementApi: _doctorMgmtApi,
           ),
         ),
-        (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: 'Check-In',
-          ),
-          build: () => StaffCheckInScreen(
-            accessToken: widget.session.accessToken,
-            api: _checkInApi,
-          ),
-        ),
       ] else if (role == UserRole.facilityAdmin) ...[
         (
           nav: const NavigationDestination(
@@ -527,17 +578,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             facilityId: assignedFacilityId,
             api: _reportApi,
-          ),
-        ),
-        (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: 'Check-In',
-          ),
-          build: () => StaffCheckInScreen(
-            accessToken: widget.session.accessToken,
-            api: _checkInApi,
-            facilityId: assignedFacilityId,
           ),
         ),
       ] else if (role == UserRole.systemAdmin) ...[

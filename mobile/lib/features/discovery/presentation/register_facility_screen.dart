@@ -115,8 +115,9 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
   }
 
   String? _required(String? value, String label, {int min = 2}) {
-    if (value == null || value.trim().length < min)
+    if (value == null || value.trim().length < min) {
       return '$label is required.';
+    }
     return null;
   }
 
@@ -131,8 +132,9 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
 
   String? _phoneValidator(String? value) {
     final phone = value?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
-    if (phone.length < 9 || phone.length > 12)
+    if (phone.length < 9 || phone.length > 12) {
       return 'Enter a valid Ethiopian phone number.';
+    }
     return null;
   }
 

@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import { AuthRepository, UserRecord } from '../repositories/auth.repository';
+import {
+  AuthRepository,
+  UserProfilePatch,
+  UserRecord,
+} from '../repositories/auth.repository';
+import { avatarUrlFor, writeAvatarFile } from '../utils/avatar';
 import { OtpProvider, OtpPurpose } from './otp.service';
 import {
   generateNumericOtp,
@@ -220,6 +225,124 @@ export class AuthService {
       otpCode,
       purpose,
       expiresInMinutes: OTP_EXPIRY_MINUTES,
+    });
+  }
+
+  async getMyProfile(userId: string) {
+    if (!this.repo.getUserProfile) {
+      throw new AppError(501, 'Profile is not supported', 'NOT_SUPPORTED');
+    }
+    const profile = await this.repo.getUserProfile(userId);
+    if (!profile) {
+      throw new AppError(404, 'Account not found', 'USER_NOT_FOUND');
+    }
+    return profile;
+  }
+
+  async updateMyProfile(
+    userId: string,
+    patch: {
+      fullName?: string;
+      phone?: string;
+      email?: string;
+      preferredLang?: 'en' | 'am';
+      gender?: string | null;
+      dateOfBirth?: string | null;
+      address?: string | null;
+      emergencyContactName?: string | null;
+      emergencyContactPhone?: string | null;
+      jobTitle?: string | null;
+      profilePictureUrl?: string | null;
+    }
+  ) {
+    if (!this.repo.updateUserProfile) {
+      throw new AppError(501, 'Profile is not supported', 'NOT_SUPPORTED');
+    }
+    const existing = await this.repo.findUserById(userId);
+    if (!existing) {
+      throw new AppError(404, 'Account not found', 'USER_NOT_FOUND');
+    }
+    if (existing.role === 'DOCTOR') {
+      throw new AppError(
+        403,
+        'Use the doctor profile endpoints to update a doctor profile',
+        'DOCTOR_PROFILE_READ_ONLY'
+      );
+    }
+
+    const normalized: UserProfilePatch = {};
+    if (patch.fullName !== undefined) {
+      normalized.fullName = patch.fullName.trim();
+    }
+    if (patch.phone !== undefined) {
+      const phoneE164 = normalizeEthiopianPhone(patch.phone);
+      if (!phoneE164) {
+        throw new AppError(
+          400,
+          'Invalid Ethiopian phone number. Use +2519..., +2517..., 09..., or 07...',
+          'INVALID_PHONE'
+        );
+      }
+      const clash = await this.repo.findUserByPhone(phoneE164);
+      if (clash && clash.userId !== userId) {
+        throw new AppError(409, 'Phone number is already registered', 'PHONE_EXISTS');
+      }
+      normalized.phoneE164 = phoneE164;
+    }
+    if (patch.email !== undefined) {
+      const email = patch.email.trim().toLowerCase();
+      const clash = await this.repo.findUserByEmail(email);
+      if (clash && clash.userId !== userId) {
+        throw new AppError(409, 'Email address is already registered', 'EMAIL_EXISTS');
+      }
+      normalized.email = email;
+    }
+    if (patch.preferredLang !== undefined) {
+      normalized.preferredLang = patch.preferredLang;
+    }
+    if (patch.gender !== undefined) normalized.gender = patch.gender;
+    if (patch.dateOfBirth !== undefined) {
+      normalized.dateOfBirth = patch.dateOfBirth;
+    }
+    if (patch.address !== undefined) normalized.address = patch.address;
+    if (patch.emergencyContactName !== undefined) {
+      normalized.emergencyContactName = patch.emergencyContactName;
+    }
+    if (patch.emergencyContactPhone !== undefined) {
+      normalized.emergencyContactPhone = patch.emergencyContactPhone;
+    }
+    if (patch.jobTitle !== undefined) normalized.jobTitle = patch.jobTitle;
+    if (patch.profilePictureUrl !== undefined) {
+      normalized.profilePictureUrl = patch.profilePictureUrl;
+    }
+
+    const updated = await this.repo.updateUserProfile(userId, normalized);
+    if (!updated) {
+      throw new AppError(404, 'Account not found', 'USER_NOT_FOUND');
+    }
+    return updated;
+  }
+
+  async uploadMyAvatar(
+    userId: string,
+    mimeType: string,
+    buffer: Buffer,
+    originBase: string | null
+  ) {
+    const existing = await this.repo.findUserById(userId);
+    if (!existing) {
+      throw new AppError(404, 'Account not found', 'USER_NOT_FOUND');
+    }
+    if (existing.role === 'DOCTOR') {
+      throw new AppError(
+        403,
+        'Use the doctor profile endpoints to update a doctor profile',
+        'DOCTOR_PROFILE_READ_ONLY'
+      );
+    }
+    const filename = writeAvatarFile(userId, mimeType, buffer);
+    return this.updateMyProfile(userId, {
+      profilePictureUrl: avatarUrlFor(filename, originBase),
     });
   }
 

@@ -16,6 +16,9 @@ import 'package:mediconnect_mobile/features/auth/presentation/register_screen.da
 import 'package:mediconnect_mobile/features/auth/presentation/welcome_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/accessibility_settings_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/settings_screen.dart';
+import 'package:mediconnect_mobile/features/auth/data/user_profile_api_client.dart';
+import 'package:mediconnect_mobile/features/auth/domain/user_profile.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/edit_profile_screen.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/booking_bloc.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen.dart';
@@ -184,6 +187,57 @@ class _PreviewCheckInGateway implements CheckInGateway {
     required String facilityId,
     required String dateYmd,
   }) async => const [];
+}
+
+class _PreviewUserProfileGateway implements UserProfileGateway {
+  const _PreviewUserProfileGateway(this._profile);
+
+  final UserProfile _profile;
+
+  static const patient = UserProfile(
+    userId: '1',
+    role: UserRole.patient,
+    phoneE164: '+251911223344',
+    email: 'abebe@example.et',
+    preferredLang: 'en',
+    calendarPref: 'GC',
+    fullName: 'Abebe Kebede',
+    gender: 'Male',
+    dateOfBirth: '1990-05-01',
+    address: 'Addis Ababa',
+    emergencyContactName: 'Sara Kebede',
+    emergencyContactPhone: '+251911000000',
+  );
+
+  static const staff = UserProfile(
+    userId: '2',
+    role: UserRole.facilityAdmin,
+    phoneE164: '+251911223344',
+    email: 'hanna@example.et',
+    preferredLang: 'en',
+    calendarPref: 'GC',
+    fullName: 'Hanna Tesfaye',
+    jobTitle: 'Hospital Administrator',
+    facilityName: 'Black Lion Specialized Hospital',
+    facilityType: 'Public Referral Hospital',
+  );
+
+  @override
+  Future<UserProfile> getMyProfile({required String accessToken}) async =>
+      _profile;
+
+  @override
+  Future<UserProfile> updateMyProfile({
+    required String accessToken,
+    required Map<String, Object?> patch,
+  }) async => _profile;
+
+  @override
+  Future<UserProfile> uploadMyAvatar({
+    required String accessToken,
+    required String mimeType,
+    required List<int> bytes,
+  }) async => _profile;
 }
 
 class _PreviewSyncGateway implements SyncGateway {
@@ -511,6 +565,24 @@ final Map<String, Widget Function()> designScreens = {
   'welcome': () => _wrap(WelcomeScreen(onGetStarted: () {}, onLogin: () {})),
   'accessibility_settings': () => _wrap(const AccessibilitySettingsScreen()),
   'settings': () => _wrap(const SettingsScreen()),
+  'edit_profile_patient': () => _wrap(
+    EditProfileScreen(
+      accessToken: 'preview',
+      role: UserRole.patient,
+      gateway: const _PreviewUserProfileGateway(
+        _PreviewUserProfileGateway.patient,
+      ),
+    ),
+  ),
+  'edit_profile_staff': () => _wrap(
+    EditProfileScreen(
+      accessToken: 'preview',
+      role: UserRole.facilityAdmin,
+      gateway: const _PreviewUserProfileGateway(
+        _PreviewUserProfileGateway.staff,
+      ),
+    ),
+  ),
   'bookings_empty': () {
     final bloc = BookingBloc(api: _PreviewBookingGateway())
       ..add(const BookingLoadMyRequested('preview'));

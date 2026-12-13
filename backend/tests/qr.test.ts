@@ -116,6 +116,16 @@ describe('QR Verification & Check-In API', () => {
     role: 'PATIENT',
     email: 'patient@mediconnect.et',
   });
+  const doctorToken = signAccessToken({
+    sub: doctorId,
+    role: 'DOCTOR',
+    email: 'doctor@mediconnect.et',
+  });
+  const facilityAdminToken = signAccessToken({
+    sub: '55555555-5555-5555-5555-555555555555',
+    role: 'FACILITY_ADMIN',
+    email: 'admin@mediconnect.et',
+  });
 
   function seedConfirmedAppointment(repo: InMemoryQrRepository) {
     const appointmentId = crypto.randomUUID();
@@ -170,6 +180,35 @@ describe('QR Verification & Check-In API', () => {
       .set('Authorization', `Bearer ${patientToken}`)
       .send({ ...payload, hmac });
     assert.equal(forbidden.status, 403);
+
+    // 1b. Doctor and facility admin cannot verify, check in, or view the
+    // check-in queue (403) — check-in belongs to check-in staff only.
+    for (const token of [doctorToken, facilityAdminToken]) {
+      const verifyForbidden = await request(app)
+        .post('/api/v1/qr/verify')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...payload, hmac, staffFacilityId: facilityId });
+      assert.equal(verifyForbidden.status, 403);
+
+      const checkInForbidden = await request(app)
+        .post('/api/v1/check-ins')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          appointmentId: payload.appointmentId,
+          method: 'QR_SCAN',
+          staffFacilityId: facilityId,
+        });
+      assert.equal(checkInForbidden.status, 403);
+
+      const queueForbidden = await request(app)
+        .get(`/api/v1/check-ins/queue?facilityId=${facilityId}&date=2026-12-07`)
+        .set('Authorization', `Bearer ${token}`);
+      assert.equal(queueForbidden.status, 403);
+    }
+    assert.equal(
+      repo.appointments.get(payload.appointmentId)?.status,
+      'Confirmed'
+    );
 
     // 2. Staff verifies valid QR -> 200
     const verifyRes = await request(app)

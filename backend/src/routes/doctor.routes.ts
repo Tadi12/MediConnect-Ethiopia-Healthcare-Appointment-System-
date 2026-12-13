@@ -1,6 +1,4 @@
 import { NextFunction, Request, Response, Router } from 'express';
-import fs from 'fs';
-import path from 'path';
 import { z } from 'zod';
 import {
   AuthenticatedRequest,
@@ -8,6 +6,7 @@ import {
   requireRole,
 } from '../middleware/auth.middleware';
 import { DoctorService } from '../services/doctor.service';
+import { avatarUrlFor, writeAvatarFile } from '../utils/avatar';
 
 const listDoctorsQuerySchema = z.object({
   q: z.string().optional(),
@@ -169,21 +168,12 @@ export function createDoctorRouter(doctorService: DoctorService): Router {
           res.status(400).json({ error: 'Image must be between 1 byte and 3 MB' });
           return;
         }
-        const ext =
-          body.mimeType === 'image/png'
-            ? 'png'
-            : body.mimeType === 'image/webp'
-              ? 'webp'
-              : 'jpg';
-        const avatarsDir = path.resolve(process.cwd(), 'uploads', 'avatars');
-        fs.mkdirSync(avatarsDir, { recursive: true });
-        const filename = `${req.user!.sub}-${Date.now()}.${ext}`;
-        fs.writeFileSync(path.join(avatarsDir, filename), buffer);
-
+        const filename = writeAvatarFile(req.user!.sub, body.mimeType, buffer);
         const host = req.get('host');
-        const profilePictureUrl = host
-          ? `${req.protocol}://${host}/uploads/avatars/${filename}`
-          : `/uploads/avatars/${filename}`;
+        const profilePictureUrl = avatarUrlFor(
+          filename,
+          host ? `${req.protocol}://${host}` : null
+        );
         const updated = await doctorService.updateMyProfile(req.user!.sub, {
           profilePictureUrl,
         });

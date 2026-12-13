@@ -34,7 +34,7 @@ export function createQrRouter(qrService: QrService): Router {
   router.post(
     '/verify',
     requireAuth,
-    requireRole('CHECK_IN_STAFF', 'DOCTOR', 'FACILITY_ADMIN'),
+    requireRole('CHECK_IN_STAFF'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = verifyQrSchema.parse(req.body);
@@ -66,7 +66,7 @@ export function createCheckInRouter(qrService: QrService): Router {
   router.post(
     '/',
     requireAuth,
-    requireRole('CHECK_IN_STAFF', 'DOCTOR', 'FACILITY_ADMIN'),
+    requireRole('CHECK_IN_STAFF'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = checkInSchema.parse(req.body);
@@ -86,7 +86,7 @@ export function createCheckInRouter(qrService: QrService): Router {
   router.get(
     '/queue',
     requireAuth,
-    requireRole('CHECK_IN_STAFF', 'DOCTOR', 'FACILITY_ADMIN'),
+    requireRole('CHECK_IN_STAFF'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const query = queueQuerySchema.parse(req.query);

@@ -87,19 +87,21 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
   Future<void> _toggleTorch() async {
     try {
       if (_controller.value.torchState == TorchState.unavailable) {
-        if (mounted)
+        if (mounted) {
           setState(
             () => _feedback = 'The flashlight is not available on this camera.',
           );
+        }
         return;
       }
       await _controller.toggleTorch();
       if (mounted) setState(() => _torchOn = !_torchOn);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _feedback = 'The flashlight is not available on this camera.',
         );
+      }
     }
   }
 

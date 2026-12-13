@@ -46,6 +46,29 @@ const refreshTokenSchema = z.object({
   refreshToken: z.string().min(10),
 });
 
+const updateMyProfileSchema = z.object({
+  fullName: z.string().trim().min(2).max(150).optional(),
+  phone: z.string().trim().min(9).max(20).optional(),
+  email: z.string().trim().email().max(255).optional(),
+  preferredLang: z.enum(['en', 'am']).optional(),
+  gender: z.string().trim().max(20).nullable().optional(),
+  dateOfBirth: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  address: z.string().trim().max(500).nullable().optional(),
+  emergencyContactName: z.string().trim().max(100).nullable().optional(),
+  emergencyContactPhone: z.string().trim().max(30).nullable().optional(),
+  jobTitle: z.string().trim().max(100).nullable().optional(),
+  profilePictureUrl: z.string().trim().max(2000).nullable().optional(),
+});
+
+const uploadAvatarSchema = z.object({
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  dataBase64: z.string().min(16).max(4500000),
+});
+
 export function createAuthRouter(
   authService: AuthService,
   options?: { rateLimitMax?: number }
@@ -177,6 +200,63 @@ export function createAuthRouter(
   router.get('/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     res.status(200).json({ user: req.user });
   });
+
+  router.get(
+    '/me/profile',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const profile = await authService.getMyProfile(req.user!.sub);
+        res.status(200).json(profile);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/me/profile',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = updateMyProfileSchema.parse(req.body);
+        const updated = await authService.updateMyProfile(req.user!.sub, body);
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/me/avatar',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = uploadAvatarSchema.parse(req.body);
+        const cleanBase64 = body.dataBase64.replace(
+          /^data:image\/[a-zA-Z0-9+.-]+;base64,/,
+          ''
+        );
+        const buffer = Buffer.from(cleanBase64, 'base64');
+        if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) {
+          res.status(400).json({ error: 'Image must be between 1 byte and 3 MB' });
+          return;
+        }
+        const host = req.get('host');
+        const originBase = host ? `${req.protocol}://${host}` : null;
+        const updated = await authService.uploadMyAvatar(
+          req.user!.sub,
+          body.mimeType,
+          buffer,
+          originBase
+        );
+        res.status(200).json(updated);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get(
     '/admin-ping',

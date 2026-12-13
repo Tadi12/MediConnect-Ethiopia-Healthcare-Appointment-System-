@@ -202,12 +202,13 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       appointment: appointment,
       method: method,
     );
-    if (mounted)
+    if (mounted) {
       setState(() {
         _busy = false;
         _verifiedAppointment = null;
         _referenceController.clear();
       });
+    }
   }
 
   Widget _panel(

@@ -10,6 +10,9 @@ import 'package:mediconnect_mobile/features/auth/presentation/accessibility_sett
 import 'package:mediconnect_mobile/features/auth/presentation/auth_bloc.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/home_shell_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/settings_screen.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/edit_profile_screen.dart';
+import 'package:mediconnect_mobile/features/auth/data/user_profile_api_client.dart';
+import 'package:mediconnect_mobile/features/auth/domain/user_profile.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
 import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
 import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.dart';
@@ -262,7 +265,103 @@ void _setSurface(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Future<AppSettingsCubit> _pumpShell(WidgetTester tester, UserRole role) async {
+const _samplePatientProfile = UserProfile(
+  userId: '1',
+  role: UserRole.patient,
+  phoneE164: '+251911223344',
+  email: 'user@example.et',
+  preferredLang: 'en',
+  calendarPref: 'GC',
+  fullName: 'Abebe Kebede',
+  gender: 'Male',
+  dateOfBirth: '1990-05-01',
+  address: 'Addis Ababa',
+  emergencyContactName: 'Sara Kebede',
+  emergencyContactPhone: '+251911000000',
+);
+
+class _FakeUserProfileGateway implements UserProfileGateway {
+  _FakeUserProfileGateway(this.profile);
+
+  UserProfile profile;
+  int updateCalls = 0;
+  Map<String, Object?>? lastPatch;
+
+  @override
+  Future<UserProfile> getMyProfile({required String accessToken}) async =>
+      profile;
+
+  @override
+  Future<UserProfile> updateMyProfile({
+    required String accessToken,
+    required Map<String, Object?> patch,
+  }) async {
+    updateCalls++;
+    lastPatch = patch;
+    String? pick(String key, String? current) =>
+        patch.containsKey(key) ? patch[key] as String? : current;
+    profile = UserProfile(
+      userId: profile.userId,
+      role: profile.role,
+      fullName: pick('fullName', profile.fullName),
+      phoneE164: patch['phone'] as String? ?? profile.phoneE164,
+      email: patch['email'] as String? ?? profile.email,
+      preferredLang: patch['preferredLang'] as String? ?? profile.preferredLang,
+      calendarPref: profile.calendarPref,
+      gender: pick('gender', profile.gender),
+      dateOfBirth: pick('dateOfBirth', profile.dateOfBirth),
+      address: pick('address', profile.address),
+      emergencyContactName: pick(
+        'emergencyContactName',
+        profile.emergencyContactName,
+      ),
+      emergencyContactPhone: pick(
+        'emergencyContactPhone',
+        profile.emergencyContactPhone,
+      ),
+      jobTitle: pick('jobTitle', profile.jobTitle),
+      specializationName: profile.specializationName,
+      facilityName: profile.facilityName,
+      facilityType: profile.facilityType,
+      profilePictureUrl: pick('profilePictureUrl', profile.profilePictureUrl),
+    );
+    return profile;
+  }
+
+  @override
+  Future<UserProfile> uploadMyAvatar({
+    required String accessToken,
+    required String mimeType,
+    required List<int> bytes,
+  }) async {
+    profile = UserProfile(
+      userId: profile.userId,
+      role: profile.role,
+      fullName: profile.fullName,
+      phoneE164: profile.phoneE164,
+      email: profile.email,
+      preferredLang: profile.preferredLang,
+      calendarPref: profile.calendarPref,
+      gender: profile.gender,
+      dateOfBirth: profile.dateOfBirth,
+      address: profile.address,
+      emergencyContactName: profile.emergencyContactName,
+      emergencyContactPhone: profile.emergencyContactPhone,
+      jobTitle: profile.jobTitle,
+      specializationName: profile.specializationName,
+      facilityName: profile.facilityName,
+      facilityType: profile.facilityType,
+      profilePictureUrl: 'https://example.et/avatar.png',
+    );
+    return profile;
+  }
+}
+
+Future<AppSettingsCubit> _pumpShell(
+  WidgetTester tester,
+  UserRole role, {
+  UserProfileGateway? userProfileGateway,
+}) async {
   _setSurface(tester);
   final cubit = AppSettingsCubit();
   final bloc = AuthBloc(
@@ -296,6 +395,9 @@ Future<AppSettingsCubit> _pumpShell(WidgetTester tester, UserRole role) async {
           syncGateway: _FakeSyncGateway(),
           notificationGateway: _FakeNotificationGateway(),
           doctorManagementGateway: _FakeDoctorManagementGateway(),
+          userProfileGateway:
+              userProfileGateway ??
+              _FakeUserProfileGateway(_samplePatientProfile),
           cacheStore: InMemoryLocalCacheStore(),
         ),
       ),
@@ -313,9 +415,7 @@ Future<void> _exerciseSettings(
   expect(find.text('Gregorian'), findsNothing);
   expect(find.text('Accessibility'), findsNothing);
 
-  await tester.ensureVisible(
-    find.widgetWithText(ListTile, 'Settings').first,
-  );
+  await tester.ensureVisible(find.widgetWithText(ListTile, 'Settings').first);
   await tester.tap(find.widgetWithText(ListTile, 'Settings').first);
   await tester.pumpAndSettle();
   expect(find.byType(SettingsScreen), findsOneWidget);
@@ -366,6 +466,54 @@ void main() {
     });
   }
 
+  testWidgets('Edit Profile validates and saves patient profile', (
+    tester,
+  ) async {
+    final fake = _FakeUserProfileGateway(_samplePatientProfile);
+    await _pumpShell(tester, UserRole.patient, userProfileGateway: fake);
+    await tester.tap(find.byIcon(Icons.person_outline).first);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Edit Profile'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditProfileScreen), findsOneWidget);
+    expect(find.text('Gender'), findsWidgets);
+    expect(find.text('Emergency contact name'), findsWidgets);
+    expect(find.text('Date of birth'), findsWidgets);
+
+    // Validation blocks saving with an empty first name.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'First name'),
+      '',
+    );
+    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your first name'), findsOneWidget);
+    expect(fake.updateCalls, 0);
+    expect(find.byType(EditProfileScreen), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'First name'),
+      'Abebe',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Phone number'),
+      '+251711000000',
+    );
+    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EditProfileScreen), findsNothing);
+    expect(fake.profile.phoneE164, '+251711000000');
+    expect(find.text('+251711000000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Settings reachable from doctor Profile editor', (tester) async {
     _setSurface(tester);
     final cubit = AppSettingsCubit();
@@ -389,6 +537,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Edit Profile opens the standalone editor route.
+    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Edit Profile'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DoctorProfileEditorScreen), findsWidgets);
+    await tester.tap(find.byTooltip('Back to Profile'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+    // The embedded Profile tab shows no inline form; the form lives only
+    // in the standalone Edit Profile route opened above.
+    expect(find.text('Full name'), findsNothing);
+    expect(find.text('Save Profile Changes'), findsNothing);
     // The editor no longer carries its own language picker.
     expect(find.text('Language / ቋንቋ'), findsNothing);
     // The Settings section sits at the bottom of the editor's ListView;

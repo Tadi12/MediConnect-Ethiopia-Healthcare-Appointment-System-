@@ -43,6 +43,40 @@ export interface CreatePatientInput {
   gender?: string;
 }
 
+export interface UserProfileRecord {
+  userId: string;
+  role: UserRole;
+  fullName: string | null;
+  phoneE164: string;
+  email: string;
+  preferredLang: 'en' | 'am';
+  calendarPref: 'GC' | 'EC';
+  gender: string | null;
+  dateOfBirth: string | null;
+  address: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  jobTitle: string | null;
+  specializationName: string | null;
+  facilityName: string | null;
+  facilityType: string | null;
+  profilePictureUrl: string | null;
+}
+
+export interface UserProfilePatch {
+  fullName?: string;
+  phoneE164?: string;
+  email?: string;
+  preferredLang?: 'en' | 'am';
+  gender?: string | null;
+  dateOfBirth?: string | null;
+  address?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  jobTitle?: string | null;
+  profilePictureUrl?: string | null;
+}
+
 export interface AuthRepository {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserByPhone(phoneE164: string): Promise<UserRecord | null>;
@@ -50,6 +84,11 @@ export interface AuthRepository {
   createPatientUser(input: CreatePatientInput): Promise<UserRecord>;
   markEmailVerified(userId: string): Promise<void>;
   updatePasswordHash(userId: string, passwordHash: string): Promise<void>;
+  getUserProfile?(userId: string): Promise<UserProfileRecord | null>;
+  updateUserProfile?(
+    userId: string,
+    patch: UserProfilePatch
+  ): Promise<UserProfileRecord | null>;
 
   createOtp(input: {
     userId: string;
@@ -154,6 +193,234 @@ export class PostgresAuthRepository implements AuthRepository {
       `UPDATE users SET password_hash = $2, updated_at = NOW() WHERE user_id = $1`,
       [userId, passwordHash]
     );
+  }
+
+  private static readonly PROFILE_SELECT = `
+    SELECT
+      u.user_id, u.role, u.phone_e164, u.email, u.preferred_lang, u.calendar_pref,
+      u.full_name AS user_full_name, u.job_title AS user_job_title,
+      u.profile_picture_url AS user_photo,
+      p.user_id AS has_patient, p.full_name AS patient_name,
+      p.date_of_birth, p.gender, p.address, p.emergency_contact,
+      p.emergency_contact_phone, p.profile_picture_url AS patient_photo,
+      fs.user_id AS has_staff, fs.full_name AS staff_name,
+      fs.job_title AS staff_job_title, fs.profile_picture_url AS staff_photo,
+      d.full_name AS doctor_name, d.profile_picture_url AS doctor_photo,
+      s.name_en AS specialization_name,
+      f.name AS facility_name, f.facility_type
+    FROM users u
+    LEFT JOIN patients p ON p.user_id = u.user_id
+    LEFT JOIN facility_staff fs ON fs.user_id = u.user_id
+    LEFT JOIN doctors d ON d.user_id = u.user_id
+    LEFT JOIN specializations s ON s.specialization_id = d.specialization_id
+    LEFT JOIN healthcare_facilities f
+      ON f.facility_id = COALESCE(fs.facility_id, d.facility_id)
+    WHERE u.user_id = $1 AND u.deleted_at IS NULL
+    LIMIT 1`;
+
+  private mapProfile(row: Record<string, unknown>): {
+    record: UserProfileRecord;
+    hasPatientRow: boolean;
+    hasStaffRow: boolean;
+  } {
+    const role = row.role as UserRole;
+    const dob = row.date_of_birth;
+    const record: UserProfileRecord = {
+      userId: String(row.user_id),
+      role,
+      fullName: null,
+      phoneE164: String(row.phone_e164),
+      email: String(row.email),
+      preferredLang: row.preferred_lang as 'en' | 'am',
+      calendarPref: row.calendar_pref as 'GC' | 'EC',
+      gender: (row.gender as string | null) ?? null,
+      dateOfBirth: dob
+        ? dob instanceof Date
+          ? dob.toISOString().slice(0, 10)
+          : String(dob).slice(0, 10)
+        : null,
+      address: (row.address as string | null) ?? null,
+      emergencyContactName: (row.emergency_contact as string | null) ?? null,
+      emergencyContactPhone:
+        (row.emergency_contact_phone as string | null) ?? null,
+      jobTitle: null,
+      specializationName: (row.specialization_name as string | null) ?? null,
+      facilityName: (row.facility_name as string | null) ?? null,
+      facilityType: (row.facility_type as string | null) ?? null,
+      profilePictureUrl: null,
+    };
+    if (role === 'PATIENT') {
+      record.fullName =
+        (row.patient_name as string | null) ??
+        (row.user_full_name as string | null);
+      record.profilePictureUrl =
+        (row.patient_photo as string | null) ??
+        (row.user_photo as string | null);
+    } else if (role === 'DOCTOR') {
+      record.fullName =
+        (row.doctor_name as string | null) ??
+        (row.user_full_name as string | null);
+      record.profilePictureUrl =
+        (row.doctor_photo as string | null) ??
+        (row.user_photo as string | null);
+    } else if (role === 'FACILITY_ADMIN' || role === 'CHECK_IN_STAFF') {
+      record.fullName =
+        (row.staff_name as string | null) ??
+        (row.user_full_name as string | null);
+      record.jobTitle =
+        (row.staff_job_title as string | null) ??
+        (row.user_job_title as string | null);
+      record.profilePictureUrl =
+        (row.staff_photo as string | null) ??
+        (row.user_photo as string | null);
+    } else {
+      record.fullName = (row.user_full_name as string | null) ?? null;
+      record.jobTitle = (row.user_job_title as string | null) ?? null;
+      record.profilePictureUrl = (row.user_photo as string | null) ?? null;
+      record.facilityName = null;
+      record.facilityType = null;
+    }
+    return {
+      record,
+      hasPatientRow: Boolean(row.has_patient),
+      hasStaffRow: Boolean(row.has_staff),
+    };
+  }
+
+  async getUserProfile(userId: string): Promise<UserProfileRecord | null> {
+    const res = await this.pool.query(
+      PostgresAuthRepository.PROFILE_SELECT,
+      [userId]
+    );
+    return res.rowCount ? this.mapProfile(res.rows[0]).record : null;
+  }
+
+  async updateUserProfile(
+    userId: string,
+    patch: UserProfilePatch
+  ): Promise<UserProfileRecord | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query(
+        PostgresAuthRepository.PROFILE_SELECT,
+        [userId]
+      );
+      if (!found.rowCount) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const { record: current, hasPatientRow, hasStaffRow } =
+        this.mapProfile(found.rows[0]);
+
+      const sets: string[] = [];
+      const params: unknown[] = [];
+      const push = (assignment: string, value: unknown) => {
+        params.push(value);
+        sets.push(assignment.replace('?', `$${params.length}`));
+      };
+      if (patch.phoneE164 !== undefined) {
+        push('phone_e164 = ?', patch.phoneE164);
+      }
+      if (patch.email !== undefined) {
+        push('email = ?', patch.email);
+        sets.push(
+          `is_email_verified = CASE WHEN email = $${params.length} THEN is_email_verified ELSE FALSE END`
+        );
+      }
+      if (patch.preferredLang !== undefined) {
+        push('preferred_lang = ?', patch.preferredLang);
+      }
+      if (patch.fullName !== undefined) {
+        push('full_name = ?', patch.fullName);
+      }
+      if (patch.jobTitle !== undefined) {
+        push('job_title = ?', patch.jobTitle);
+      }
+      if (patch.profilePictureUrl !== undefined) {
+        push('profile_picture_url = ?', patch.profilePictureUrl);
+      }
+      if (sets.length > 0) {
+        params.push(userId);
+        await client.query(
+          `UPDATE users SET ${sets.join(', ')}, updated_at = NOW() WHERE user_id = $${params.length}`,
+          params
+        );
+      }
+
+      if (current.role === 'PATIENT') {
+        const patientPatch: Record<string, unknown> = {};
+        if (patch.fullName !== undefined) patientPatch.full_name = patch.fullName;
+        if (patch.dateOfBirth !== undefined) {
+          patientPatch.date_of_birth = patch.dateOfBirth;
+        }
+        if (patch.gender !== undefined) patientPatch.gender = patch.gender;
+        if (patch.address !== undefined) patientPatch.address = patch.address;
+        if (patch.emergencyContactName !== undefined) {
+          patientPatch.emergency_contact = patch.emergencyContactName;
+        }
+        if (patch.emergencyContactPhone !== undefined) {
+          patientPatch.emergency_contact_phone = patch.emergencyContactPhone;
+        }
+        if (patch.profilePictureUrl !== undefined) {
+          patientPatch.profile_picture_url = patch.profilePictureUrl;
+        }
+        if (Object.keys(patientPatch).length > 0) {
+          if (hasPatientRow) {
+            const cols = Object.keys(patientPatch);
+            const values = cols.map((c) => patientPatch[c]);
+            await client.query(
+              `UPDATE patients SET ${cols
+                .map((c, idx) => `${c} = $${idx + 1}`)
+                .join(', ')}, updated_at = NOW() WHERE user_id = $${cols.length + 1}`,
+              [...values, userId]
+            );
+          } else {
+            await client.query(
+              `INSERT INTO patients (user_id, full_name, date_of_birth, gender, address, emergency_contact, emergency_contact_phone, profile_picture_url)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              [
+                userId,
+                patch.fullName ?? '',
+                patch.dateOfBirth ?? null,
+                patch.gender ?? null,
+                patch.address ?? null,
+                patch.emergencyContactName ?? null,
+                patch.emergencyContactPhone ?? null,
+                patch.profilePictureUrl ?? null,
+              ]
+            );
+          }
+        }
+      } else if (current.role === 'FACILITY_ADMIN' || current.role === 'CHECK_IN_STAFF') {
+        if (hasStaffRow) {
+          const staffPatch: Record<string, unknown> = {};
+          if (patch.fullName !== undefined) staffPatch.full_name = patch.fullName;
+          if (patch.jobTitle !== undefined) staffPatch.job_title = patch.jobTitle;
+          if (patch.profilePictureUrl !== undefined) {
+            staffPatch.profile_picture_url = patch.profilePictureUrl;
+          }
+          const cols = Object.keys(staffPatch);
+          if (cols.length > 0) {
+            const values = cols.map((c) => staffPatch[c]);
+            await client.query(
+              `UPDATE facility_staff SET ${cols
+                .map((c, idx) => `${c} = $${idx + 1}`)
+                .join(', ')}, updated_at = NOW() WHERE user_id = $${cols.length + 1}`,
+              [...values, userId]
+            );
+          }
+        }
+      }
+
+      await client.query('COMMIT');
+      return this.getUserProfile(userId);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async createOtp(input: {

@@ -450,6 +450,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     rejectionReason?: string | null;
     releaseSlot?: boolean;
     qrTokenHash?: string | null;
+    consultationSummary?: string | null;
+    followUpRecommendation?: 'NONE' | '2_WEEKS' | '1_MONTH' | null;
     actorUserId: string;
   }): Promise<AppointmentRecord | null> {
     const client = await this.pool.connect();
