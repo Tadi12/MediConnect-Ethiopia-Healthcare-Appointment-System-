@@ -67,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
                       onPressed: cubit.toggleLanguage,
                       child: Text(
                         s.isAm ? 'EN' : 'አማ',
-                        style: const TextStyle(color: Colors.black),
+                        style: TextStyle(color: c.text1),
                       ),
                     ),
                     onTap: cubit.toggleLanguage,

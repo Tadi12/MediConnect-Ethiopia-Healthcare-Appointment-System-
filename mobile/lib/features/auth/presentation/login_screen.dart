@@ -176,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   .toggleLanguage(),
                               child: Text(
                                 s.isAm ? 'EN' : 'አማ',
-                                style: const TextStyle(color: Colors.black),
+                                style: TextStyle(color: c.text1),
                               ),
                             ),
                           ],
