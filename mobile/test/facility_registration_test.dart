@@ -344,29 +344,24 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
 }
 
 void main() {
-  testWidgets('landing offers sign-in, account creation, and invitation', (
+  testWidgets('landing offers sign-in and invitation', (
     tester,
   ) async {
     var signIns = 0;
-    var accounts = 0;
     await _pump(
       tester,
       FacilityRegistrationLandingScreen(
         gateway: _FakeFacilityGateway(),
         onSignIn: () => signIns++,
-        onCreateAccount: () => accounts++,
       ),
     );
 
     expect(find.text('Bring your facility to MediConnect'), findsOneWidget);
     expect(find.text('Organization details'), findsOneWidget);
+    expect(find.text('Create an account'), findsNothing);
     await tester.tap(find.text('Sign in to apply'));
     await tester.pump();
-    await tester.scrollUntilVisible(find.text('Create an account'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Create an account'));
     expect(signIns, 1);
-    expect(accounts, 1);
 
     await tester.scrollUntilVisible(
       find.text('Accept a facility administrator invitation'),

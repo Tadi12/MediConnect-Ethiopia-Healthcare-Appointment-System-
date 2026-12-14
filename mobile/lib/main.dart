@@ -197,10 +197,6 @@ class _AuthGateState extends State<_AuthGate> {
           return FacilityRegistrationLandingScreen(
             gateway: widget.facilityApplicationGateway,
             onSignIn: () => setState(() => _showFacilityLanding = false),
-            onCreateAccount: () => setState(() {
-              _showFacilityLanding = false;
-              _showRegister = true;
-            }),
           );
         }
         if (_showRegister) {

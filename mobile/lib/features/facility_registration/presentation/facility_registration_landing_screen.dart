@@ -6,6 +6,7 @@ import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/facility_application_api_client.dart';
 import 'applicant_applications_screen.dart';
+import 'facility_registration_screen.dart';
 import 'invitation_acceptance_screen.dart';
 
 /// Public entry point for the organizational facility registration workflow.
@@ -111,30 +112,47 @@ class FacilityRegistrationLandingScreen extends StatelessWidget {
             ],
             const SizedBox(height: Space.s24),
             if (signedIn)
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ApplicantApplicationsScreen(
-                        accessToken: accessToken!,
-                        gateway: gateway ?? FacilityApplicationApiClient(),
-                      ),
+              Column(
+                children: [
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ApplicantApplicationsScreen(
+                            accessToken: accessToken!,
+                            gateway: gateway ?? FacilityApplicationApiClient(),
+                          ),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      isAm
+                          ? 'ወደ ማመልከቻዎቼ ይቀጥሉ'
+                          : 'Continue to my applications',
                     ),
-                  );
-                },
-                child: Text(
-                  isAm ? 'ወደ ማመልከቻዎቼ ይቀጥሉ' : 'Continue to my applications',
-                ),
+                  ),
+                  const SizedBox(height: Space.s12),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => FacilityRegistrationScreen(
+                            accessToken: accessToken!,
+                            gateway: gateway ?? FacilityApplicationApiClient(),
+                          ),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      isAm ? 'አዲስ የተቋም ማመልከቻ' : 'Apply for a new facility',
+                    ),
+                  ),
+                ],
               )
             else ...[
               FilledButton(
                 onPressed: onSignIn,
                 child: Text(isAm ? 'ለማመልከት ይግቡ' : 'Sign in to apply'),
-              ),
-              const SizedBox(height: Space.s12),
-              OutlinedButton(
-                onPressed: onCreateAccount,
-                child: Text(isAm ? 'አካውንት ይፍጠሩ' : 'Create an account'),
               ),
             ],
             const SizedBox(height: Space.s8),
