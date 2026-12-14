@@ -12,11 +12,19 @@ import {
 } from './repositories/appointment.repository';
 import { AuthRepository, PostgresAuthRepository } from './repositories/auth.repository';
 import { DoctorRepository, PostgresDoctorRepository } from './repositories/doctor.repository';
+import {
+  FacilityApplicationRepository,
+  PostgresFacilityApplicationRepository,
+} from './repositories/facilityApplication.repository';
 import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
 import { PostgresQrRepository, QrRepository } from './repositories/qr.repository';
 import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
+import {
+  createAdminFacilityApplicationRouter,
+  createFacilityApplicationRouter,
+} from './routes/facilityApplication.routes';
 import {
   createAdminFacilityRouter,
   createFacilityRouter,
@@ -28,6 +36,7 @@ import { createSyncRouter } from './routes/sync.routes';
 import { AppointmentService } from './services/appointment.service';
 import { AppError, AuthService } from './services/auth.service';
 import { DoctorService } from './services/doctor.service';
+import { FacilityApplicationService } from './services/facilityApplication.service';
 import { FacilityService } from './services/facility.service';
 import {
   MockPushProvider,
@@ -82,6 +91,7 @@ export interface AppDependencies {
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
   notificationRepo?: NotificationRepository;
+  facilityApplicationRepo?: FacilityApplicationRepository;
   pushProvider?: PushProvider;
   reportRepo?: ReportRepository;
   otpProvider?: OtpProvider;
@@ -94,7 +104,7 @@ export function createApp(deps?: AppDependencies) {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors());
   app.use(compression());
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '12mb' }));
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
@@ -133,6 +143,23 @@ export function createApp(deps?: AppDependencies) {
     pushProvider
   );
   app.use('/api/v1/notifications', createNotificationRouter(notificationService));
+
+  const facilityApplicationRepo =
+    deps?.facilityApplicationRepo ??
+    new PostgresFacilityApplicationRepository(pool);
+  const facilityApplicationService = new FacilityApplicationService(
+    facilityApplicationRepo,
+    notificationService,
+    authRepo
+  );
+  app.use(
+    '/api/v1/facility-applications',
+    createFacilityApplicationRouter(facilityApplicationService)
+  );
+  app.use(
+    '/api/v1/admin',
+    createAdminFacilityApplicationRouter(facilityApplicationService)
+  );
 
   const appointmentRepo =
     deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);

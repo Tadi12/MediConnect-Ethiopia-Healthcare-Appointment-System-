@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
@@ -30,6 +32,15 @@ import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 import 'package:mediconnect_mobile/features/discovery/presentation/directions_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/presentation/location_permission_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/data/facility_application_api_client.dart';
+import 'package:mediconnect_mobile/features/facility_registration/domain/facility_application.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/admin_facility_application_details_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/admin_facility_applications_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/applicant_application_details_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/applicant_applications_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/facility_registration_landing_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/facility_registration_screen.dart';
+import 'package:mediconnect_mobile/features/facility_registration/presentation/invitation_acceptance_screen.dart';
 import 'package:mediconnect_mobile/features/notifications/data/notification_api_client.dart';
 import 'package:mediconnect_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:mediconnect_mobile/features/qr/data/checkin_api_client.dart';
@@ -308,6 +319,305 @@ class _PreviewScheduleGateway implements ScheduleGateway {
     required int slotDurationMin,
     String? scheduleId,
   }) async {}
+}
+
+class _PreviewFacilityApplicationGateway implements FacilityApplicationGateway {
+  final FacilityApplication _application = FacilityApplication(
+    applicationId: 'app1',
+    applicationReference: 'MC-FAC-2026-001',
+    applicantUserId: 'user1',
+    facilityName: 'Selam General Hospital',
+    facilityNameAmharic: 'ሰላም አጠቃላይ ሆስፒታል',
+    facilityType: 'Hospital',
+    description: 'General hospital serving Addis Ababa residents.',
+    registrationNumber: 'REG-1001',
+    licenseNumber: 'EFDA-1001',
+    licenseIssuingAuthority: 'EFDA',
+    yearEstablished: 2012,
+    officialEmail: 'info@selamhospital.et',
+    officialPhone: '+251911000001',
+    region: 'Addis Ababa',
+    city: 'Addis Ababa',
+    subCity: 'Bole',
+    streetAddress: 'Bole Road 12',
+    services: 'Emergency, outpatient, inpatient care',
+    specialties: 'Internal medicine, pediatrics',
+    departments: 'Emergency, Pediatrics, Internal Medicine',
+    operatingHours: 'Open 24 hours',
+    emergencyServices: true,
+    representativeFullName: 'Hanna Tesfaye',
+    representativeTitle: 'Hospital Administrator',
+    representativePhone: '+251911000002',
+    representativeEmail: 'admin@selamhospital.et',
+    representativeAuthorizationConfirmed: true,
+    submissionConfirmed: true,
+    status: FacilityApplicationStatus.submitted,
+    submittedAt: DateTime(2026, 12, 1),
+    requiredDocumentCount: 2,
+    verifiedDocumentCount: 1,
+    pendingDocumentCount: 1,
+    createdAt: DateTime(2026, 12, 1),
+    updatedAt: DateTime(2026, 12, 2),
+  );
+
+  final FacilityApplication _approved = FacilityApplication(
+    applicationId: 'app2',
+    applicationReference: 'MC-FAC-2026-002',
+    applicantUserId: 'user2',
+    facilityId: 'f-approved',
+    facilityName: 'Tikur Anbessa Clinic',
+    facilityType: 'Clinic',
+    licenseNumber: 'EFDA-2002',
+    officialEmail: 'info@tikurclinic.et',
+    officialPhone: '+251911000003',
+    region: 'Addis Ababa',
+    city: 'Addis Ababa',
+    representativeFullName: 'Abebe Kebede',
+    representativeEmail: 'admin@tikurclinic.et',
+    status: FacilityApplicationStatus.approved,
+    submittedAt: DateTime(2026, 11, 20),
+    requiredDocumentCount: 2,
+    verifiedDocumentCount: 2,
+    pendingDocumentCount: 0,
+    createdAt: DateTime(2026, 11, 20),
+    updatedAt: DateTime(2026, 11, 25),
+  );
+
+  List<FacilityApplicationDocument> get _documents => [
+    FacilityApplicationDocument(
+      documentId: 'doc1',
+      applicationId: 'app1',
+      documentType: FacilityDocumentType.operatingLicense,
+      fileName: 'operating-license.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 204800,
+      isRequired: true,
+      verificationStatus: DocumentVerificationStatus.verified,
+      verifiedAt: DateTime(2026, 12, 2),
+    ),
+    FacilityApplicationDocument(
+      documentId: 'doc2',
+      applicationId: 'app1',
+      documentType: FacilityDocumentType.registrationCertificate,
+      fileName: 'registration-certificate.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 153600,
+      isRequired: true,
+    ),
+  ];
+
+  @override
+  Future<FacilityApplicationApprovalResult> approve({
+    required String accessToken,
+    required String applicationId,
+  }) async => FacilityApplicationApprovalResult(
+    facilityId: 'f-approved',
+    invitationId: 'inv1',
+    invitedEmail: 'admin@selamhospital.et',
+    invitationToken: 'preview-invitation-token',
+    invitationExpiresAt: DateTime(2026, 12, 20),
+  );
+
+  @override
+  Future<FacilityInvitationAcceptResult> acceptInvitation({
+    String? accessToken,
+    required String token,
+    String? fullName,
+    String? title,
+    String? phone,
+    String? password,
+  }) async => const FacilityInvitationAcceptResult(
+    userId: 'user9',
+    facilityId: 'f-approved',
+  );
+
+  @override
+  Future<FacilityApplication> createApplication({
+    required String accessToken,
+    required Map<String, Object?> input,
+  }) async => _application;
+
+  @override
+  Future<Uint8List> downloadDocument({
+    required String accessToken,
+    required String applicationId,
+    required String documentId,
+    bool admin = false,
+  }) async => Uint8List.fromList(const []);
+
+  @override
+  Future<FacilityApplication> getForAdmin({
+    required String accessToken,
+    required String applicationId,
+  }) async => applicationId == 'app2' ? _approved : _application;
+
+  @override
+  Future<FacilityApplicationStats> getStats({
+    required String accessToken,
+  }) async => const FacilityApplicationStats(
+    total: 8,
+    newCount: 2,
+    submitted: 3,
+    underReview: 2,
+    infoRequired: 1,
+    approved: 1,
+    rejected: 1,
+    pendingDocuments: 4,
+  );
+
+  @override
+  Future<FacilityApplication> getMine({
+    required String accessToken,
+    required String applicationId,
+  }) async => _application;
+
+  @override
+  Future<List<FacilityApplicationAuditEntry>> listAudit({
+    required String accessToken,
+    String? applicationId,
+    int limit = 50,
+  }) async => [
+    FacilityApplicationAuditEntry(
+      auditId: 'a1',
+      actorRole: 'SYSTEM_ADMIN',
+      action: 'APPLICATION_SUBMITTED',
+      previousStatus: 'DRAFT',
+      newStatus: 'SUBMITTED',
+      createdAt: DateTime(2026, 12, 1),
+    ),
+    FacilityApplicationAuditEntry(
+      auditId: 'a2',
+      actorRole: 'SYSTEM_ADMIN',
+      action: 'REVIEW_STARTED',
+      previousStatus: 'SUBMITTED',
+      newStatus: 'UNDER_REVIEW',
+      createdAt: DateTime(2026, 12, 2),
+    ),
+  ];
+
+  @override
+  Future<List<FacilityApplicationDocument>> listDocuments({
+    required String accessToken,
+    required String applicationId,
+    bool admin = false,
+    bool currentOnly = true,
+  }) async => _documents;
+
+  @override
+  Future<List<FacilityApplication>> listMine({
+    required String accessToken,
+  }) async => [_application, _approved];
+
+  @override
+  Future<FacilityApplicationListResult> listForAdmin({
+    required String accessToken,
+    required FacilityApplicationAdminFilter filter,
+  }) async =>
+      FacilityApplicationListResult(items: [_application, _approved], total: 2);
+
+  @override
+  Future<List<FacilityInvitation>> listInvitations({
+    required String accessToken,
+    required String applicationId,
+  }) async => [
+    FacilityInvitation(
+      invitationId: 'inv1',
+      facilityId: 'f-approved',
+      applicationId: applicationId,
+      invitedEmail: 'admin@selamhospital.et',
+      status: 'PENDING',
+      expiresAt: DateTime(2026, 12, 20),
+      createdAt: DateTime(2026, 12, 13),
+    ),
+  ];
+
+  @override
+  Future<FacilityApplication> reject({
+    required String accessToken,
+    required String applicationId,
+    required String reason,
+  }) async => _application;
+
+  @override
+  Future<FacilityApplication> requestInfo({
+    required String accessToken,
+    required String applicationId,
+    required String message,
+    List<String> documentIds = const [],
+  }) async => _application;
+
+  @override
+  Future<({FacilityInvitation invitation, String invitationToken})>
+  resendInvitation({
+    required String accessToken,
+    required String applicationId,
+  }) async => (
+    invitation: FacilityInvitation(
+      invitationId: 'inv2',
+      facilityId: 'f-approved',
+      applicationId: applicationId,
+      invitedEmail: 'admin@selamhospital.et',
+      status: 'PENDING',
+      expiresAt: DateTime(2026, 12, 20),
+    ),
+    invitationToken: 'preview-resend-token',
+  );
+
+  @override
+  Future<void> revokeInvitation({
+    required String accessToken,
+    required String applicationId,
+    required String invitationId,
+  }) async {}
+
+  @override
+  Future<FacilityApplication> startReview({
+    required String accessToken,
+    required String applicationId,
+  }) async => _application;
+
+  @override
+  Future<FacilityApplication> submit({
+    required String accessToken,
+    required String applicationId,
+    bool resubmit = false,
+  }) async => _application;
+
+  @override
+  Future<FacilityApplication> updateMine({
+    required String accessToken,
+    required String applicationId,
+    required Map<String, Object?> patch,
+  }) async => _application;
+
+  @override
+  Future<FacilityApplicationDocument> uploadDocument({
+    required String accessToken,
+    required String applicationId,
+    required FacilityDocumentType documentType,
+    required String fileName,
+    required String mimeType,
+    required List<int> bytes,
+  }) async => _documents.first;
+
+  @override
+  Future<FacilityApplicationDocument> verifyDocument({
+    required String accessToken,
+    required String applicationId,
+    required String documentId,
+    required DocumentVerificationStatus status,
+    String? notes,
+  }) async => _documents.first;
+
+  @override
+  Future<FacilityInvitationPreview> verifyInvitationToken({
+    required String token,
+  }) async => FacilityInvitationPreview(
+    invitationId: 'inv1',
+    facilityId: 'f-approved',
+    invitedEmail: 'admin@selamhospital.et',
+    expiresAt: DateTime(2026, 12, 20),
+  );
 }
 
 Widget _wrap(Widget child, {AuthState? initialState}) {
@@ -664,7 +974,50 @@ final Map<String, Widget Function()> designScreens = {
       reportGateway: _PreviewReportGateway(),
       scheduleGateway: _PreviewScheduleGateway(),
       notificationGateway: _PreviewNotificationGateway(),
+      facilityApplicationGateway: _PreviewFacilityApplicationGateway(),
       cacheStore: InMemoryLocalCacheStore(),
     ),
+  ),
+  'facility_registration_landing': () => _wrap(
+    FacilityRegistrationLandingScreen(
+      gateway: _PreviewFacilityApplicationGateway(),
+      onSignIn: () {},
+      onCreateAccount: () {},
+    ),
+  ),
+  'facility_applications_mine': () => _wrap(
+    ApplicantApplicationsScreen(
+      accessToken: 'preview',
+      gateway: _PreviewFacilityApplicationGateway(),
+    ),
+  ),
+  'facility_application_details': () => _wrap(
+    ApplicantApplicationDetailsScreen(
+      accessToken: 'preview',
+      gateway: _PreviewFacilityApplicationGateway(),
+      applicationId: 'app1',
+    ),
+  ),
+  'facility_registration_form': () => _wrap(
+    FacilityRegistrationScreen(
+      accessToken: 'preview',
+      gateway: _PreviewFacilityApplicationGateway(),
+    ),
+  ),
+  'admin_facility_applications': () => _wrap(
+    AdminFacilityApplicationsScreen(
+      accessToken: 'preview',
+      gateway: _PreviewFacilityApplicationGateway(),
+    ),
+  ),
+  'admin_facility_application_details': () => _wrap(
+    AdminFacilityApplicationDetailsScreen(
+      accessToken: 'preview',
+      gateway: _PreviewFacilityApplicationGateway(),
+      applicationId: 'app1',
+    ),
+  ),
+  'invitation_acceptance': () => _wrap(
+    InvitationAcceptanceScreen(gateway: _PreviewFacilityApplicationGateway()),
   ),
 };

@@ -29,6 +29,9 @@ import '../../discovery/presentation/discovery_screen.dart';
 import '../../discovery/presentation/facility_settings_screen.dart';
 import '../../discovery/presentation/department_management_screen.dart';
 import '../../discovery/presentation/system_admin_facilities_screen.dart';
+import '../../facility_registration/data/facility_application_api_client.dart';
+import '../../facility_registration/presentation/admin_facility_applications_screen.dart';
+import '../../facility_registration/presentation/applicant_applications_screen.dart';
 import '../../notifications/data/notification_api_client.dart';
 import '../../notifications/presentation/notifications_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
@@ -66,6 +69,7 @@ class HomeShellScreen extends StatefulWidget {
     this.doctorManagementGateway,
     this.notificationGateway,
     this.userProfileGateway,
+    this.facilityApplicationGateway,
     this.cacheStore,
     this.initialSyncState,
   });
@@ -80,6 +84,7 @@ class HomeShellScreen extends StatefulWidget {
   final DoctorManagementGateway? doctorManagementGateway;
   final NotificationGateway? notificationGateway;
   final UserProfileGateway? userProfileGateway;
+  final FacilityApplicationGateway? facilityApplicationGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
 
@@ -98,6 +103,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final DoctorManagementGateway _doctorMgmtApi;
   late final NotificationGateway _notificationApi;
   late final UserProfileGateway _userProfileApi;
+  late final FacilityApplicationGateway _facilityApplicationApi;
   UserProfile? _editedProfile;
   int _doctorProfileRevision = 0;
   late final SyncCubit _syncCubit;
@@ -120,6 +126,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         widget.doctorManagementGateway ?? DoctorManagementApiClient();
     _notificationApi = widget.notificationGateway ?? NotificationApiClient();
     _userProfileApi = widget.userProfileGateway ?? UserProfileApiClient();
+    _facilityApplicationApi =
+        widget.facilityApplicationGateway ?? FacilityApplicationApiClient();
     final defaultStore =
         (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
         ? InMemoryLocalCacheStore()
@@ -460,6 +468,25 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   ),
                   const Divider(height: 1),
                 ],
+                if (widget.session.user.role == UserRole.patient) ...[
+                  ListTile(
+                    leading: const Icon(Icons.local_hospital_outlined),
+                    title: const Text('My facility applications'),
+                    subtitle: const Text(
+                      'Register and track healthcare facilities',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ApplicantApplicationsScreen(
+                          accessToken: widget.session.accessToken,
+                          gateway: _facilityApplicationApi,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                ],
                 ListTile(
                   leading: const Icon(Icons.settings_outlined),
                   title: const Text('Settings'),
@@ -601,6 +628,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
           build: () => SystemAdminFacilitiesScreen(
             accessToken: widget.session.accessToken,
+          ),
+        ),
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.assignment_outlined),
+            label: s.isAm ? 'ማመልከቻዎች' : 'Applications',
+          ),
+          build: () => AdminFacilityApplicationsScreen(
+            accessToken: widget.session.accessToken,
+            gateway: _facilityApplicationApi,
           ),
         ),
         (

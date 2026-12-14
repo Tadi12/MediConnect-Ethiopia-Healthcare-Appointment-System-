@@ -18,6 +18,7 @@ Thumbs.db
 backend/node_modules/
 backend/dist/
 backend/coverage/
+backend/private-uploads/
 *.log
 
 # Flutter / Mobile

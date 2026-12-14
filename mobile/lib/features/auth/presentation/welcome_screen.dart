@@ -12,10 +12,12 @@ class WelcomeScreen extends StatelessWidget {
     super.key,
     required this.onGetStarted,
     required this.onLogin,
+    this.onRegisterFacility,
   });
 
   final VoidCallback onGetStarted;
   final VoidCallback onLogin;
+  final VoidCallback? onRegisterFacility;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +154,18 @@ class WelcomeScreen extends StatelessWidget {
                             onPressed: onLogin,
                             child: Text(s.signIn),
                           ),
+                          if (onRegisterFacility != null) ...[
+                            const SizedBox(height: Space.s12),
+                            TextButton.icon(
+                              onPressed: onRegisterFacility,
+                              icon: const Icon(Icons.local_hospital_outlined),
+                              label: Text(
+                                s.isAm
+                                    ? 'የጤና ተቋም ይመዝግቡ'
+                                    : 'Register a healthcare facility',
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
