@@ -203,9 +203,7 @@ class AppStrings {
   String get emailOrPhoneLabel =>
       isAm ? 'ኢሜይል ወይም ስልክ ቁጥር' : 'Email or phone number';
   String get emailLabel => isAm ? 'ኢሜይል (ለመግቢያ እና ኮድ)' : 'Email address';
-  String get phoneLabel => isAm
-      ? 'ስልክ ቁጥር (+2519... ወይም 09...)'
-      : 'Ethiopian phone (+2519... / 09...)';
+  String get phoneLabel => isAm ? 'ስልክ' : 'Phone';
   String get fullNameLabel => isAm ? 'ሙሉ ስም' : 'Full name';
   String get passwordLabel => isAm ? 'የይለፍ ቃል' : 'Password';
   String get verifyEmailTitle => isAm ? 'ኢሜይልዎን ያረጋግጡ' : 'Verify your email';
