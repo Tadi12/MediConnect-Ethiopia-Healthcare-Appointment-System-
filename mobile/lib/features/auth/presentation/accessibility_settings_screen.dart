@@ -51,7 +51,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
         leading: IconButton(
           tooltip: 'Back to Profile and Settings',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: const Text('Accessibility Settings'),
         actions: [

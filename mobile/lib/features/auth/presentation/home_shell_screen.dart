@@ -780,7 +780,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(right: Space.s8),
-                  child: StitchIconButton(
+                  child:                 StitchIconButton(
                     icon: Icons.notifications_outlined,
                     tooltip: 'Notifications',
                     showUnreadDot: _hasUnreadNotifications,
@@ -795,6 +795,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                       );
                       _refreshUnreadNotifications();
                     },
+                    visualSize: 36,
+                    iconSize: 18,
                   ),
                 ),
               ],

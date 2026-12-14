@@ -521,7 +521,7 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
       leading: IconButton(
         tooltip: 'Back to facilities',
         onPressed: () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back),
+        icon: const Icon(Icons.arrow_back, size: 20),
       ),
       actions: const [MediConnectThemeToggle()],
     ),
@@ -616,7 +616,7 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
                                     _step--;
                                     _error = null;
                                   }),
-                            icon: const Icon(Icons.arrow_back),
+                            icon: const Icon(Icons.arrow_back, size: 20),
                             label: const Text('Previous'),
                           )
                         else

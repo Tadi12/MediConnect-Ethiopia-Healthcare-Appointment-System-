@@ -278,7 +278,7 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
           onPressed: () =>
               Navigator.of(context)
                   .pop(<String, dynamic>{'checkedIn': _didCheckIn}),
-          icon: const Icon(Icons.arrow_back_outlined),
+          icon: const Icon(Icons.arrow_back_outlined, size: 20),
         ),
         title: const Text('Scan QR Ticket'),
         actions: const [MediConnectThemeToggle()],

@@ -355,7 +355,7 @@ class _SystemAdminFacilityDetailsScreenState
     final facility = overview?.facility;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: 'Back to facilities', onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back)),
+        leading: IconButton(tooltip: 'Back to facilities', onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, size: 20)),
         title: const Text('Facility Details'),
         actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh_outlined)), const MediConnectThemeToggle()],
       ),

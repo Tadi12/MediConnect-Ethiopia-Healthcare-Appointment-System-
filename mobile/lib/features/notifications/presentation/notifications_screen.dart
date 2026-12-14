@@ -122,6 +122,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   StitchIconButton(
                     icon: Icons.arrow_back_rounded,
                     tooltip: 'Back',
+                    visualSize: 36,
+                    iconSize: 18,
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: Space.s8),

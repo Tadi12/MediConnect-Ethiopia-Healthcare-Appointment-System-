@@ -180,7 +180,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
         leading: IconButton(
           tooltip: tr('Back', 'ተመለስ'),
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: Text(tr('Hospital Directions', 'የሆስፒታል አቅጣጫዎች')),
       ),

@@ -27,7 +27,7 @@ class SettingsScreen extends StatelessWidget {
         leading: IconButton(
           tooltip: 'Back to Profile',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: const Text('Settings'),
         actions: const [MediConnectThemeToggle()],

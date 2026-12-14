@@ -54,6 +54,8 @@ class QrTicketScreen extends StatelessWidget {
                           StitchIconButton(
                             icon: Icons.arrow_back,
                             tooltip: 'Go back',
+                            visualSize: 36,
+                            iconSize: 18,
                             onPressed: () => Navigator.of(context).maybePop(),
                           ),
                           Expanded(

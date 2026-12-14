@@ -189,7 +189,7 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
         leading: IconButton(
           tooltip: 'Back to Accessibility Settings',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: const Text('Voice Assistance'),
       ),

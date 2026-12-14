@@ -202,12 +202,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   icon: _locationEnabled
                       ? Icons.my_location
                       : Icons.location_searching,
+                  visualSize: 36,
+                  iconSize: 18,
                 ),
                 const SizedBox(width: Space.s8),
                 StitchIconButton(
                   tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
                   onPressed: () => setState(() => _savedOnly = !_savedOnly),
                   icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
+                  visualSize: 36,
+                  iconSize: 18,
                 ),
                 const SizedBox(width: Space.s8),
                 StitchIconButton(
@@ -216,6 +220,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   icon: _showMap
                       ? Icons.view_list_outlined
                       : Icons.map_outlined,
+                  visualSize: 36,
+                  iconSize: 18,
                 ),
               ],
             ),

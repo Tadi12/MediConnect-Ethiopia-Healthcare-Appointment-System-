@@ -248,7 +248,7 @@ class _ApplicantApplicationDetailsScreenState
         leading: IconButton(
           tooltip: isAm ? 'ተመለስ' : 'Back',
           onPressed: () => Navigator.of(context).pop(_changed),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: Text(isAm ? 'የማመልከቻ ዝርዝር' : 'Application details'),
       ),

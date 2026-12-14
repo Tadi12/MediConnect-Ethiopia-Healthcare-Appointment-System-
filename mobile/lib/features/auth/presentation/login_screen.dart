@@ -146,6 +146,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               StitchIconButton(
                                 icon: Icons.arrow_back,
                                 tooltip: 'Back',
+                                visualSize: 36,
+                                iconSize: 18,
                                 onPressed: widget.onBack,
                               ),
                               const SizedBox(width: Space.s8),

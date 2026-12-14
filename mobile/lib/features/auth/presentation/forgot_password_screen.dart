@@ -149,6 +149,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           StitchIconButton(
                             icon: Icons.arrow_back,
                             tooltip: 'Back to Login',
+                            visualSize: 36,
+                            iconSize: 18,
                             onPressed: _busy ? null : widget.onDone,
                           ),
                           const MediConnectThemeToggle(),

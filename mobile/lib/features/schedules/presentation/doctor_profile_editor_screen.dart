@@ -214,7 +214,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
             leading: IconButton(
               tooltip: 'Back to Profile',
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back, size: 20),
             ),
             title: const Text('Edit Profile'),
             actions: const [MediConnectThemeToggle()],

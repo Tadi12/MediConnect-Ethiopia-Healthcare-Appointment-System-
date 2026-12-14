@@ -376,7 +376,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           leading: IconButton(
             tooltip: 'Back to Profile',
             onPressed: _attemptLeave,
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back, size: 20),
           ),
           title: const Text('Edit Profile'),
           actions: const [MediConnectThemeToggle()],
