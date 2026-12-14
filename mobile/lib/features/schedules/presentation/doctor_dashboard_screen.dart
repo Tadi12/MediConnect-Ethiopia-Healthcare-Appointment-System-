@@ -185,6 +185,28 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       );
     }
 
+    final isCompact = MediaQuery.of(context).size.width < 600;
+    final cards = [
+      _MetricCard(
+        label: 'Pending Requests',
+        value: '${pending.length}',
+        icon: Icons.pending_actions_outlined,
+        tone: colors.warning,
+      ),
+      _MetricCard(
+        label: "Today's Visits",
+        value: '${today.length}',
+        icon: Icons.calendar_month_outlined,
+        tone: colors.brand,
+      ),
+      _MetricCard(
+        label: 'Checked-In',
+        value: '$checkedIn',
+        icon: Icons.how_to_reg_outlined,
+        tone: colors.secondary,
+      ),
+    ];
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -220,50 +242,28 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ],
           ),
           const SizedBox(height: Space.s20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxWidth < 360;
-              final cards = [
-                _MetricCard(
-                  label: 'Pending Requests',
-                  value: '${pending.length}',
-                  icon: Icons.pending_actions_outlined,
-                  tone: colors.warning,
-                ),
-                _MetricCard(
-                  label: "Today's Visits",
-                  value: '${today.length}',
-                  icon: Icons.calendar_month_outlined,
-                  tone: colors.brand,
-                ),
-                _MetricCard(
-                  label: 'Checked-In',
-                  value: '$checkedIn',
-                  icon: Icons.how_to_reg_outlined,
-                  tone: colors.secondary,
-                ),
-              ];
-              if (compact) {
-                return Column(
-                  children: [
-                    for (final card in cards) ...[
-                      card,
-                      const SizedBox(height: Space.s8),
-                    ],
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  for (var i = 0; i < cards.length; i++) ...[
-                    Expanded(child: cards[i]),
-                    if (i != cards.length - 1) const SizedBox(width: Space.s8),
-                  ],
+          if (isCompact) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final card in cards) ...[
+                  SizedBox.expand(child: card),
+                  const SizedBox(height: Space.s8),
                 ],
-              );
-            },
-          ),
-          const SizedBox(height: Space.s24),
+              ],
+            ),
+            const SizedBox(height: Space.s24),
+          ] else ...[
+            Row(
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  Expanded(child: cards[i]),
+                  if (i != cards.length - 1) const SizedBox(width: Space.s8),
+                ],
+              ],
+            ),
+            const SizedBox(height: Space.s24),
+          ],
           _SectionHeading(
             title: 'Pending Requests',
             actionLabel: 'Review all (${pending.length})',
