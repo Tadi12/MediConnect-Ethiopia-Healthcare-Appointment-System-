@@ -66,7 +66,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                 onPressed: cubit.toggleLanguage,
                 child: Text(
                   s.isAm ? 'EN' : 'አማ',
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Colors.black),
                 ),
               ),
             ),
