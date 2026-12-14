@@ -245,9 +245,10 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           if (isCompact) ...[
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (final card in cards) ...[
-                  SizedBox.expand(child: card),
+                  card,
                   const SizedBox(height: Space.s8),
                 ],
               ],
