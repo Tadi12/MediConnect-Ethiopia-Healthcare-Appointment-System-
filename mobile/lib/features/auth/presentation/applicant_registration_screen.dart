@@ -147,11 +147,6 @@ class _ApplicantRegistrationScreenState
                               s.createApplicantAccountTitle,
                               style: t.headlineSmall,
                             ),
-                            const SizedBox(height: Space.s2),
-                            Text(
-                              s.createApplicantAccountSubtitle,
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                            ),
                           ],
                         ),
                         AnimatedSwitcher(

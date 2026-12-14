@@ -145,13 +145,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   : 'Create Patient Account',
                               style: t.headlineSmall,
                             ),
-                            const SizedBox(height: Space.s2),
-                            Text(
-                              s.isAm
-                                  ? 'የተረጋገጡ ሆስፒታሎችን ለመፈለግ እና ቀጠሮዎችን ለመያዝ ይመዝገቡ።'
-                                  : 'Register as a patient to search verified hospitals, book doctor appointments, and manage your visits.',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                            ),
                           ],
                         ),
                         AnimatedSwitcher(
