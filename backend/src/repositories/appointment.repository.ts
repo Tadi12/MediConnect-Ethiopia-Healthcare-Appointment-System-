@@ -15,6 +15,40 @@ export type AppointmentStatus =
   | 'Missed'
   | 'Expired';
 
+export type RescheduleRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export interface RescheduleRequestRecord {
+  requestId: string;
+  appointmentId: string;
+  oldSlotId: string;
+  newSlotId: string;
+  status: RescheduleRequestStatus;
+  requestedAt: Date;
+  respondedAt: Date | null;
+  rejectionReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PendingRescheduleRequest {
+  requestId: string;
+  appointmentId: string;
+  referenceCode: string;
+  patientId: string;
+  patientName: string | null;
+  patientPhone: string | null;
+  oldSlotId: string;
+  oldSlotStartUtc: Date;
+  oldSlotEndUtc: Date;
+  newSlotId: string;
+  newSlotStartUtc: Date;
+  newSlotEndUtc: Date;
+  requestedAt: Date;
+  status: RescheduleRequestStatus;
+  respondedAt: Date | null;
+  rejectionReason: string | null;
+}
+
 export type VisitType = 'INITIAL' | 'FOLLOW_UP';
 
 export interface AppointmentRecord {
@@ -143,6 +177,15 @@ export interface AppointmentRepository {
     comment?: string;
   }): Promise<ReviewRecord>;
   getFacilityCancelWindowHours(facilityId: string): Promise<number>;
+  createRescheduleRequest(input: {
+    appointmentId: string;
+    oldSlotId: string;
+    newSlotId: string;
+  }): Promise<RescheduleRequestRecord>;
+  getRescheduleRequest(requestId: string): Promise<RescheduleRequestRecord | null>;
+  listPendingRescheduleRequestsForDoctor(doctorUserId: string): Promise<PendingRescheduleRequest[]>;
+  approveRescheduleRequest(requestId: string, actorUserId: string): Promise<RescheduleRequestRecord>;
+  rejectRescheduleRequest(requestId: string, actorUserId: string, rejectionReason: string | null): Promise<RescheduleRequestRecord>;
 }
 
 export class PostgresAppointmentRepository implements AppointmentRepository {
@@ -182,6 +225,21 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
       createdAt: new Date(String(row.created_at)),
+    };
+  }
+
+  private mapRescheduleRequest(row: Record<string, unknown>): RescheduleRequestRecord {
+    return {
+      requestId: String(row.request_id),
+      appointmentId: String(row.appointment_id),
+      oldSlotId: String(row.old_slot_id),
+      newSlotId: String(row.new_slot_id),
+      status: row.status as RescheduleRequestStatus,
+      requestedAt: new Date(String(row.requested_at)),
+      respondedAt: row.responded_at ? new Date(String(row.responded_at)) : null,
+      rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
+      createdAt: new Date(String(row.created_at)),
+      updatedAt: new Date(String(row.updated_at)),
     };
   }
 
@@ -605,6 +663,148 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
 
       await client.query('COMMIT');
       return this.mapAppointment(updatedRes.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async createRescheduleRequest(input: {
+    appointmentId: string;
+    oldSlotId: string;
+    newSlotId: string;
+  }): Promise<RescheduleRequestRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query(
+        `INSERT INTO reschedule_requests (appointment_id, old_slot_id, new_slot_id, status)
+         VALUES ($1, $2, $3, 'Pending')
+         RETURNING *`,
+        [input.appointmentId, input.oldSlotId, input.newSlotId]
+      );
+      await client.query('COMMIT');
+      return this.mapRescheduleRequest(res.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getRescheduleRequest(requestId: string): Promise<RescheduleRequestRecord | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM reschedule_requests WHERE request_id = $1`,
+      [requestId]
+    );
+    if (!res.rowCount) return null;
+    return this.mapRescheduleRequest(res.rows[0]);
+  }
+
+  async listPendingRescheduleRequestsForDoctor(doctorUserId: string): Promise<PendingRescheduleRequest[]> {
+    const res = await this.pool.query(
+      `SELECT rr.request_id, rr.appointment_id, a.reference_code, a.patient_id,
+              p.full_name AS patient_name, u.phone_e164 AS patient_phone,
+              rr.status, rr.responded_at, rr.rejection_reason,
+              rr.old_slot_id, s_old.slot_start_utc AS old_slot_start_utc, s_old.slot_end_utc AS old_slot_end_utc,
+              rr.new_slot_id, s_new.slot_start_utc AS new_slot_start_utc, s_new.slot_end_utc AS new_slot_end_utc,
+              rr.requested_at
+       FROM reschedule_requests rr
+       JOIN appointments a ON a.appointment_id = rr.appointment_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       JOIN users u ON u.user_id = p.user_id
+       JOIN appointment_slots s_old ON s_old.slot_id = rr.old_slot_id
+       JOIN appointment_slots s_new ON s_new.slot_id = rr.new_slot_id
+       WHERE rr.status = 'Pending'
+         AND a.doctor_id = (
+           SELECT doctor_id FROM doctors WHERE user_id = $1 LIMIT 1
+         )
+       ORDER BY rr.requested_at ASC`,
+      [doctorUserId]
+    );
+    return res.rows.map((row) => ({
+      requestId: String(row.request_id),
+      appointmentId: String(row.appointment_id),
+      referenceCode: String(row.reference_code),
+      patientId: String(row.patient_id),
+      patientName: row.patient_name ? String(row.patient_name) : null,
+      patientPhone: row.phone_e164 ? String(row.phone_e164) : null,
+      status: row.status as RescheduleRequestStatus,
+      respondedAt: row.responded_at ? new Date(String(row.responded_at)) : null,
+      rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
+      oldSlotId: String(row.old_slot_id),
+      oldSlotStartUtc: new Date(String(row.old_slot_start_utc)),
+      oldSlotEndUtc: new Date(String(row.old_slot_end_utc)),
+      newSlotId: String(row.new_slot_id),
+      newSlotStartUtc: new Date(String(row.new_slot_start_utc)),
+      newSlotEndUtc: new Date(String(row.new_slot_end_utc)),
+      requestedAt: new Date(String(row.requested_at)),
+    }));
+  }
+
+  async approveRescheduleRequest(requestId: string, actorUserId: string): Promise<RescheduleRequestRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existingRes = await client.query(
+        `SELECT * FROM reschedule_requests WHERE request_id = $1 FOR UPDATE`,
+        [requestId]
+      );
+      if (!existingRes.rowCount) {
+        throw new Error('RESCHEDULE_REQUEST_NOT_FOUND');
+      }
+      const request = existingRes.rows[0];
+      if (request.status !== 'Pending') {
+        throw new Error('RESCHEDULE_REQUEST_ALREADY_RESPONDED');
+      }
+
+      const now = new Date();
+      const updatedRes = await client.query(
+        `UPDATE reschedule_requests
+         SET status = 'Approved', responded_at = $1, updated_at = $1
+         WHERE request_id = $2
+         RETURNING *`,
+        [now, requestId]
+      );
+      await client.query('COMMIT');
+      return this.mapRescheduleRequest(updatedRes.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async rejectRescheduleRequest(requestId: string, actorUserId: string, rejectionReason: string | null): Promise<RescheduleRequestRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existingRes = await client.query(
+        `SELECT * FROM reschedule_requests WHERE request_id = $1 FOR UPDATE`,
+        [requestId]
+      );
+      if (!existingRes.rowCount) {
+        throw new Error('RESCHEDULE_REQUEST_NOT_FOUND');
+      }
+      const request = existingRes.rows[0];
+      if (request.status !== 'Pending') {
+        throw new Error('RESCHEDULE_REQUEST_ALREADY_RESPONDED');
+      }
+
+      const now = new Date();
+      const updatedRes = await client.query(
+        `UPDATE reschedule_requests
+         SET status = 'Rejected', responded_at = $1, rejection_reason = $2, updated_at = $1
+         WHERE request_id = $3
+         RETURNING *`,
+        [now, rejectionReason, requestId]
+      );
+      await client.query('COMMIT');
+      return this.mapRescheduleRequest(updatedRes.rows[0]);
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;

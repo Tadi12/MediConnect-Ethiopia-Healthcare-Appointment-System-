@@ -18,6 +18,11 @@ const APPLIER_ROLE_MIGRATION_PATH = path.join(
   '../src/db/migrations/012_applier_role.sql'
 );
 
+const RESCHEDULE_REQUESTS_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/013_reschedule_requests.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -81,5 +86,34 @@ describe('012_applier_role.sql', () => {
 
   it('adds the APPLIER value to the user_role enum', () => {
     assert.match(sql, /ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'APPLIER'/);
+  });
+});
+
+describe('013_reschedule_requests.sql', () => {
+  const sql = fs.readFileSync(RESCHEDULE_REQUESTS_MIGRATION_PATH, 'utf8');
+
+  it('creates the reschedule_request_status enum', () => {
+    assert.match(
+      sql,
+      /CREATE TYPE reschedule_request_status AS ENUM \('Pending', 'Approved', 'Rejected'\)/
+    );
+  });
+
+  it('creates the reschedule_requests table with CASCADE on appointment', () => {
+    assert.match(
+      sql,
+      /CREATE TABLE IF NOT EXISTS reschedule_requests/
+    );
+    assert.match(
+      sql,
+      /appointment_id UUID NOT NULL REFERENCES appointments\(appointment_id\) ON DELETE CASCADE/
+    );
+  });
+
+  it('enforces one pending reschedule request per appointment', () => {
+    assert.match(
+      sql,
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_pending_reschedule_request/
+    );
   });
 });

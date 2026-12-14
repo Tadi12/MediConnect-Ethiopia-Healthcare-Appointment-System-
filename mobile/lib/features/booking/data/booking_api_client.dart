@@ -45,10 +45,25 @@ abstract class BookingGateway {
     String? followUpRecommendation,
   });
 
-  Future<AppointmentItem> rescheduleAppointment({
+  Future<AppointmentItem> requestReschedule({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
+  });
+
+  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
+    required String accessToken,
+  });
+
+  Future<void> approveRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+  });
+
+  Future<void> rejectRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+    required String rejectionReason,
   });
 
   Future<void> submitReview({
@@ -222,13 +237,13 @@ class BookingApiClient implements BookingGateway {
   }
 
   @override
-  Future<AppointmentItem> rescheduleAppointment({
+  Future<AppointmentItem> requestReschedule({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
   }) async {
-    final res = await _client.patch(
-      Uri.parse('$_baseUrl/appointments/$appointmentId/reschedule'),
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/reschedule-request'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessToken',
@@ -237,9 +252,78 @@ class BookingApiClient implements BookingGateway {
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'Could not reschedule.');
+      throw Exception((data['error'] as String?) ?? 'Could not request reschedule.');
     }
     return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/reschedule-requests'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>?;
+      throw Exception((data?['error'] as String?) ?? 'Could not load reschedule requests.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(RescheduleRequestItem.fromJson).toList();
+  }
+
+  @override
+  Future<void> approveRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+  }) async {
+    await _decideRescheduleRequest(
+      accessToken: accessToken,
+      requestId: requestId,
+      status: 'Approved',
+      rejectionReason: null,
+    );
+  }
+
+  @override
+  Future<void> rejectRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+    required String rejectionReason,
+  }) async {
+    await _decideRescheduleRequest(
+      accessToken: accessToken,
+      requestId: requestId,
+      status: 'Rejected',
+      rejectionReason: rejectionReason,
+    );
+  }
+
+  Future<void> _decideRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+    required String status,
+    String? rejectionReason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/reschedule-requests/$requestId'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'status': status,
+        if (rejectionReason != null && rejectionReason.isNotEmpty)
+          'rejectionReason': rejectionReason,
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>?;
+      throw Exception((data?['error'] as String?) ?? 'Could not update reschedule request.');
+    }
   }
 
   @override

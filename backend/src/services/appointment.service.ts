@@ -136,6 +136,10 @@ export class AppointmentService {
     return this.repo.listMyAppointments(input);
   }
 
+  async listPendingRescheduleRequestsForDoctor(doctorUserId: string) {
+    return this.repo.listPendingRescheduleRequestsForDoctor(doctorUserId);
+  }
+
   async listStaffQueue(input: {
     userId: string;
     role: 'DOCTOR' | 'FACILITY_ADMIN';
@@ -338,20 +342,20 @@ export class AppointmentService {
     });
   }
 
-  async rescheduleAppointment(
+  async requestReschedule(
     appointmentId: string,
     newSlotId: string,
-    actorUserId: string
+    patientUserId: string
   ) {
     const existing = await this.repo.findById(appointmentId);
     if (!existing) {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
     }
     const actorPatientId =
-      (await this.repo.findPatientIdByUserId(actorUserId)) ?? actorUserId;
+      (await this.repo.findPatientIdByUserId(patientUserId)) ?? patientUserId;
     if (
       existing.patientId !== actorPatientId &&
-      existing.patientId !== actorUserId
+      existing.patientId !== patientUserId
     ) {
       throw new AppError(
         403,
@@ -382,36 +386,159 @@ export class AppointmentService {
       );
     }
 
+    let request;
     try {
-      const updated = await this.repo.rescheduleAtomically({
+      request = await this.repo.createRescheduleRequest({
         appointmentId,
+        oldSlotId: existing.slotId,
         newSlotId,
-        newReferenceQrHash: hashSha256(`${existing.referenceCode}:${newSlotId}`),
-        actorUserId,
       });
-
-      if (this.repo.findDoctorUserIdByDoctorId) {
-        const doctorUserId = await this.repo.findDoctorUserIdByDoctorId(
-          updated.doctorId
-        );
-        if (doctorUserId) {
-          await this.notifySafely({
-            userId: doctorUserId,
-            titleEn: 'Appointment rescheduled',
-            titleAm: 'ቀጠሮ ተቀይሯል',
-            bodyEn: `Appointment ${existing.referenceCode} has been rescheduled to ${updated.appointmentDate} ${updated.startTime}.`,
-            bodyAm: `ቀጠሮ ${existing.referenceCode} ቀላሉ ${updated.appointmentDate} ሰዓት ${updated.startTime} ይቀይሩላል።`,
-          });
-        }
-      }
-
-      return updated;
     } catch (err) {
-      if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {
-        throw new AppError(409, 'New slot is not available', 'SLOT_CONFLICT');
+      if (err instanceof Error && (err as any).code === '23505') {
+        throw new AppError(
+          409,
+          'A reschedule request is already pending for this appointment',
+          'RESCHEDULE_REQUEST_EXISTS'
+        );
       }
       throw err;
     }
+
+    if (this.repo.findDoctorUserIdByDoctorId) {
+      const doctorUserId = await this.repo.findDoctorUserIdByDoctorId(
+        existing.doctorId
+      );
+      if (doctorUserId) {
+        await this.notifySafely({
+          userId: doctorUserId,
+          titleEn: 'Reschedule request received',
+          titleAm: 'የቀጠሮ ቀይር ጥያቄ',
+          bodyEn: `Appointment ${existing.referenceCode} has a reschedule request to a new time slot.`,
+          bodyAm: `ቀጠሮ ${existing.referenceCode} ን ወደ አዲስ የቀጠሮ ሰዓት ለመቀይር ጥያቄ ተቀበል።`,
+          doctorPreference: 'appointmentRequests',
+        });
+      }
+    }
+
+    return request;
+  }
+
+  async approveRescheduleRequest(
+    requestId: string,
+    doctorUserId: string
+  ) {
+    const request = await this.repo.getRescheduleRequest(requestId);
+    if (!request) {
+      throw new AppError(404, 'Reschedule request not found', 'RESCHEDULE_REQUEST_NOT_FOUND');
+    }
+    if (request.status !== 'Pending') {
+      throw new AppError(
+        400,
+        `Reschedule request is already ${request.status}`,
+        'RESCHEDULE_REQUEST_ALREADY_RESPONDED'
+      );
+    }
+
+    const existing = await this.repo.findById(request.appointmentId);
+    if (!existing) {
+      throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+    const assignedDoctorUserId = await this.repo.findDoctorUserIdByDoctorId?.(
+      existing.doctorId
+    );
+    if (!assignedDoctorUserId || assignedDoctorUserId !== doctorUserId) {
+      throw new AppError(
+        403,
+        'You can only manage appointments assigned to you',
+        'FORBIDDEN_APPOINTMENT'
+      );
+    }
+
+    const updated = await this.repo.rescheduleAtomically({
+      appointmentId: existing.appointmentId,
+      newSlotId: request.newSlotId,
+      newReferenceQrHash: hashSha256(`${existing.referenceCode}:${request.newSlotId}`),
+      actorUserId: doctorUserId,
+    });
+
+    await this.repo.approveRescheduleRequest(requestId, doctorUserId);
+
+    if (this.repo.findPatientUserIdByPatientId) {
+      const patientUserId = await this.repo.findPatientUserIdByPatientId(
+        existing.patientId
+      );
+      if (patientUserId) {
+        await this.notifySafely({
+          userId: patientUserId,
+          titleEn: 'Reschedule approved',
+          titleAm: 'የቀጠሮ ቀይር ተረጋግጧል',
+          bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was approved. New time: ${updated.appointmentDate} ${updated.startTime}.`,
+          bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተረጋግጧል። አዲስ ሰዓት: ${updated.appointmentDate} ${updated.startTime}.`,
+        });
+      }
+    }
+
+    return { appointment: updated, request };
+  }
+
+  async rejectRescheduleRequest(
+    requestId: string,
+    doctorUserId: string,
+    rejectionReason: string | null
+  ) {
+    const request = await this.repo.getRescheduleRequest(requestId);
+    if (!request) {
+      throw new AppError(404, 'Reschedule request not found', 'RESCHEDULE_REQUEST_NOT_FOUND');
+    }
+    if (request.status !== 'Pending') {
+      throw new AppError(
+        400,
+        `Reschedule request is already ${request.status}`,
+        'RESCHEDULE_REQUEST_ALREADY_RESPONDED'
+      );
+    }
+
+    const existing = await this.repo.findById(request.appointmentId);
+    if (!existing) {
+      throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+    const assignedDoctorUserId = await this.repo.findDoctorUserIdByDoctorId?.(
+      existing.doctorId
+    );
+    if (!assignedDoctorUserId || assignedDoctorUserId !== doctorUserId) {
+      throw new AppError(
+        403,
+        'You can only manage appointments assigned to you',
+        'FORBIDDEN_APPOINTMENT'
+      );
+    }
+
+    if (!rejectionReason?.trim()) {
+      throw new AppError(
+        400,
+        'Rejection reason is required when rejecting a reschedule request',
+        'REJECTION_REASON_REQUIRED'
+      );
+    }
+
+    await this.repo.rejectRescheduleRequest(requestId, doctorUserId, rejectionReason.trim());
+
+    if (this.repo.findPatientUserIdByPatientId) {
+      const patientUserId = await this.repo.findPatientUserIdByPatientId(
+        existing.patientId
+      );
+      if (patientUserId) {
+        await this.notifySafely({
+          userId: patientUserId,
+          titleEn: 'Reschedule declined',
+          titleAm: 'የቀጠሮ ቀይር ተቀባይነት',
+          bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was declined: ${rejectionReason}`,
+          bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተቀባይነት አላገኘም: ${rejectionReason}`,
+        });
+      }
+    }
+
+    return { appointment: existing, request: await this.repo.getRescheduleRequest(requestId) };
   }
 
   async submitReview(input: {

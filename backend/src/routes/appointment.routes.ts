@@ -45,6 +45,11 @@ const rescheduleSchema = z.object({
   newSlotId: z.string().uuid(),
 });
 
+const rescheduleDecisionSchema = z.object({
+  status: z.enum(['Approved', 'Rejected']),
+  rejectionReason: z.string().max(500).optional(),
+});
+
 const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().max(1000).optional(),
@@ -218,19 +223,62 @@ export function createAppointmentRouter(
     }
   );
 
-  router.patch(
-    '/:id/reschedule',
+  router.post(
+    '/:id/reschedule-request',
     requireAuth,
-    requireRole('PATIENT', 'FACILITY_ADMIN'),
+    requireRole('PATIENT'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = rescheduleSchema.parse(req.body);
-        const updated = await appointmentService.rescheduleAppointment(
+        const request = await appointmentService.requestReschedule(
           String(req.params.id),
           body.newSlotId,
           req.user!.sub
         );
-        res.status(200).json(updated);
+        res.status(201).json(request);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/reschedule-requests',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const items = await appointmentService.listPendingRescheduleRequestsForDoctor(
+          req.user!.sub
+        );
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/reschedule-requests/:requestId',
+    requireAuth,
+    requireRole('DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = rescheduleDecisionSchema.parse(req.body);
+        if (body.status === 'Approved') {
+          const result = await appointmentService.approveRescheduleRequest(
+            String(req.params.requestId),
+            req.user!.sub
+          );
+          res.status(200).json(result);
+        } else {
+          const result = await appointmentService.rejectRescheduleRequest(
+            String(req.params.requestId),
+            req.user!.sub,
+            body.rejectionReason ?? null
+          );
+          res.status(200).json(result);
+        }
       } catch (err) {
         next(err);
       }

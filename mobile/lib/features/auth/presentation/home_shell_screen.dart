@@ -23,6 +23,7 @@ import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
 import '../../booking/presentation/staff_approvals_screen.dart';
+import '../../booking/presentation/reschedule_requests_screen.dart';
 import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
@@ -264,11 +265,20 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             dateYmd: d,
           ),
           onConfirmBooking: (slot, _) async {
-            await _bookingApi.rescheduleAppointment(
+            await _bookingApi.requestReschedule(
               accessToken: widget.session.accessToken,
               appointmentId: appt.appointmentId,
               newSlotId: slot.slotId,
             );
+            if (!mounted) return;
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Reschedule request sent. The doctor will review and approve it.'),
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            }
             if (!mounted) return;
             _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
@@ -574,6 +584,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             api: _scheduleApi,
             bookingApi: _bookingApi,
             managementApi: _doctorMgmtApi,
+          ),
+        ),
+        (
+          nav: const NavigationDestination(
+            icon: Icon(Icons.calendar_today_outlined),
+            label: 'Reschedule Requests',
+          ),
+          build: () => RescheduleRequestsScreen(
+            accessToken: widget.session.accessToken,
+            api: _bookingApi,
           ),
         ),
       ] else if (role == UserRole.facilityAdmin) ...[

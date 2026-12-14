@@ -28,6 +28,79 @@ class TimeSlotItem extends Equatable {
   List<Object?> get props => [slotId, startTimeEat, endTimeEat, status];
 }
 
+class RescheduleRequestItem extends Equatable {
+  const RescheduleRequestItem({
+    required this.requestId,
+    required this.appointmentId,
+    required this.referenceCode,
+    required this.patientId,
+    required this.patientName,
+    required this.patientPhone,
+    required this.status,
+    required this.requestedAt,
+    required this.newSlotStartUtc,
+    required this.newSlotEndUtc,
+    required this.oldSlotStartUtc,
+    required this.oldSlotEndUtc,
+    this.respondedAt,
+    this.rejectionReason,
+  });
+
+  final String requestId;
+  final String appointmentId;
+  final String referenceCode;
+  final String patientId;
+  final String? patientName;
+  final String? patientPhone;
+  final String status;
+  final DateTime requestedAt;
+  final DateTime newSlotStartUtc;
+  final DateTime newSlotEndUtc;
+  final DateTime oldSlotStartUtc;
+  final DateTime oldSlotEndUtc;
+  final DateTime? respondedAt;
+  final String? rejectionReason;
+
+  factory RescheduleRequestItem.fromJson(Map<String, dynamic> json) {
+    return RescheduleRequestItem(
+      requestId: json['requestId'] as String,
+      appointmentId: json['appointmentId'] as String,
+      referenceCode: json['referenceCode'] as String,
+      patientId: json['patientId'] as String,
+      patientName: json['patientName'] as String?,
+      patientPhone: json['patientPhone'] as String?,
+      status: json['status'] as String,
+      requestedAt: DateTime.parse(json['requestedAt'] as String),
+      newSlotStartUtc: DateTime.parse(json['newSlotStartUtc'] as String),
+      newSlotEndUtc: DateTime.parse(json['newSlotEndUtc'] as String),
+      oldSlotStartUtc: DateTime.parse(json['oldSlotStartUtc'] as String),
+      oldSlotEndUtc: DateTime.parse(json['oldSlotEndUtc'] as String),
+      respondedAt: (json['respondedAt'] as String?) != null
+          ? DateTime.parse(json['respondedAt'] as String)
+          : null,
+      rejectionReason: json['rejectionReason'] as String?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    requestId,
+    appointmentId,
+    referenceCode,
+    patientId,
+    patientName,
+    patientPhone,
+    status,
+    requestedAt,
+    newSlotStartUtc,
+    newSlotEndUtc,
+    oldSlotStartUtc,
+    oldSlotEndUtc,
+    respondedAt,
+    rejectionReason,
+  ];
+}
+
 class AppointmentItem extends Equatable {
   const AppointmentItem({
     required this.appointmentId,
