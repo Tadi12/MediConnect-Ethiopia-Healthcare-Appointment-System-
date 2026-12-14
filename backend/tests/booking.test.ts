@@ -10,6 +10,10 @@ import {
   BookAppointmentInput,
   ReviewRecord,
 } from '../src/repositories/appointment.repository';
+import {
+  MockPushProvider,
+  NotificationRepository,
+} from '../src/services/notification.service';
 import { signAccessToken } from '../src/utils/crypto';
 
 interface InMemorySlot {
@@ -40,6 +44,13 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
 
   async findPatientIdByUserId(userId: string): Promise<string | null> {
     return userId;
+  }
+
+  async findDoctorUserIdByDoctorId(doctorId: string): Promise<string | null> {
+    if (doctorId === '11111111-1111-1111-1111-111111111111') {
+      return '44444444-4444-4444-4444-444444444444';
+    }
+    return null;
   }
 
   async listMyAppointments(input: {
@@ -200,6 +211,29 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
 
   async getFacilityCancelWindowHours(): Promise<number> {
     return this.cancelWindowHours;
+  }
+}
+
+class FakeNotificationRepo implements NotificationRepository {
+  async create() {
+    return {
+      notificationId: 'n1',
+      recipientUserId: '',
+      appointmentId: null,
+      titleEn: '',
+      titleAm: '',
+      bodyEn: '',
+      bodyAm: '',
+      channel: 'FCM',
+      createdAt: new Date(),
+    };
+  }
+  async updateDelivery() {}
+  async listByUser() {
+    return [];
+  }
+  async markRead() {
+    return true;
   }
 }
 
@@ -395,5 +429,71 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       .send({ newSlotId: slotSoon });
     assert.equal(resched.status, 400);
     assert.equal(resched.body.code, 'RESCHEDULE_WINDOW_PASSED');
+  });
+
+  it('notifies the doctor when a patient reschedules', async () => {
+    const pushProvider = new MockPushProvider();
+    const repo = new InMemoryAppointmentRepository();
+    const slotA = '99999999-9999-9999-9999-999999999999';
+    const slotB = '99999999-9999-9999-9999-999999999998';
+    const futureStart = new Date(Date.now() + 48 * 3600_000);
+    const futureEnd = new Date(futureStart.getTime() + 30 * 60_000);
+
+    repo.slots.set(slotA, {
+      slotId: slotA,
+      doctorId,
+      facilityId,
+      approvalPolicy: 'MANUAL',
+      slotStartUtc: futureStart,
+      slotEndUtc: futureEnd,
+      status: 'AVAILABLE',
+    });
+    repo.slots.set(slotB, {
+      slotId: slotB,
+      doctorId,
+      facilityId,
+      approvalPolicy: 'MANUAL',
+      slotStartUtc: new Date(futureStart.getTime() + 3600_000),
+      slotEndUtc: new Date(futureEnd.getTime() + 3600_000),
+      status: 'AVAILABLE',
+    });
+
+    const app = createApp({
+      appointmentRepo: repo,
+      pushProvider,
+      notificationRepo: new FakeNotificationRepo(),
+    });
+
+    const booked = await request(app)
+      .post('/api/v1/appointments')
+      .set('Authorization', `Bearer ${patientToken}`)
+      .send({
+        doctorId,
+        facilityId,
+        slotId: slotA,
+        idempotencyKey: crypto.randomUUID(),
+        visitType: 'INITIAL',
+        reasonForVisit: 'Checkup',
+      });
+    assert.equal(booked.status, 201);
+
+    await request(app)
+      .patch(`/api/v1/appointments/${booked.body.appointmentId}/status`)
+      .set('Authorization', `Bearer ${doctorToken}`)
+      .send({ status: 'Confirmed' });
+
+    const resched = await request(app)
+      .patch(`/api/v1/appointments/${booked.body.appointmentId}/reschedule`)
+      .set('Authorization', `Bearer ${patientToken}`)
+      .send({ newSlotId: slotB });
+    assert.equal(resched.status, 200);
+
+    const doctorNotifies = pushProvider.sent.filter(
+      (n) => n.userId === '44444444-4444-4444-4444-444444444444'
+    );
+    assert.ok(
+      doctorNotifies.some((n) => n.title === 'Appointment rescheduled'),
+      `Expected doctor reschedule notification, got: ${JSON.stringify(pushProvider.sent)}`
+    );
   });
 });

@@ -383,12 +383,29 @@ export class AppointmentService {
     }
 
     try {
-      return await this.repo.rescheduleAtomically({
+      const updated = await this.repo.rescheduleAtomically({
         appointmentId,
         newSlotId,
         newReferenceQrHash: hashSha256(`${existing.referenceCode}:${newSlotId}`),
         actorUserId,
       });
+
+      if (this.repo.findDoctorUserIdByDoctorId) {
+        const doctorUserId = await this.repo.findDoctorUserIdByDoctorId(
+          updated.doctorId
+        );
+        if (doctorUserId) {
+          await this.notifySafely({
+            userId: doctorUserId,
+            titleEn: 'Appointment rescheduled',
+            titleAm: 'ቀጠሮ ተቀይሯል',
+            bodyEn: `Appointment ${existing.referenceCode} has been rescheduled to ${updated.appointmentDate} ${updated.startTime}.`,
+            bodyAm: `ቀጠሮ ${existing.referenceCode} ቀላሉ ${updated.appointmentDate} ሰዓት ${updated.startTime} ይቀይሩላል።`,
+          });
+        }
+      }
+
+      return updated;
     } catch (err) {
       if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {
         throw new AppError(409, 'New slot is not available', 'SLOT_CONFLICT');
