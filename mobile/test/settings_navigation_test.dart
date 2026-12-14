@@ -39,7 +39,7 @@ class _FakeAuthGateway implements AuthGateway {
   Future<void> register({
     required String email,
     required String fullName,
-    required String phone,
+    String? phone,
     required String password,
   }) async {}
   @override

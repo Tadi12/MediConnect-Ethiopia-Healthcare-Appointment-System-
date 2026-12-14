@@ -12,7 +12,7 @@ class AuthApiException implements Exception {
 abstract class AuthGateway {
   Future<void> register({
     required String fullName,
-    required String phone,
+    String? phone,
     required String email,
     required String password,
   });
@@ -78,13 +78,13 @@ class AuthApiClient implements AuthGateway {
   @override
   Future<void> register({
     required String fullName,
-    required String phone,
+    String? phone,
     required String email,
     required String password,
   }) async {
     await _post('/auth/register', {
       'fullName': fullName,
-      'phone': phone,
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       'email': email,
       'password': password,
     });

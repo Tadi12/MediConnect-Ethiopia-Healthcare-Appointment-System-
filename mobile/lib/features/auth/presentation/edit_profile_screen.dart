@@ -98,7 +98,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _profile = profile;
         _firstNameController.text = profile.firstName;
         _lastNameController.text = profile.lastName;
-        _phoneController.text = profile.phoneE164;
+        _phoneController.text = profile.phoneE164 ?? '';
         _emailController.text = profile.email;
         _addressController.text = profile.address ?? '';
         _emergencyNameController.text = profile.emergencyContactName ?? '';
@@ -257,7 +257,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               .trim();
       if (fullName != profile.fullName) patch['fullName'] = fullName;
       final phone = _phoneController.text.trim();
-      if (phone != profile.phoneE164) patch['phone'] = phone;
+      if (phone.isNotEmpty && phone != profile.phoneE164) {
+        patch['phone'] = phone;
+      }
       final email = _emailController.text.trim();
       if (email.toLowerCase() != profile.email.toLowerCase()) {
         patch['email'] = email;
@@ -500,7 +502,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   decoration: const InputDecoration(
                                     labelText: 'Phone number',
                                   ),
-                                  validator: _validatePhone,
+                                  validator: (value) =>
+                                      (_profile?.phoneE164 == null &&
+                                          (value ?? '').trim().isEmpty)
+                                      ? null
+                                      : _validatePhone(value),
                                 ),
                                 const SizedBox(height: Space.s12),
                                 TextFormField(

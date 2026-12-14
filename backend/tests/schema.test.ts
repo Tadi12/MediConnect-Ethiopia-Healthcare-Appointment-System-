@@ -8,6 +8,11 @@ const SCHEMA_PATH = path.join(
   '../src/db/migrations/001_initial_schema.sql'
 );
 
+const OPTIONAL_PHONE_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/011_optional_user_phone.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -52,5 +57,16 @@ describe('001_initial_schema.sql', () => {
 
   it('uses ON DELETE RESTRICT for referential integrity', () => {
     assert.match(sql, /ON DELETE RESTRICT/);
+  });
+});
+
+describe('011_optional_user_phone.sql', () => {
+  const sql = fs.readFileSync(OPTIONAL_PHONE_MIGRATION_PATH, 'utf8');
+
+  it('makes phone_e164 optional while keeping it unique', () => {
+    assert.match(
+      sql,
+      /ALTER TABLE users ALTER COLUMN phone_e164 DROP NOT NULL/
+    );
   });
 });

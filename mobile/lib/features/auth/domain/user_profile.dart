@@ -27,7 +27,7 @@ class UserProfile extends Equatable {
 
   final String userId;
   final UserRole role;
-  final String phoneE164;
+  final String? phoneE164;
   final String email;
   final String preferredLang;
   final String calendarPref;
@@ -61,7 +61,7 @@ class UserProfile extends Equatable {
     return UserProfile(
       userId: json['userId'] as String,
       role: UserRole.fromApi(json['role'] as String),
-      phoneE164: json['phoneE164'] as String,
+      phoneE164: json['phoneE164'] as String?,
       email: json['email'] as String,
       preferredLang: json['preferredLang'] as String? ?? 'en',
       calendarPref: json['calendarPref'] as String? ?? 'GC',

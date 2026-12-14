@@ -271,3 +271,56 @@ describe('Auth, Brevo OTP & RBAC Integration', () => {
     assert.equal(newLoginRes.status, 200);
   });
 });
+
+describe('Applicant registration without phone', () => {
+  it('registers with email only, verifies OTP, and logs in by email', async () => {
+    const repo = new InMemoryAuthRepository();
+    const otpProvider = new MockOtpProvider();
+    const app = createApp({
+      authRepo: repo,
+      otpProvider,
+      authRateLimitMax: 50,
+    });
+
+    const regRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Selam Applicant',
+      email: 'applicant@example.et',
+      password: 'StrongPassword123!',
+    });
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.body.phoneE164, null);
+    assert.equal(otpProvider.sent.length, 1);
+
+    const verifyRes = await request(app).post('/api/v1/auth/verify-otp').send({
+      email: 'applicant@example.et',
+      otpCode: otpProvider.sent[0].otpCode,
+    });
+    assert.equal(verifyRes.status, 200);
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      identifier: 'applicant@example.et',
+      password: 'StrongPassword123!',
+    });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.body.user.phoneE164, null);
+    assert.equal(loginRes.body.user.email, 'applicant@example.et');
+  });
+
+  it('still rejects an invalid phone when one is provided', async () => {
+    const repo = new InMemoryAuthRepository();
+    const otpProvider = new MockOtpProvider();
+    const app = createApp({
+      authRepo: repo,
+      otpProvider,
+      authRateLimitMax: 50,
+    });
+
+    const regRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Bad Phone',
+      phone: '0811223344',
+      email: 'badphone@example.et',
+      password: 'StrongPassword123!',
+    });
+    assert.equal(regRes.status, 400);
+  });
+});

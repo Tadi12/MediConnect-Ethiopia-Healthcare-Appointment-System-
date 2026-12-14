@@ -22,7 +22,7 @@ import 'features/auth/presentation/otp_verify_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
 import 'features/auth/presentation/welcome_screen.dart';
 import 'features/facility_registration/data/facility_application_api_client.dart';
-import 'features/facility_registration/presentation/facility_registration_landing_screen.dart';
+import 'features/auth/presentation/applicant_registration_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -172,7 +172,7 @@ class _AuthGateState extends State<_AuthGate> {
   bool _showWelcome = true;
   bool _showRegister = false;
   bool _showForgotPassword = false;
-  bool _showFacilityLanding = false;
+  bool _showApplicantRegistration = false;
 
   @override
   Widget build(BuildContext context) {
@@ -193,10 +193,9 @@ class _AuthGateState extends State<_AuthGate> {
             onDone: () => setState(() => _showForgotPassword = false),
           );
         }
-        if (_showFacilityLanding) {
-          return FacilityRegistrationLandingScreen(
-            gateway: widget.facilityApplicationGateway,
-            onSignIn: () => setState(() => _showFacilityLanding = false),
+        if (_showApplicantRegistration) {
+          return ApplicantRegistrationScreen(
+            onBackToLogin: () => setState(() => _showApplicantRegistration = false),
           );
         }
         if (_showRegister) {
@@ -222,7 +221,7 @@ class _AuthGateState extends State<_AuthGate> {
               }),
               onRegisterFacility: () => setState(() {
                 _showWelcome = false;
-                _showFacilityLanding = true;
+                _showApplicantRegistration = true;
               }),
             ),
           );
@@ -230,7 +229,7 @@ class _AuthGateState extends State<_AuthGate> {
         return LoginScreen(
           onCreateAccount: () => setState(() => _showRegister = true),
           onForgotPassword: () => setState(() => _showForgotPassword = true),
-          onRegisterFacility: () => setState(() => _showFacilityLanding = true),
+          onRegisterFacility: () => setState(() => _showApplicantRegistration = true),
           onBack: () => setState(() => _showWelcome = true),
         );
       },

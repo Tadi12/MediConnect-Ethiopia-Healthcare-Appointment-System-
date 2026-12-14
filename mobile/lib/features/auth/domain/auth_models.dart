@@ -47,14 +47,14 @@ class AuthUser extends Equatable {
   });
 
   final String userId;
-  final String phoneE164;
+  final String? phoneE164;
   final String email;
   final UserRole role;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       userId: json['userId'] as String,
-      phoneE164: json['phoneE164'] as String,
+      phoneE164: json['phoneE164'] as String?,
       email: json['email'] as String,
       role: UserRole.fromApi(json['role'] as String),
     );

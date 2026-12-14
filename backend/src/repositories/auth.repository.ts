@@ -4,7 +4,7 @@ import { UserRole } from '../utils/crypto';
 
 export interface UserRecord {
   userId: string;
-  phoneE164: string;
+  phoneE164: string | null;
   email: string;
   passwordHash: string;
   role: UserRole;
@@ -35,7 +35,7 @@ export interface RefreshTokenRecord {
 }
 
 export interface CreatePatientInput {
-  phoneE164: string;
+  phoneE164: string | null;
   email: string;
   passwordHash: string;
   fullName: string;
@@ -47,7 +47,7 @@ export interface UserProfileRecord {
   userId: string;
   role: UserRole;
   fullName: string | null;
-  phoneE164: string;
+  phoneE164: string | null;
   email: string;
   preferredLang: 'en' | 'am';
   calendarPref: 'GC' | 'EC';
@@ -117,7 +117,7 @@ export class PostgresAuthRepository implements AuthRepository {
   private mapUser(row: Record<string, unknown>): UserRecord {
     return {
       userId: String(row.user_id),
-      phoneE164: String(row.phone_e164),
+      phoneE164: (row.phone_e164 as string | null) ?? null,
       email: String(row.email),
       passwordHash: String(row.password_hash),
       role: row.role as UserRole,
@@ -229,7 +229,7 @@ export class PostgresAuthRepository implements AuthRepository {
       userId: String(row.user_id),
       role,
       fullName: null,
-      phoneE164: String(row.phone_e164),
+      phoneE164: (row.phone_e164 as string | null) ?? null,
       email: String(row.email),
       preferredLang: row.preferred_lang as 'en' | 'am',
       calendarPref: row.calendar_pref as 'GC' | 'EC',

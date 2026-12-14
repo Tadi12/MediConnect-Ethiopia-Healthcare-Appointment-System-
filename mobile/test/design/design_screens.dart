@@ -15,6 +15,7 @@ import 'package:mediconnect_mobile/features/auth/presentation/home_shell_screen.
 import 'package:mediconnect_mobile/features/auth/presentation/login_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/otp_verify_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/register_screen.dart';
+import 'package:mediconnect_mobile/features/auth/presentation/applicant_registration_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/welcome_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/accessibility_settings_screen.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/settings_screen.dart';
@@ -67,7 +68,7 @@ class _PreviewAuthGateway implements AuthGateway {
   @override
   Future<void> register({
     required String fullName,
-    required String phone,
+    String? phone,
     required String email,
     required String password,
   }) async {}
@@ -666,6 +667,8 @@ final Map<String, Widget Function()> designScreens = {
     ),
   ),
   'register_idle': () => _wrap(RegisterScreen(onBackToLogin: () {})),
+  'applicant_register_idle': () =>
+      _wrap(ApplicantRegistrationScreen(onBackToLogin: () {})),
   'otp_pending': () => _wrap(
     const OtpVerifyScreen(
       email: longEmail,

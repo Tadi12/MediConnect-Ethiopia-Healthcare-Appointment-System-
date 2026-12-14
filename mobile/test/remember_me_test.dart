@@ -65,7 +65,7 @@ class _LoginGateway implements AuthGateway {
   @override
   Future<void> register({
     required String fullName,
-    required String phone,
+    String? phone,
     required String email,
     required String password,
   }) async {}

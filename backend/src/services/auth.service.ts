@@ -40,27 +40,30 @@ export class AuthService {
 
   async register(input: {
     fullName: string;
-    phone: string;
+    phone?: string;
     email: string;
     password: string;
     dateOfBirth?: string;
     gender?: string;
   }) {
-    const phoneE164 = normalizeEthiopianPhone(input.phone);
-    if (!phoneE164) {
-      throw new AppError(
-        400,
-        'Invalid Ethiopian phone number. Use +2519..., +2517..., 09..., or 07...',
-        'INVALID_PHONE'
-      );
+    let phoneE164: string | null = null;
+    if (input.phone !== undefined && input.phone.trim() !== '') {
+      phoneE164 = normalizeEthiopianPhone(input.phone);
+      if (!phoneE164) {
+        throw new AppError(
+          400,
+          'Invalid Ethiopian phone number. Use +2519..., +2517..., 09..., or 07...',
+          'INVALID_PHONE'
+        );
+      }
+
+      const existingPhone = await this.repo.findUserByPhone(phoneE164);
+      if (existingPhone) {
+        throw new AppError(409, 'Phone number is already registered', 'PHONE_EXISTS');
+      }
     }
 
     const emailNormalized = input.email.trim().toLowerCase();
-
-    const existingPhone = await this.repo.findUserByPhone(phoneE164);
-    if (existingPhone) {
-      throw new AppError(409, 'Phone number is already registered', 'PHONE_EXISTS');
-    }
 
     const existingEmail = await this.repo.findUserByEmail(emailNormalized);
     if (existingEmail) {

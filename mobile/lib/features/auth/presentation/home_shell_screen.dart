@@ -409,14 +409,17 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(displayName, style: t.titleSmall),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        displayPhone,
-                        style: t.bodySmall?.copyWith(
-                          color: c.text2,
-                          fontFeatures: AppType.tabular,
+                      if (displayPhone != null &&
+                          displayPhone.trim().isNotEmpty) ...[
+                        const SizedBox(height: Space.s4),
+                        Text(
+                          displayPhone,
+                          style: t.bodySmall?.copyWith(
+                            color: c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: Space.s4),
                       Text(
                         displayEmail,

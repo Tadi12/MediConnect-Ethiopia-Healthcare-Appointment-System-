@@ -27,12 +27,12 @@ class AuthLoginRequested extends AuthEvent {
 class AuthRegisterRequested extends AuthEvent {
   const AuthRegisterRequested({
     required this.fullName,
-    required this.phone,
+    this.phone,
     required this.email,
     required this.password,
   });
   final String fullName;
-  final String phone;
+  final String? phone;
   final String email;
   final String password;
   @override

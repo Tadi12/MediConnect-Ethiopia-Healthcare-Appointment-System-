@@ -76,7 +76,7 @@ flutter:
 
   assets:
     - assets/images/mediconnect_logo.png
-
+    - assets/images/welcome_bg.jpg
   fonts:
     - family: Inter
       fonts:

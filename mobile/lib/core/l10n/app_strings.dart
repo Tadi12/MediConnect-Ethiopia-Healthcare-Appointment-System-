@@ -226,4 +226,23 @@ class AppStrings {
   String get otpSentHint => isAm
       ? 'የማረጋገጫ ኮድ በኢሜይል ተልኳል።'
       : 'Enter the 6-digit code sent to your email via Brevo.';
+
+  // --- Patient registration ---
+  String get createPatientAccountTitle =>
+      isAm ? 'የታካሚ መለያ ይፍጠሩ' : 'Create Patient Account';
+  String get createPatientAccountSubtitle =>
+      isAm
+          ? 'የተረጋገጡ ሆስፒታሎችን ለመፈለግ እና ቀጠሮዎችን ለመያዝ ይመዝገቡ።'
+          : 'Register as a patient to search verified hospitals, book doctor appointments, and manage your visits.';
+  String get registerAsPatientButton => isAm ? 'እንደታካሚ ይመዝገቡ' : 'Register as Patient';
+
+  // --- Applicant (facility) registration ---
+  String get createApplicantAccountTitle =>
+      isAm ? 'የደቀመቛ መለያ ይፍጠሩ' : 'Create Applicant Account';
+  String get createApplicantAccountSubtitle =>
+      isAm
+          ? 'ከዚህ መለያ የጤና ተቋሙ አይተቋምም። የጤና ተቋሙ መለያ ለመጀመሪያ ደቀመቛ መለያ ይፍጠሩ፣ ᐑይበት በመግቢያ አንድ ደቀመቛ መለያ ይፍጠሩ።'
+          : 'Creating an applicant account does not register a healthcare facility. First create your applicant account, then log in to submit a facility application.';
+  String get registerAsApplicantButton =>
+      isAm ? 'እንደደቀመቛ ይመዝገቡ' : 'Register as Applicant';
 }

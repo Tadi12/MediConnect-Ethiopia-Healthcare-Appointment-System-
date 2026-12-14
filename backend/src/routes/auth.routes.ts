@@ -10,7 +10,7 @@ import { AuthService } from '../services/auth.service';
 
 const registerSchema = z.object({
   fullName: z.string().min(2).max(150),
-  phone: z.string().min(9).max(20),
+  phone: z.string().min(9).max(20).optional(),
   email: z.string().email().max(255),
   password: z.string().min(8).max(128),
   dateOfBirth: z.string().optional(),

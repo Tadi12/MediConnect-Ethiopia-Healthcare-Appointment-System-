@@ -383,20 +383,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        if (widget.onRegisterFacility != null) ...[
-                          const SizedBox(height: Space.s12),
-                          OutlinedButton.icon(
-                            onPressed: isLoading
-                                ? null
-                                : widget.onRegisterFacility,
-                            icon: const Icon(Icons.local_hospital_outlined),
-                            label: Text(
-                              s.isAm
-                                  ? 'የጤና ተቋም ይመዝግቡ'
-                                  : 'Register a healthcare facility',
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
