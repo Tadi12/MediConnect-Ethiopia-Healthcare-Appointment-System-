@@ -170,15 +170,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: Space.s8),
                             const MediConnectThemeToggle(),
                             const SizedBox(width: Space.s4),
-                            _LanguagePillToggle(
-                              language: settings.language,
-                              onChanged: (lang) {
-                                if (settings.language != lang) {
-                                  context
-                                      .read<AppSettingsCubit>()
-                                      .toggleLanguage();
-                                }
-                              },
+                            TextButton(
+                              onPressed: () => context
+                                  .read<AppSettingsCubit>()
+                                  .toggleLanguage(),
+                              child: Text(
+                                s.isAm ? 'EN' : 'አማ',
+                                style: const TextStyle(color: Colors.white),
+                              ),
                             ),
                           ],
                         ),
@@ -396,86 +395,3 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LanguagePillToggle extends StatelessWidget {
-  const _LanguagePillToggle({required this.language, required this.onChanged});
-
-  final AppLanguage language;
-  final ValueChanged<AppLanguage> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = Theme.of(context).textTheme;
-    return Semantics(
-      label: 'Switch language',
-      child: Container(
-        padding: const EdgeInsets.all(Space.s4),
-        decoration: BoxDecoration(
-          color: c.surface1,
-          borderRadius: Radii.full,
-          border: Border.all(color: c.borderSubtle),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PillSegment(
-              label: 'EN',
-              selected: language == AppLanguage.en,
-              onTap: () => onChanged(AppLanguage.en),
-              textStyle: t.labelSmall,
-            ),
-            const SizedBox(width: Space.s2),
-            _PillSegment(
-              label: 'አማ',
-              selected: language == AppLanguage.am,
-              onTap: () => onChanged(AppLanguage.am),
-              textStyle: t.labelSmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PillSegment extends StatelessWidget {
-  const _PillSegment({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    required this.textStyle,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final TextStyle? textStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      borderRadius: Radii.full,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.ease,
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.s12,
-          vertical: Space.s4,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? c.brand : Colors.transparent,
-          borderRadius: Radii.full,
-        ),
-        child: Text(
-          label,
-          style: textStyle?.copyWith(
-            color: selected ? c.onBrand : c.text2,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}

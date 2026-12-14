@@ -63,9 +63,12 @@ class SettingsScreen extends StatelessWidget {
                     leading: const Icon(Icons.translate_outlined),
                     title: Text(s.languageLabel),
                     subtitle: const Text('Applied throughout the app'),
-                    trailing: Text(
-                      settings.language == AppLanguage.en ? 'English' : 'አማርኛ',
-                      style: t.labelMedium?.copyWith(color: c.brand),
+                    trailing: TextButton(
+                      onPressed: cubit.toggleLanguage,
+                      child: Text(
+                        s.isAm ? 'EN' : 'አማ',
+                        style: const TextStyle(color: Colors.white),
+                      ),
                     ),
                     onTap: cubit.toggleLanguage,
                   ),

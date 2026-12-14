@@ -42,6 +42,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cubit = context.read<AppSettingsCubit>();
     final settings = context.watch<AppSettingsCubit>().state;
+    final s = AppStrings(settings.language);
     final scaleLabel = _scaleLabel(settings.textScale);
     final contrastLabel = _contrastLabel(settings.contrastMode);
 
@@ -61,14 +62,12 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               label: settings.language == AppLanguage.en
                   ? 'Switch language to Amharic'
                   : 'Switch language to English',
-              child: ActionChip(
-                label: const Text('EN | አማ'),
-                backgroundColor: colors.primaryContainer,
-                labelStyle: text.labelSmall?.copyWith(
-                  color: colors.onPrimaryContainer,
-                ),
-                side: BorderSide.none,
+              child: TextButton(
                 onPressed: cubit.toggleLanguage,
+                child: Text(
+                  s.isAm ? 'EN' : 'አማ',
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ),
           ),
