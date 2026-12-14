@@ -86,7 +86,7 @@ class _ApplicantRegistrationScreenState
             return SingleChildScrollView(
               padding: EdgeInsets.symmetric(
                 horizontal: edge,
-                vertical: Space.s20,
+                vertical: Space.s12,
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -138,7 +138,7 @@ class _ApplicantRegistrationScreenState
                             const MediConnectThemeToggle(),
                           ],
                         ),
-                        const SizedBox(height: Space.s20),
+                        const SizedBox(height: Space.s12),
 
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,7 +147,7 @@ class _ApplicantRegistrationScreenState
                               s.createApplicantAccountTitle,
                               style: t.headlineSmall,
                             ),
-                            const SizedBox(height: Space.s4),
+                            const SizedBox(height: Space.s2),
                             Text(
                               s.createApplicantAccountSubtitle,
                               style: t.bodyMedium?.copyWith(color: c.text2),
@@ -168,15 +168,15 @@ class _ApplicantRegistrationScreenState
                                 )
                               : const SizedBox.shrink(),
                         ),
-                        const SizedBox(height: Space.s20),
+                        const SizedBox(height: Space.s12),
 
                         StitchCard(
-                          padding: const EdgeInsets.all(Space.s16),
+                          padding: const EdgeInsets.all(Space.s12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(s.fullNameLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s4),
+                              const SizedBox(height: Space.s2),
                               TextFormField(
                                 controller: _fullNameController,
                                 textCapitalization: TextCapitalization.words,
@@ -190,9 +190,9 @@ class _ApplicantRegistrationScreenState
                                     ? 'Enter your full name.'
                                     : null,
                               ),
-                              const SizedBox(height: Space.s16),
+                              const SizedBox(height: Space.s12),
                               Text(s.emailLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s4),
+                              const SizedBox(height: Space.s2),
                               TextFormField(
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
@@ -206,9 +206,9 @@ class _ApplicantRegistrationScreenState
                                     ? 'Enter a valid email address.'
                                     : null,
                               ),
-                              const SizedBox(height: Space.s16),
+                              const SizedBox(height: Space.s12),
                               Text(s.passwordLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s4),
+                              const SizedBox(height: Space.s2),
                               TextFormField(
                                 controller: _passwordController,
                                 obscureText: _obscurePassword,
@@ -235,12 +235,12 @@ class _ApplicantRegistrationScreenState
                                     ? 'Password must be at least 8 characters.'
                                     : null,
                               ),
-                              const SizedBox(height: Space.s16),
+                              const SizedBox(height: Space.s12),
                               Text(
                                 s.isAm ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password',
                                 style: t.labelMedium,
                               ),
-                              const SizedBox(height: Space.s4),
+                              const SizedBox(height: Space.s2),
                               TextFormField(
                                 controller: _confirmPasswordController,
                                 obscureText: _obscurePassword,
@@ -254,7 +254,7 @@ class _ApplicantRegistrationScreenState
                                     ? 'Passwords do not match.'
                                     : null,
                               ),
-                              const SizedBox(height: Space.s12),
+                              const SizedBox(height: Space.s8),
                               InkWell(
                                 borderRadius: Radii.sm,
                                 onTap: () => setState(
@@ -286,7 +286,7 @@ class _ApplicantRegistrationScreenState
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: Space.s16),
+                              const SizedBox(height: Space.s12),
                               FilledButton(
                                 onPressed: isLoading ? null : _submit,
                                 child: isLoading
@@ -301,7 +301,7 @@ class _ApplicantRegistrationScreenState
                             ],
                           ),
                         ),
-                        const SizedBox(height: Space.s16),
+                        const SizedBox(height: Space.s12),
                         Wrap(
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
