@@ -1,10 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -54,7 +52,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _error;
   String? _gender;
   DateTime? _dateOfBirth;
-  String _language = 'en';
   Uint8List? _pickedBytes;
   String? _pickedMimeType;
   bool _removePhoto = false;
@@ -107,7 +104,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _gender = profile.gender;
         _dateOfBirth = _parseDate(profile.dateOfBirth);
         _dobController.text = _formatDate(_dateOfBirth);
-        _language = profile.preferredLang;
         _pickedBytes = null;
         _pickedMimeType = null;
         _removePhoto = false;
@@ -147,7 +143,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'jobTitle': _jobTitleController.text.trim(),
     'gender': _gender,
     'dateOfBirth': _formatDate(_dateOfBirth),
-    'language': _language,
     'photoChanged': _pickedBytes != null || _removePhoto,
   };
 
@@ -289,9 +284,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ? null
               : emergencyPhone;
         }
-        if (_language != profile.preferredLang) {
-          patch['preferredLang'] = _language;
-        }
       } else {
         final jobTitle = _jobTitleController.text.trim();
         if ((jobTitle.isEmpty ? null : jobTitle) != profile.jobTitle) {
@@ -309,13 +301,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         if (!mounted) return;
       }
 
-      // Keep the in-app language switch in step with the saved preference.
-      if (result.preferredLang != profile.preferredLang) {
-        final cubit = context.read<AppSettingsCubit>();
-        if (cubit.state.language.name != result.preferredLang) {
-          cubit.toggleLanguage();
-        }
-      }
       Navigator.of(context).pop(result);
     } catch (error) {
       if (!mounted) return;
@@ -605,31 +590,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       labelText: 'Emergency contact phone',
                                     ),
                                     validator: _validateOptionalPhone,
-                                  ),
-                                  const SizedBox(height: Space.s12),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _language,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Preferred language',
-                                    ),
-                                    items: const [
-                                      DropdownMenuItem(
-                                        value: 'en',
-                                        child: Text('English'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'am',
-                                        child: Text('አማርኛ'),
-                                      ),
-                                    ],
-                                    onChanged: _saving
-                                        ? null
-                                        : (value) {
-                                            if (value != null) {
-                                              setState(() => _language = value);
-                                            }
-                                          },
                                   ),
                                 ] else ...[
                                   const SizedBox(height: Space.s12),
