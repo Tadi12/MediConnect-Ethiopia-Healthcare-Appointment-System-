@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,6 +20,9 @@ import 'features/auth/presentation/home_shell_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/otp_verify_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
+import 'features/auth/presentation/welcome_screen.dart';
+import 'features/facility_registration/data/facility_application_api_client.dart';
+import 'features/facility_registration/presentation/facility_registration_landing_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -78,10 +83,16 @@ class _FriendlyErrorWidget extends StatelessWidget {
 }
 
 class MediConnectApp extends StatelessWidget {
-  const MediConnectApp({super.key, this.authGateway, this.tokenStorage});
+  const MediConnectApp({
+    super.key,
+    this.authGateway,
+    this.tokenStorage,
+    this.facilityApplicationGateway,
+  });
 
   final AuthGateway? authGateway;
   final TokenStorage? tokenStorage;
+  final FacilityApplicationGateway? facilityApplicationGateway;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +148,9 @@ class MediConnectApp extends StatelessWidget {
                 ),
                 child: child ?? const SizedBox.shrink(),
               ),
-              home: const _AuthGate(),
+              home: _AuthGate(
+                facilityApplicationGateway: facilityApplicationGateway,
+              ),
             );
           },
         ),
@@ -147,22 +160,29 @@ class MediConnectApp extends StatelessWidget {
 }
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate();
+  const _AuthGate({this.facilityApplicationGateway});
+
+  final FacilityApplicationGateway? facilityApplicationGateway;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<_AuthGate> {
+  bool _showWelcome = true;
   bool _showRegister = false;
   bool _showForgotPassword = false;
+  bool _showFacilityLanding = false;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthBloc, AuthState>(
       builder: (context, state) {
         if (state is AuthAuthenticated) {
-          return HomeShellScreen(session: state.session);
+          return HomeShellScreen(
+            session: state.session,
+            facilityApplicationGateway: widget.facilityApplicationGateway,
+          );
         }
         if (state is AuthOtpPending) {
           return OtpVerifyScreen(email: state.email, feedback: state.feedback);
@@ -173,14 +193,49 @@ class _AuthGateState extends State<_AuthGate> {
             onDone: () => setState(() => _showForgotPassword = false),
           );
         }
+        if (_showFacilityLanding) {
+          return FacilityRegistrationLandingScreen(
+            gateway: widget.facilityApplicationGateway,
+            onSignIn: () => setState(() => _showFacilityLanding = false),
+            onCreateAccount: () => setState(() {
+              _showFacilityLanding = false;
+              _showRegister = true;
+            }),
+          );
+        }
         if (_showRegister) {
           return RegisterScreen(
             onBackToLogin: () => setState(() => _showRegister = false),
           );
         }
+        if (_showWelcome) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop && Platform.isAndroid) {
+                SystemNavigator.pop();
+              }
+            },
+            child: WelcomeScreen(
+              onGetStarted: () => setState(() {
+                _showWelcome = false;
+                _showRegister = true;
+              }),
+              onLogin: () => setState(() {
+                _showWelcome = false;
+              }),
+              onRegisterFacility: () => setState(() {
+                _showWelcome = false;
+                _showFacilityLanding = true;
+              }),
+            ),
+          );
+        }
         return LoginScreen(
           onCreateAccount: () => setState(() => _showRegister = true),
           onForgotPassword: () => setState(() => _showForgotPassword = true),
+          onRegisterFacility: () => setState(() => _showFacilityLanding = true),
+          onBack: () => setState(() => _showWelcome = true),
         );
       },
     );

@@ -16,11 +16,15 @@ class LoginScreen extends StatefulWidget {
     super.key,
     required this.onCreateAccount,
     this.onForgotPassword,
+    this.onRegisterFacility,
+    this.onBack,
     this.preferences,
   });
 
   final VoidCallback onCreateAccount;
   final VoidCallback? onForgotPassword;
+  final VoidCallback? onRegisterFacility;
+  final VoidCallback? onBack;
   final LoginPreferences? preferences;
 
   @override
@@ -138,6 +142,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
+                            if (widget.onBack != null) ...[
+                              StitchIconButton(
+                                icon: Icons.arrow_back,
+                                tooltip: 'Back',
+                                onPressed: widget.onBack,
+                              ),
+                              const SizedBox(width: Space.s8),
+                            ],
                             Expanded(
                               child: Row(
                                 children: [
@@ -371,6 +383,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
+                        if (widget.onRegisterFacility != null) ...[
+                          const SizedBox(height: Space.s12),
+                          OutlinedButton.icon(
+                            onPressed: isLoading
+                                ? null
+                                : widget.onRegisterFacility,
+                            icon: const Icon(Icons.local_hospital_outlined),
+                            label: Text(
+                              s.isAm
+                                  ? 'የጤና ተቋም ይመዝግቡ'
+                                  : 'Register a healthcare facility',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
