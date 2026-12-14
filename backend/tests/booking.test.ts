@@ -351,4 +351,49 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       .send({ rating: 5, comment: 'Great' });
     assert.equal(badReview.status, 400);
   });
+
+  it('rejects reschedule inside the cancel window', async () => {
+    const repo = new InMemoryAppointmentRepository();
+    repo.cancelWindowHours = 2;
+    const slotSoon = '88888888-8888-8888-8888-888888888888';
+    const soonStart = new Date(Date.now() + 60 * 60_000);
+    const soonEnd = new Date(soonStart.getTime() + 30 * 60_000);
+
+    repo.slots.set(slotSoon, {
+      slotId: slotSoon,
+      doctorId,
+      facilityId,
+      approvalPolicy: 'MANUAL',
+      slotStartUtc: soonStart,
+      slotEndUtc: soonEnd,
+      status: 'AVAILABLE',
+    });
+
+    const app = createApp({ appointmentRepo: repo });
+
+    const booked = await request(app)
+      .post('/api/v1/appointments')
+      .set('Authorization', `Bearer ${patientToken}`)
+      .send({
+        doctorId,
+        facilityId,
+        slotId: slotSoon,
+        idempotencyKey: crypto.randomUUID(),
+        visitType: 'INITIAL',
+        reasonForVisit: 'Checkup',
+      });
+    assert.equal(booked.status, 201);
+
+    await request(app)
+      .patch(`/api/v1/appointments/${booked.body.appointmentId}/status`)
+      .set('Authorization', `Bearer ${doctorToken}`)
+      .send({ status: 'Confirmed' });
+
+    const resched = await request(app)
+      .patch(`/api/v1/appointments/${booked.body.appointmentId}/reschedule`)
+      .set('Authorization', `Bearer ${patientToken}`)
+      .send({ newSlotId: slotSoon });
+    assert.equal(resched.status, 400);
+    assert.equal(resched.body.code, 'RESCHEDULE_WINDOW_PASSED');
+  });
 });

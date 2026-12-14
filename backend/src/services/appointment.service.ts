@@ -367,6 +367,21 @@ export class AppointmentService {
       );
     }
 
+    const cancelWindowHours = await this.repo.getFacilityCancelWindowHours(
+      existing.facilityId
+    );
+    const slotStartMs = new Date(
+      `${existing.appointmentDate}T${existing.startTime}:00+03:00`
+    ).getTime();
+
+    if (slotStartMs - Date.now() < cancelWindowHours * 3600_000) {
+      throw new AppError(
+        400,
+        `Rescheduling must be requested at least ${cancelWindowHours} hours before the appointment`,
+        'RESCHEDULE_WINDOW_PASSED'
+      );
+    }
+
     try {
       return await this.repo.rescheduleAtomically({
         appointmentId,
