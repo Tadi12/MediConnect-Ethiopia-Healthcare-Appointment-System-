@@ -39,7 +39,7 @@ class InMemoryAuthRepository implements AuthRepository {
       phoneE164: input.phoneE164,
       email: input.email.toLowerCase(),
       passwordHash: input.passwordHash,
-      role: 'PATIENT',
+      role: input.role ?? 'PATIENT',
       preferredLang: 'en',
       calendarPref: 'GC',
       isEmailVerified: false,
@@ -322,5 +322,64 @@ describe('Applicant registration without phone', () => {
       password: 'StrongPassword123!',
     });
     assert.equal(regRes.status, 400);
+  });
+
+  it('persists the APPLIER role and returns it on login and /me', async () => {
+    const repo = new InMemoryAuthRepository();
+    const otpProvider = new MockOtpProvider();
+    const app = createApp({
+      authRepo: repo,
+      otpProvider,
+      authRateLimitMax: 50,
+    });
+
+    const regRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Selam Applier',
+      email: 'applier@example.et',
+      password: 'StrongPassword123!',
+      role: 'APPLIER',
+    });
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.body.role, 'APPLIER');
+    assert.equal(repo.users[0].role, 'APPLIER');
+
+    const verifyRes = await request(app).post('/api/v1/auth/verify-otp').send({
+      email: 'applier@example.et',
+      otpCode: otpProvider.sent[0].otpCode,
+    });
+    assert.equal(verifyRes.status, 200);
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      identifier: 'applier@example.et',
+      password: 'StrongPassword123!',
+    });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.body.user.role, 'APPLIER');
+
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${loginRes.body.accessToken}`);
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.user.role, 'APPLIER');
+    assert.equal(meRes.body.user.email, 'applier@example.et');
+  });
+
+  it('rejects privileged self-registration roles', async () => {
+    const repo = new InMemoryAuthRepository();
+    const otpProvider = new MockOtpProvider();
+    const app = createApp({
+      authRepo: repo,
+      otpProvider,
+      authRateLimitMax: 50,
+    });
+
+    const regRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Wannabe Admin',
+      email: 'wannabe@example.et',
+      password: 'StrongPassword123!',
+      role: 'SYSTEM_ADMIN',
+    });
+    assert.equal(regRes.status, 400);
+    assert.equal(repo.users.length, 0);
   });
 });

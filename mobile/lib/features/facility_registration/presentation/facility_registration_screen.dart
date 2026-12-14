@@ -57,11 +57,16 @@ class FacilityRegistrationScreen extends StatefulWidget {
     required this.accessToken,
     required this.gateway,
     this.applicationId,
+    this.onSubmitted,
   });
 
   final String accessToken;
   final FacilityApplicationGateway gateway;
   final String? applicationId;
+
+  /// When set, the form is embedded (e.g. as a tab body) rather than pushed:
+  /// successful submission calls this instead of popping the route.
+  final VoidCallback? onSubmitted;
 
   @override
   State<FacilityRegistrationScreen> createState() =>
@@ -405,7 +410,12 @@ class _FacilityRegistrationScreenState
           ],
         ),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (widget.onSubmitted != null) {
+        widget.onSubmitted!();
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } catch (e) {
       if (mounted) {
         showFacilityApplicationMessage(context, errorMessageOf(e));
@@ -846,11 +856,15 @@ class _FacilityRegistrationScreenState
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: isAm ? 'ተመለስ' : 'Back',
-          onPressed: _busy ? null : () => Navigator.of(context).pop(_changed),
-          icon: const Icon(Icons.arrow_back),
-        ),
+        leading: widget.onSubmitted == null
+            ? IconButton(
+                tooltip: isAm ? 'ተመለስ' : 'Back',
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).pop(_changed),
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
         title: Text(isAm ? 'የተቋም ምዝገባ' : 'Facility registration'),
       ),
       body: SafeArea(

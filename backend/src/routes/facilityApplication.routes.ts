@@ -207,6 +207,7 @@ export function createFacilityApplicationRouter(
   router.post(
     '/',
     requireAuth,
+    requireRole('APPLIER'),
     createLimiter,
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
@@ -222,6 +223,7 @@ export function createFacilityApplicationRouter(
   router.get(
     '/',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const items = await service.listOwnApplications(req.user!.sub);
@@ -235,6 +237,7 @@ export function createFacilityApplicationRouter(
   router.get(
     '/:id',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const application = await service.getOwnApplication(
@@ -251,6 +254,7 @@ export function createFacilityApplicationRouter(
   router.patch(
     '/:id',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const body = applicationFieldsSchema.parse(req.body);
@@ -269,6 +273,7 @@ export function createFacilityApplicationRouter(
   router.post(
     '/:id/submit',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const submitted = await service.submitApplication(
@@ -285,6 +290,7 @@ export function createFacilityApplicationRouter(
   router.post(
     '/:id/resubmit',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const submitted = await service.submitApplication(
@@ -301,6 +307,7 @@ export function createFacilityApplicationRouter(
   router.post(
     '/:id/documents',
     requireAuth,
+    requireRole('APPLIER'),
     uploadLimiter,
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
@@ -320,6 +327,7 @@ export function createFacilityApplicationRouter(
   router.get(
     '/:id/documents',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const currentOnly = req.query.currentOnly !== 'false';
@@ -338,6 +346,7 @@ export function createFacilityApplicationRouter(
   router.get(
     '/:id/documents/:documentId/download',
     requireAuth,
+    requireRole('APPLIER'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       await sendDocumentDownload(
         service,

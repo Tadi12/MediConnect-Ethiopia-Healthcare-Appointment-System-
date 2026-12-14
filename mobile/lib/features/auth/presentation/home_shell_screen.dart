@@ -13,6 +13,7 @@ import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../../applier/presentation/applier_shell_screen.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
@@ -31,7 +32,6 @@ import '../../discovery/presentation/department_management_screen.dart';
 import '../../discovery/presentation/system_admin_facilities_screen.dart';
 import '../../facility_registration/data/facility_application_api_client.dart';
 import '../../facility_registration/presentation/admin_facility_applications_screen.dart';
-import '../../facility_registration/presentation/applicant_applications_screen.dart';
 import '../../notifications/data/notification_api_client.dart';
 import '../../notifications/presentation/notifications_screen.dart';
 import '../../qr/data/checkin_api_client.dart';
@@ -113,12 +113,18 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   @override
   void initState() {
     super.initState();
+    final isApplier = widget.session.user.role == UserRole.applier;
     _discoveryBloc = DiscoveryBloc(
       api: widget.discoveryGateway ?? DiscoveryApiClient(),
-    )..add(const DiscoveryLoadRequested());
+    );
+    if (!isApplier) {
+      _discoveryBloc.add(const DiscoveryLoadRequested());
+    }
     _bookingApi = widget.bookingGateway ?? BookingApiClient();
-    _bookingBloc = BookingBloc(api: _bookingApi)
-      ..add(BookingLoadMyRequested(widget.session.accessToken));
+    _bookingBloc = BookingBloc(api: _bookingApi);
+    if (!isApplier) {
+      _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+    }
     _checkInApi = widget.checkInGateway ?? CheckInApiClient();
     _reportApi = widget.reportGateway ?? ReportApiClient();
     _scheduleApi = widget.scheduleGateway ?? ScheduleApiClient();
@@ -137,7 +143,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       api: widget.syncGateway ?? SyncApiClient(),
       initialState: widget.initialSyncState,
     );
-    _refreshUnreadNotifications();
+    if (!isApplier) _refreshUnreadNotifications();
     if (widget.session.user.role == UserRole.patient) {
       _loadMyProfile();
     }
@@ -349,6 +355,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.session.user.role == UserRole.applier) {
+      return ApplierShellScreen(
+        session: widget.session,
+        facilityApplicationGateway: _facilityApplicationApi,
+        userProfileGateway: _userProfileApi,
+      );
+    }
+
     final settings = context.watch<AppSettingsCubit>().state;
     final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
@@ -465,25 +479,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                               facilityId: assignedFacilityId,
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                ],
-                if (widget.session.user.role == UserRole.patient) ...[
-                  ListTile(
-                    leading: const Icon(Icons.local_hospital_outlined),
-                    title: const Text('My facility applications'),
-                    subtitle: const Text(
-                      'Register and track healthcare facilities',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ApplicantApplicationsScreen(
-                          accessToken: widget.session.accessToken,
-                          gateway: _facilityApplicationApi,
                         ),
                       ),
                     ),

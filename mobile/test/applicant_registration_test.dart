@@ -12,6 +12,7 @@ import 'package:mediconnect_mobile/features/auth/presentation/auth_bloc.dart';
 class _RecordingAuthGateway implements AuthGateway {
   String? registeredPhone;
   String? registeredEmail;
+  String? registeredRole;
   bool registered = false;
 
   @override
@@ -20,11 +21,21 @@ class _RecordingAuthGateway implements AuthGateway {
     String? phone,
     required String email,
     required String password,
+    String? role,
   }) async {
     registered = true;
     registeredPhone = phone;
     registeredEmail = email;
+    registeredRole = role;
   }
+
+  @override
+  Future<AuthUser> me({required String accessToken}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthSession> refresh({required String refreshToken}) async =>
+      throw UnimplementedError();
 
   @override
   Future<AuthSession> login({
@@ -103,6 +114,7 @@ void main() {
 
     expect(gateway.registered, isTrue);
     expect(gateway.registeredPhone, isNull);
+    expect(gateway.registeredRole, 'APPLIER');
     expect(gateway.registeredEmail, 'selamawit@example.et');
   });
 }

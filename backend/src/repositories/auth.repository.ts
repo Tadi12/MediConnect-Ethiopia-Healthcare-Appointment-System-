@@ -36,6 +36,7 @@ export interface RefreshTokenRecord {
 
 export interface CreatePatientInput {
   phoneE164: string | null;
+  role?: UserRole;
   email: string;
   passwordHash: string;
   fullName: string;
@@ -154,22 +155,25 @@ export class PostgresAuthRepository implements AuthRepository {
   }
 
   async createPatientUser(input: CreatePatientInput): Promise<UserRecord> {
+    const role: UserRole = input.role ?? 'PATIENT';
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       const userRes = await client.query(
-        `INSERT INTO users (phone_e164, email, password_hash, role)
-         VALUES ($1, LOWER($2), $3, 'PATIENT')
+        `INSERT INTO users (phone_e164, email, password_hash, role, full_name)
+         VALUES ($1, LOWER($2), $3, $4, $5)
          RETURNING *`,
-        [input.phoneE164, input.email, input.passwordHash]
+        [input.phoneE164, input.email, input.passwordHash, role, input.fullName]
       );
       const user = this.mapUser(userRes.rows[0]);
 
-      await client.query(
-        `INSERT INTO patients (user_id, full_name, date_of_birth, gender)
-         VALUES ($1, $2, $3, $4)`,
-        [user.userId, input.fullName, input.dateOfBirth || null, input.gender || null]
-      );
+      if (role === 'PATIENT') {
+        await client.query(
+          `INSERT INTO patients (user_id, full_name, date_of_birth, gender)
+           VALUES ($1, $2, $3, $4)`,
+          [user.userId, input.fullName, input.dateOfBirth || null, input.gender || null]
+        );
+      }
 
       await client.query('COMMIT');
       return user;

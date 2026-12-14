@@ -53,6 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         phone: _phoneController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
+        role: 'PATIENT',
       ),
     );
   }

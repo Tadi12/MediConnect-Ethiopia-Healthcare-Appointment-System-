@@ -71,7 +71,17 @@ class _PreviewAuthGateway implements AuthGateway {
     String? phone,
     required String email,
     required String password,
+    String? role,
   }) async {}
+
+  @override
+  Future<AuthUser> me({required String accessToken}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthSession> refresh({required String refreshToken}) async =>
+      throw UnimplementedError();
+
   @override
   Future<void> resendOtp({required String email}) async {}
   @override
@@ -977,6 +987,40 @@ final Map<String, Widget Function()> designScreens = {
       reportGateway: _PreviewReportGateway(),
       scheduleGateway: _PreviewScheduleGateway(),
       notificationGateway: _PreviewNotificationGateway(),
+      facilityApplicationGateway: _PreviewFacilityApplicationGateway(),
+      cacheStore: InMemoryLocalCacheStore(),
+    ),
+  ),
+  'home_applier': () => _wrap(
+    HomeShellScreen(
+      session: const AuthSession(
+        accessToken: 'preview',
+        refreshToken: 'preview',
+        user: AuthUser(
+          userId: '1',
+          phoneE164: null,
+          email: 'applier@example.et',
+          role: UserRole.applier,
+        ),
+      ),
+      discoveryGateway: _PreviewDiscoveryGateway(),
+      bookingGateway: _PreviewBookingGateway(),
+      checkInGateway: _PreviewCheckInGateway(),
+      syncGateway: _PreviewSyncGateway(),
+      reportGateway: _PreviewReportGateway(),
+      scheduleGateway: _PreviewScheduleGateway(),
+      notificationGateway: _PreviewNotificationGateway(),
+      userProfileGateway: const _PreviewUserProfileGateway(
+        UserProfile(
+          userId: '1',
+          role: UserRole.applier,
+          phoneE164: null,
+          email: 'applier@example.et',
+          preferredLang: 'en',
+          calendarPref: 'GC',
+          fullName: 'Selam Applier',
+        ),
+      ),
       facilityApplicationGateway: _PreviewFacilityApplicationGateway(),
       cacheStore: InMemoryLocalCacheStore(),
     ),

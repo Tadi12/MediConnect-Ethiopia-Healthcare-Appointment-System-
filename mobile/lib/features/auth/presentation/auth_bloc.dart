@@ -30,13 +30,19 @@ class AuthRegisterRequested extends AuthEvent {
     this.phone,
     required this.email,
     required this.password,
+    this.role = 'PATIENT',
   });
   final String fullName;
   final String? phone;
   final String email;
   final String password;
+  final String role;
   @override
-  List<Object?> get props => [fullName, phone, email, password];
+  List<Object?> get props => [fullName, phone, email, password, role];
+}
+
+class AuthSessionRestoreRequested extends AuthEvent {
+  const AuthSessionRestoreRequested();
 }
 
 class AuthVerifyOtpRequested extends AuthEvent {
@@ -96,6 +102,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     : super(const AuthUnauthenticated()) {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
+    on<AuthSessionRestoreRequested>(_onRestoreSession);
     on<AuthVerifyOtpRequested>(_onVerifyOtp);
     on<AuthResendOtpRequested>(_onResendOtp);
     on<AuthLogoutRequested>(_onLogout);
@@ -149,6 +156,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         phone: event.phone,
         email: event.email,
         password: event.password,
+        role: event.role,
       );
       emit(AuthOtpPending(email: event.email));
     } on AuthApiException catch (e) {
@@ -159,6 +167,46 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           message: 'Could not reach the server. Check your connection and try again.',
         ),
       );
+    }
+  }
+
+  Future<void> _onRestoreSession(
+    AuthSessionRestoreRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final accessToken = await tokenStorage.getAccessToken();
+    final refreshToken = await tokenStorage.getRefreshToken();
+    if (accessToken == null && refreshToken == null) return;
+
+    try {
+      if (accessToken != null) {
+        try {
+          final user = await api.me(accessToken: accessToken);
+          emit(
+            AuthAuthenticated(
+              AuthSession(
+                accessToken: accessToken,
+                refreshToken: refreshToken ?? '',
+                user: user,
+              ),
+            ),
+          );
+          return;
+        } on AuthApiException catch (e) {
+          if (e.statusCode != 401 || refreshToken == null) rethrow;
+        }
+      }
+      final session = await api.refresh(refreshToken: refreshToken!);
+      await tokenStorage.saveTokens(
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      );
+      emit(AuthAuthenticated(session));
+    } on AuthApiException catch (e) {
+      if (e.statusCode == 401) await tokenStorage.clearTokens();
+      emit(const AuthUnauthenticated());
+    } catch (_) {
+      emit(const AuthUnauthenticated());
     }
   }
 

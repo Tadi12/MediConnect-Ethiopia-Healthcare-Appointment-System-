@@ -5,6 +5,7 @@ import { env } from '../config/env';
 
 export type UserRole =
   | 'PATIENT'
+  | 'APPLIER'
   | 'DOCTOR'
   | 'FACILITY_ADMIN'
   | 'CHECK_IN_STAFF'

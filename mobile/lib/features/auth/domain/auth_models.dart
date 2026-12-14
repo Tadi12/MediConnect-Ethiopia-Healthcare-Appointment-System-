@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 enum UserRole {
   patient,
+  applier,
   doctor,
   facilityAdmin,
   checkInStaff,
@@ -9,6 +10,10 @@ enum UserRole {
 
   static UserRole fromApi(String raw) {
     switch (raw) {
+      case 'PATIENT':
+        return UserRole.patient;
+      case 'APPLIER':
+        return UserRole.applier;
       case 'DOCTOR':
         return UserRole.doctor;
       case 'FACILITY_ADMIN':
@@ -18,7 +23,24 @@ enum UserRole {
       case 'SYSTEM_ADMIN':
         return UserRole.systemAdmin;
       default:
-        return UserRole.patient;
+        throw ArgumentError.value(raw, 'role', 'Unknown user role');
+    }
+  }
+
+  String get apiName {
+    switch (this) {
+      case UserRole.patient:
+        return 'PATIENT';
+      case UserRole.applier:
+        return 'APPLIER';
+      case UserRole.doctor:
+        return 'DOCTOR';
+      case UserRole.facilityAdmin:
+        return 'FACILITY_ADMIN';
+      case UserRole.checkInStaff:
+        return 'CHECK_IN_STAFF';
+      case UserRole.systemAdmin:
+        return 'SYSTEM_ADMIN';
     }
   }
 
@@ -26,6 +48,8 @@ enum UserRole {
     switch (this) {
       case UserRole.patient:
         return 'Patient';
+      case UserRole.applier:
+        return 'Applier';
       case UserRole.doctor:
         return 'Doctor';
       case UserRole.facilityAdmin:

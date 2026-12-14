@@ -4,9 +4,10 @@ import '../../../core/config/api_config.dart';
 import '../domain/auth_models.dart';
 
 class AuthApiException implements Exception {
-  AuthApiException(this.message, {this.code});
+  AuthApiException(this.message, {this.code, this.statusCode});
   final String message;
   final String? code;
+  final int? statusCode;
 }
 
 abstract class AuthGateway {
@@ -15,6 +16,7 @@ abstract class AuthGateway {
     String? phone,
     required String email,
     required String password,
+    String? role,
   });
 
   Future<void> verifyOtp({
@@ -28,6 +30,10 @@ abstract class AuthGateway {
     required String identifier,
     required String password,
   });
+
+  Future<AuthUser> me({required String accessToken});
+
+  Future<AuthSession> refresh({required String refreshToken});
 
   Future<void> logout({
     required String accessToken,
@@ -70,6 +76,30 @@ class AuthApiClient implements AuthGateway {
       throw AuthApiException(
         (decoded['error'] as String?) ?? 'Could not complete request. Try again.',
         code: decoded['code'] as String?,
+        statusCode: res.statusCode,
+      );
+    }
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> _get(
+    String path, {
+    String? bearerToken,
+  }) async {
+    final uri = Uri.parse('$_baseUrl$path');
+    final headers = <String, String>{
+      if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
+    };
+    final res = await _client.get(uri, headers: headers);
+    final decoded = res.body.isNotEmpty
+        ? jsonDecode(res.body) as Map<String, dynamic>
+        : <String, dynamic>{};
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw AuthApiException(
+        (decoded['error'] as String?) ?? 'Could not complete request. Try again.',
+        code: decoded['code'] as String?,
+        statusCode: res.statusCode,
       );
     }
     return decoded;
@@ -81,12 +111,14 @@ class AuthApiClient implements AuthGateway {
     String? phone,
     required String email,
     required String password,
+    String? role,
   }) async {
     await _post('/auth/register', {
       'fullName': fullName,
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       'email': email,
       'password': password,
+      if (role != null && role.isNotEmpty) 'role': role,
     });
   }
 
@@ -115,6 +147,22 @@ class AuthApiClient implements AuthGateway {
       'identifier': identifier,
       'password': password,
     });
+    return AuthSession(
+      accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken'] as String,
+      user: AuthUser.fromJson(data['user'] as Map<String, dynamic>),
+    );
+  }
+
+  @override
+  Future<AuthUser> me({required String accessToken}) async {
+    final data = await _get('/auth/me', bearerToken: accessToken);
+    return AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<AuthSession> refresh({required String refreshToken}) async {
+    final data = await _post('/auth/refresh', {'refreshToken': refreshToken});
     return AuthSession(
       accessToken: data['accessToken'] as String,
       refreshToken: data['refreshToken'] as String,

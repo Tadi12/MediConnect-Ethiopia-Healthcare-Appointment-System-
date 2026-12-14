@@ -78,7 +78,7 @@ class InMemoryAuthRepository implements AuthRepository {
       phoneE164: input.phoneE164,
       email: input.email.toLowerCase(),
       passwordHash: input.passwordHash,
-      role: 'PATIENT',
+      role: input.role ?? 'PATIENT',
       preferredLang: 'en',
       calendarPref: 'GC',
       isEmailVerified: false,

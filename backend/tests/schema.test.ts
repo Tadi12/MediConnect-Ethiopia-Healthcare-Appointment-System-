@@ -13,6 +13,11 @@ const OPTIONAL_PHONE_MIGRATION_PATH = path.join(
   '../src/db/migrations/011_optional_user_phone.sql'
 );
 
+const APPLIER_ROLE_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/012_applier_role.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -68,5 +73,13 @@ describe('011_optional_user_phone.sql', () => {
       sql,
       /ALTER TABLE users ALTER COLUMN phone_e164 DROP NOT NULL/
     );
+  });
+});
+
+describe('012_applier_role.sql', () => {
+  const sql = fs.readFileSync(APPLIER_ROLE_MIGRATION_PATH, 'utf8');
+
+  it('adds the APPLIER value to the user_role enum', () => {
+    assert.match(sql, /ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'APPLIER'/);
   });
 });

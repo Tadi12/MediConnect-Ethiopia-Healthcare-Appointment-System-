@@ -175,6 +175,16 @@ class _AuthGateState extends State<_AuthGate> {
   bool _showApplicantRegistration = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AuthBloc>().add(const AuthSessionRestoreRequested());
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthBloc, AuthState>(
       builder: (context, state) {
@@ -195,7 +205,8 @@ class _AuthGateState extends State<_AuthGate> {
         }
         if (_showApplicantRegistration) {
           return ApplicantRegistrationScreen(
-            onBackToLogin: () => setState(() => _showApplicantRegistration = false),
+            onBackToLogin: () =>
+                setState(() => _showApplicantRegistration = false),
           );
         }
         if (_showRegister) {
@@ -229,7 +240,8 @@ class _AuthGateState extends State<_AuthGate> {
         return LoginScreen(
           onCreateAccount: () => setState(() => _showRegister = true),
           onForgotPassword: () => setState(() => _showForgotPassword = true),
-          onRegisterFacility: () => setState(() => _showApplicantRegistration = true),
+          onRegisterFacility: () =>
+              setState(() => _showApplicantRegistration = true),
           onBack: () => setState(() => _showWelcome = true),
         );
       },

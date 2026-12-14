@@ -12,6 +12,7 @@ import {
   hashSha256,
   signAccessToken,
   signRefreshToken,
+  UserRole,
   verifyPassword,
   verifyRefreshToken,
 } from '../utils/crypto';
@@ -43,6 +44,7 @@ export class AuthService {
     phone?: string;
     email: string;
     password: string;
+    role?: UserRole;
     dateOfBirth?: string;
     gender?: string;
   }) {
@@ -75,6 +77,7 @@ export class AuthService {
       phoneE164,
       email: emailNormalized,
       passwordHash,
+      role: input.role ?? 'PATIENT',
       fullName: input.fullName.trim(),
       dateOfBirth: input.dateOfBirth,
       gender: input.gender,
@@ -86,6 +89,7 @@ export class AuthService {
       userId: user.userId,
       phoneE164: user.phoneE164,
       email: user.email,
+      role: user.role,
       isEmailVerified: user.isEmailVerified,
       message: 'Registration successful. Please verify your email using the OTP sent.',
     };
@@ -203,6 +207,14 @@ export class AuthService {
 
     await this.repo.revokeRefreshToken(tokenHash);
     return this.issueSessionTokens(user);
+  }
+
+  async getSessionUser(userId: string) {
+    const user = await this.repo.findUserById(userId);
+    if (!user || !user.isActive) {
+      throw new AppError(401, 'User account inactive', 'USER_INACTIVE');
+    }
+    return { user: sessionUserPayload(user) };
   }
 
   async logout(refreshToken: string) {
@@ -398,14 +410,18 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: {
-        userId: user.userId,
-        phoneE164: user.phoneE164,
-        email: user.email,
-        role: user.role,
-        preferredLang: user.preferredLang,
-        calendarPref: user.calendarPref,
-      },
+      user: sessionUserPayload(user),
     };
   }
+}
+
+function sessionUserPayload(user: UserRecord) {
+  return {
+    userId: user.userId,
+    phoneE164: user.phoneE164,
+    email: user.email,
+    role: user.role,
+    preferredLang: user.preferredLang,
+    calendarPref: user.calendarPref,
+  };
 }

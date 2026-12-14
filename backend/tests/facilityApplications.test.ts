@@ -27,7 +27,7 @@ const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
 const APPLICANT_ID = '22222222-2222-2222-2222-222222222222';
 const OTHER_ID = '33333333-3333-3333-3333-333333333333';
 
-function tokenFor(userId: string, role: 'PATIENT' | 'SYSTEM_ADMIN' | 'FACILITY_ADMIN') {
+function tokenFor(userId: string, role: 'PATIENT' | 'APPLIER' | 'SYSTEM_ADMIN' | 'FACILITY_ADMIN') {
   return signAccessToken({
     sub: userId,
     role,
@@ -751,7 +751,7 @@ describe('Facility registration workflow', () => {
     app: ReturnType<typeof createApp>,
     licenseNumber: string
   ) {
-    const applicant = tokenFor(APPLICANT_ID, 'PATIENT');
+    const applicant = tokenFor(APPLICANT_ID, 'APPLIER');
     const created = await request(app)
       .post('/api/v1/facility-applications')
       .set('Authorization', `Bearer ${applicant}`)
@@ -986,13 +986,24 @@ describe('Facility registration workflow', () => {
     const { app, appRepo } = buildApp();
     const { applicationId } = await createSubmittedApplication(app, 'LIC-E-005');
     const admin = tokenFor(ADMIN_ID, 'SYSTEM_ADMIN');
-    const applicant = tokenFor(APPLICANT_ID, 'PATIENT');
+    const applicant = tokenFor(APPLICANT_ID, 'APPLIER');
 
     // Another applicant cannot read the application.
     await request(app)
       .get(`/api/v1/facility-applications/${applicationId}`)
-      .set('Authorization', `Bearer ${tokenFor(OTHER_ID, 'PATIENT')}`)
+      .set('Authorization', `Bearer ${tokenFor(OTHER_ID, 'APPLIER')}`)
       .expect(404);
+
+    // Patients cannot use the applicant application endpoints.
+    await request(app)
+      .post('/api/v1/facility-applications')
+      .set('Authorization', `Bearer ${tokenFor(OTHER_ID, 'PATIENT')}`)
+      .send(fullApplicationBody('LIC-E-006'))
+      .expect(403);
+    await request(app)
+      .get('/api/v1/facility-applications')
+      .set('Authorization', `Bearer ${tokenFor(OTHER_ID, 'PATIENT')}`)
+      .expect(403);
 
     // Applicants cannot reach admin functions.
     await request(app)
@@ -1054,7 +1065,7 @@ describe('Facility registration workflow', () => {
 
   it('validates document content (magic bytes) and file presence rules', async () => {
     const { app } = buildApp();
-    const applicant = tokenFor(APPLICANT_ID, 'PATIENT');
+    const applicant = tokenFor(APPLICANT_ID, 'APPLIER');
     const created = await request(app)
       .post('/api/v1/facility-applications')
       .set('Authorization', `Bearer ${applicant}`)

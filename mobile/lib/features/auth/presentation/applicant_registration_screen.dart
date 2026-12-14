@@ -57,6 +57,7 @@ class _ApplicantRegistrationScreenState
         fullName: _fullNameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
+        role: 'APPLIER',
       ),
     );
   }

@@ -41,7 +41,17 @@ class _FakeAuthGateway implements AuthGateway {
     required String fullName,
     String? phone,
     required String password,
+    String? role,
   }) async {}
+
+  @override
+  Future<AuthUser> me({required String accessToken}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthSession> refresh({required String refreshToken}) async =>
+      throw UnimplementedError();
+
   @override
   Future<void> resendOtp({required String email}) async {}
   @override
