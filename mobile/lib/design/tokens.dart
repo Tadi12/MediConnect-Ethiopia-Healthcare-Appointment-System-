@@ -53,14 +53,14 @@ class AppColors extends ThemeExtension<AppColors> {
 
   // Google Stitch MediConnect Ethiopia Design System — Light Tokens
   static const light = AppColors(
-    brand: Color(0xFF1677C8),
+    brand: Color(0xFF008080),
     onBrand: Color(0xFFFFFFFF),
-    brandNavy: Color(0xFF0D3B82),
-    brandCyan: Color(0xFF00A6E3),
+    brandNavy: Color(0xFF004D40),
+    brandCyan: Color(0xFF26A69A),
     secondary: Color(0xFF14A89A),
     onSecondary: Color(0xFF00201D),
-    primaryContainer: Color(0xFFEAF1FF),
-    onPrimaryContainer: Color(0xFF00325A),
+    primaryContainer: Color(0xFFE0F2F1),
+    onPrimaryContainer: Color(0xFF004D40),
     secondaryContainer: Color(0xFFB3FFF3),
     onSecondaryContainer: Color(0xFF003732),
     bg: Color(0xFFF5F8FC),
@@ -73,7 +73,7 @@ class AppColors extends ThemeExtension<AppColors> {
     text1: Color(0xFF172B4D),
     text2: Color(0xFF414751),
     text3: Color(0xFF717782),
-    selected: Color(0xFFEAF1FF),
+    selected: Color(0xFFE0F2F1),
     danger: Color(0xFFBA1A1A),
     errorContainer: Color(0xFFFFDAD6),
     onErrorContainer: Color(0xFF410002),
@@ -89,14 +89,14 @@ class AppColors extends ThemeExtension<AppColors> {
 
   // Google Stitch MediConnect Ethiopia Design System — Dark Tokens
   static const dark = AppColors(
-    brand: Color(0xFF68AFFF),
-    onBrand: Color(0xFF001C37),
-    brandNavy: Color(0xFF0D3B82),
-    brandCyan: Color(0xFF00A6E3),
+    brand: Color(0xFF80CBC4),
+    onBrand: Color(0xFF00332E),
+    brandNavy: Color(0xFF004D40),
+    brandCyan: Color(0xFF26A69A),
     secondary: Color(0xFF3BBEAF),
     onSecondary: Color(0xFF00201D),
-    primaryContainer: Color(0xFF00487F),
-    onPrimaryContainer: Color(0xFFD2E4FF),
+    primaryContainer: Color(0xFF004D40),
+    onPrimaryContainer: Color(0xFFB2DFDB),
     secondaryContainer: Color(0xFF005049),
     onSecondaryContainer: Color(0xFFB3FFF3),
     bg: Color(0xFF0B1526),
@@ -109,7 +109,7 @@ class AppColors extends ThemeExtension<AppColors> {
     text1: Color(0xFFEDF0FF),
     text2: Color(0xFFC0C7D3),
     text3: Color(0xFF8A919D),
-    selected: Color(0xFF00487F),
+    selected: Color(0xFF004D40),
     danger: Color(0xFFCF6161),
     errorContainer: Color(0xFF5C0005),
     onErrorContainer: Color(0xFFFFDAD6),
@@ -125,10 +125,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   // High contrast light — maximum legibility for low-vision users.
   static const highContrastLight = AppColors(
-    brand: Color(0xFF0B4A8F),
+    brand: Color(0xFF00695C),
     onBrand: Color(0xFFFFFFFF),
     brandNavy: Color(0xFF000000),
-    brandCyan: Color(0xFF0B4A8F),
+    brandCyan: Color(0xFF00695C),
     secondary: Color(0xFF00513F),
     onSecondary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFFFFFFFF),
@@ -161,10 +161,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   // High contrast dark — deep black surfaces with bright, legible text.
   static const highContrastDark = AppColors(
-    brand: Color(0xFF8CCBFF),
-    onBrand: Color(0xFF00121F),
-    brandNavy: Color(0xFF8CCBFF),
-    brandCyan: Color(0xFF8CCBFF),
+    brand: Color(0xFF80CBC4),
+    onBrand: Color(0xFF00332E),
+    brandNavy: Color(0xFF80CBC4),
+    brandCyan: Color(0xFF80CBC4),
     secondary: Color(0xFF7BFFC4),
     onSecondary: Color(0xFF00120B),
     primaryContainer: Color(0xFF1A1A1A),
