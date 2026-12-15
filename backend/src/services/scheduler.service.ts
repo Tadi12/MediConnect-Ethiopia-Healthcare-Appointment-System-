@@ -3,6 +3,10 @@ import {
   ReminderAppointmentRecord,
   ReminderKind,
 } from '../repositories/appointment.repository';
+import {
+  WAITLIST_OFFER_TTL_MINUTES,
+  WaitlistRepository,
+} from '../repositories/waitlist.repository';
 import { NotificationService } from './notification.service';
 import { reportError } from './sentry.service';
 
@@ -26,6 +30,8 @@ export interface SchedulerAppointmentRepository {
 export interface SchedulerOptions {
   /** Minutes past slot start after which a still-Confirmed visit is Missed. */
   missedGraceMinutes?: number;
+  /** Minutes a freed slot is held for a waitlist offer before cascading. */
+  waitlistOfferTtlMinutes?: number;
   /** Clock override for tests. Defaults to the system clock. */
   now?: () => Date;
 }
@@ -35,6 +41,8 @@ export interface SchedulerRunResult {
   missed: number;
   reminders24h: number;
   reminders2h: number;
+  waitlistOffersExpired: number;
+  waitlistOffersCreated: number;
 }
 
 const HOUR_MS = 3600_000;
@@ -69,16 +77,22 @@ export class SchedulerService {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private readonly missedGraceMinutes: number;
+  private readonly waitlistOfferTtlMinutes: number;
   private readonly now: () => Date;
 
   constructor(
     private readonly repo: SchedulerAppointmentRepository,
     private readonly notifications: NotificationService,
-    options: SchedulerOptions = {}
+    options: SchedulerOptions = {},
+    private readonly waitlistRepo?: WaitlistRepository
   ) {
     this.missedGraceMinutes = Math.max(
       0,
       Math.trunc(options.missedGraceMinutes ?? 30)
+    );
+    this.waitlistOfferTtlMinutes = Math.max(
+      1,
+      Math.trunc(options.waitlistOfferTtlMinutes ?? WAITLIST_OFFER_TTL_MINUTES)
     );
     this.now = options.now ?? (() => new Date());
   }
@@ -89,6 +103,8 @@ export class SchedulerService {
       missed: 0,
       reminders24h: 0,
       reminders2h: 0,
+      waitlistOffersExpired: 0,
+      waitlistOffersCreated: 0,
     };
     if (this.running) return result;
     this.running = true;
@@ -133,15 +149,27 @@ export class SchedulerService {
         reportError(err, { job: 'reminders2h' });
       }
 
+      try {
+        const waitlist = await this.dispatchWaitlistOfferExpiries(now);
+        result.waitlistOffersExpired = waitlist.expired;
+        result.waitlistOffersCreated = waitlist.created;
+      } catch (err) {
+        console.error('[scheduler] waitlist offer expiry failed:', err);
+        reportError(err, { job: 'waitlistOfferExpiry' });
+      }
+
       if (
         result.expired > 0 ||
         result.missed > 0 ||
         result.reminders24h > 0 ||
-        result.reminders2h > 0
+        result.reminders2h > 0 ||
+        result.waitlistOffersExpired > 0 ||
+        result.waitlistOffersCreated > 0
       ) {
         console.log(
           `[scheduler] expired=${result.expired} missed=${result.missed} ` +
-            `reminders24h=${result.reminders24h} reminders2h=${result.reminders2h}`
+            `reminders24h=${result.reminders24h} reminders2h=${result.reminders2h} ` +
+            `waitlistExpired=${result.waitlistOffersExpired} waitlistOffered=${result.waitlistOffersCreated}`
         );
       }
       return result;
@@ -187,6 +215,60 @@ export class SchedulerService {
       }
     }
     return sent;
+  }
+
+  /**
+   * Expires stale waitlist offers. Each expiry cascades the freed slot to
+   * the next patient in that doctor's queue (held BOOKED), or releases it
+   * AVAILABLE when nobody is left. The next patient is notified.
+   */
+  private async dispatchWaitlistOfferExpiries(now: Date): Promise<{
+    expired: number;
+    created: number;
+  }> {
+    if (!this.waitlistRepo) return { expired: 0, created: 0 };
+    const due = await this.waitlistRepo.listExpiredOffers(now, 100);
+    let expired = 0;
+    let created = 0;
+    for (const entry of due) {
+      try {
+        const transition = await this.waitlistRepo.expireOfferAndOfferNext({
+          waitlistId: entry.waitlistId,
+          offerTtlMinutes: this.waitlistOfferTtlMinutes,
+          now,
+        });
+        if (!transition) continue;
+        expired += 1;
+        const offer = transition.nextOffer;
+        if (!offer) continue;
+        const when = formatEat(offer.slotStartUtc);
+        const doctor = offer.doctorName ?? 'your doctor';
+        const facility = offer.facilityName ?? 'the facility';
+        const minutes = Math.max(
+          1,
+          Math.round((offer.expiresAt.getTime() - now.getTime()) / 60_000)
+        );
+        await this.notifications.dispatch({
+          recipientUserId: offer.patientUserId,
+          appointmentId: null,
+          titleEn: 'Appointment slot available',
+          titleAm: 'የቀጠሮ ቦታ አለ',
+          bodyEn: `Good news: a slot with ${doctor} at ${facility} opened on ${when} EAT. Reply within ${minutes} minutes to book it from your waitlist.`,
+          bodyAm: `ደስታ ዜና፦ ከ${doctor} ጋር በ${facility} ${when} EAT ላይ የቀጠሮ ቦታ ተፈትቷል። ቦታውን ለመያዝ ከ${minutes} ደቂቃ ውስጥ ከwaitlist ይመልሱ።`,
+        });
+        created += 1;
+      } catch (err) {
+        console.error(
+          `[scheduler] waitlist expiry failed for ${entry.waitlistId}:`,
+          err
+        );
+        reportError(err, {
+          job: 'waitlistExpiry',
+          waitlistId: entry.waitlistId,
+        });
+      }
+    }
+    return { expired, created };
   }
 
   /** Starts periodic job execution; runs once immediately to catch up. */

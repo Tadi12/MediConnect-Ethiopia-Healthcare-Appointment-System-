@@ -13,8 +13,19 @@ import {
 } from '../src/repositories/appointment.repository';
 import {
   MockPushProvider,
+  NotificationRecord,
   NotificationRepository,
 } from '../src/services/notification.service';
+import {
+  AcceptOfferResult,
+  CancelAndOfferResult,
+  OfferTransitionResult,
+  WAITLIST_OFFER_TTL_MINUTES,
+  WaitlistEntryDetail,
+  WaitlistEntryRecord,
+  WaitlistOffer,
+  WaitlistRepository,
+} from '../src/repositories/waitlist.repository';
 import {
   createPaymentGateways,
   PaymentRecord,
@@ -411,6 +422,378 @@ class FakeNotificationRepo implements NotificationRepository {
   }
   async markRead() {
     return true;
+  }
+}
+
+class CapturingNotificationRepository implements NotificationRepository {
+  public records: NotificationRecord[] = [];
+
+  async create(input: {
+    recipientUserId: string;
+    appointmentId?: string | null;
+    titleEn: string;
+    titleAm: string;
+    bodyEn: string;
+    bodyAm: string;
+    channel: NotificationRecord['channel'];
+  }): Promise<NotificationRecord> {
+    const record: NotificationRecord = {
+      notificationId: crypto.randomUUID(),
+      recipientUserId: input.recipientUserId,
+      appointmentId: input.appointmentId ?? null,
+      titleEn: input.titleEn,
+      titleAm: input.titleAm,
+      bodyEn: input.bodyEn,
+      bodyAm: input.bodyAm,
+      channel: input.channel,
+      deliveryStatus: 'QUEUED',
+      retryCount: 0,
+      isRead: false,
+      sentAt: null,
+      createdAt: new Date(),
+    };
+    this.records.push(record);
+    return record;
+  }
+
+  async updateDelivery(id: string, status: NotificationRecord['deliveryStatus'], retryCount: number) {
+    const rec = this.records.find((r) => r.notificationId === id);
+    if (rec) {
+      rec.deliveryStatus = status;
+      rec.retryCount = retryCount;
+      if (status === 'SENT') rec.sentAt = new Date();
+    }
+  }
+
+  async listByUser(userId: string, unreadOnly: boolean) {
+    return this.records.filter(
+      (r) => r.recipientUserId === userId && (!unreadOnly || !r.isRead)
+    );
+  }
+
+  async markRead() {
+    return true;
+  }
+}
+
+/**
+ * In-memory mirror of PostgresWaitlistRepository semantics sharing the
+ * appointment fake's slots/appointments, so HTTP tests exercise the real
+ * service orchestration (holds, cascades, notifications).
+ */
+class InMemoryWaitlistRepository implements WaitlistRepository {
+  public entries: WaitlistEntryRecord[] = [];
+
+  constructor(private readonly appts: InMemoryAppointmentRepository) {}
+
+  private expiry(slotStart: Date, ttlMinutes: number): Date | null {
+    const now = Date.now();
+    const exp = Math.min(
+      now + ttlMinutes * 60_000,
+      slotStart.getTime() - 15 * 60_000
+    );
+    return exp > now ? new Date(exp) : null;
+  }
+
+  private offerNext(input: {
+    doctorId: string;
+    facilityId: string;
+    slotId: string;
+    excludedPatientId?: string | null;
+    offerTtlMinutes?: number;
+  }): WaitlistOffer | null {
+    const slot = this.appts.slots.get(input.slotId);
+    if (!slot) return null;
+    const now = new Date();
+    const expiresAt = this.expiry(
+      slot.slotStartUtc,
+      input.offerTtlMinutes ?? WAITLIST_OFFER_TTL_MINUTES
+    );
+    if (!expiresAt) return null;
+    const next = this.entries.find(
+      (e) =>
+        e.status === 'Waiting' &&
+        e.doctorId === input.doctorId &&
+        e.facilityId === input.facilityId &&
+        e.patientId !== (input.excludedPatientId ?? null) &&
+        !this.appts.appointments.some(
+          (a) =>
+            a.patientId === e.patientId &&
+            a.doctorId === input.doctorId &&
+            ['Pending', 'Approved', 'Confirmed', 'Checked-In'].includes(a.status) &&
+            (this.appts.slots.get(a.slotId)?.slotStartUtc.getTime() ?? 0) > now.getTime()
+        )
+    );
+    if (!next) return null;
+    next.status = 'Offered';
+    next.slotId = input.slotId;
+    next.offeredAt = now;
+    next.offerExpiresAt = expiresAt;
+    next.updatedAt = now;
+    return {
+      entry: { ...next },
+      patientId: next.patientId,
+      patientUserId: next.patientId,
+      doctorId: input.doctorId,
+      facilityId: input.facilityId,
+      slotId: input.slotId,
+      slotStartUtc: slot.slotStartUtc,
+      slotEndUtc: slot.slotEndUtc,
+      doctorName: null,
+      facilityName: null,
+      expiresAt,
+    };
+  }
+
+  private transition(
+    entry: WaitlistEntryRecord,
+    terminal: 'Declined' | 'Expired' | 'Cancelled',
+    offerTtlMinutes?: number
+  ): OfferTransitionResult {
+    entry.status = terminal;
+    entry.respondedAt = new Date();
+    entry.updatedAt = new Date();
+    let nextOffer: WaitlistOffer | null = null;
+    if (entry.slotId) {
+      nextOffer = this.offerNext({
+        doctorId: entry.doctorId,
+        facilityId: entry.facilityId,
+        slotId: entry.slotId,
+        excludedPatientId: entry.patientId,
+        offerTtlMinutes,
+      });
+      if (!nextOffer) {
+        const slot = this.appts.slots.get(entry.slotId);
+        if (slot) slot.status = 'AVAILABLE';
+      }
+    }
+    return { entry: { ...entry }, nextOffer };
+  }
+
+  private detail(entry: WaitlistEntryRecord): WaitlistEntryDetail {
+    const slot = entry.slotId ? this.appts.slots.get(entry.slotId) : undefined;
+    return {
+      ...entry,
+      patientUserId: entry.patientId,
+      doctorName: null,
+      facilityName: null,
+      slotStartUtc: slot?.slotStartUtc ?? null,
+      slotEndUtc: slot?.slotEndUtc ?? null,
+    };
+  }
+
+  async join(input: {
+    patientId: string;
+    doctorId: string;
+    facilityId: string;
+    visitType: 'INITIAL' | 'FOLLOW_UP';
+    reasonForVisit?: string | null;
+  }): Promise<WaitlistEntryRecord> {
+    const now = new Date();
+    const entry: WaitlistEntryRecord = {
+      waitlistId: crypto.randomUUID(),
+      doctorId: input.doctorId,
+      facilityId: input.facilityId,
+      patientId: input.patientId,
+      status: 'Waiting',
+      visitType: input.visitType,
+      reasonForVisit: input.reasonForVisit ?? null,
+      slotId: null,
+      appointmentId: null,
+      offeredAt: null,
+      offerExpiresAt: null,
+      respondedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.entries.push(entry);
+    return { ...entry };
+  }
+
+  async findActiveByPatientAndDoctor(patientId: string, doctorId: string) {
+    const found = this.entries.find(
+      (e) =>
+        e.patientId === patientId &&
+        e.doctorId === doctorId &&
+        (e.status === 'Waiting' || e.status === 'Offered')
+    );
+    return found ? { ...found } : null;
+  }
+
+  async listByPatient(patientId: string) {
+    return this.entries
+      .filter((e) => e.patientId === patientId)
+      .map((e) => this.detail({ ...e }));
+  }
+
+  async getById(waitlistId: string) {
+    const found = this.entries.find((e) => e.waitlistId === waitlistId);
+    return found ? this.detail({ ...found }) : null;
+  }
+
+  async cancelConfirmedAndOfferNext(input: {
+    appointmentId: string;
+    actorUserId: string;
+    offerTtlMinutes?: number;
+    now?: Date;
+  }): Promise<CancelAndOfferResult> {
+    const appt = this.appts.appointments.find(
+      (a) => a.appointmentId === input.appointmentId
+    );
+    if (!appt) throw new Error('APPOINTMENT_NOT_FOUND');
+    if (appt.status !== 'Confirmed') {
+      throw new Error('WAITLIST_REQUIRES_CONFIRMED');
+    }
+    appt.status = 'Cancelled';
+    appt.qrTokenHash = null;
+    const offer = this.offerNext({
+      doctorId: appt.doctorId,
+      facilityId: appt.facilityId,
+      slotId: appt.slotId,
+      excludedPatientId: appt.patientId,
+      offerTtlMinutes: input.offerTtlMinutes,
+    });
+    if (!offer) {
+      const slot = this.appts.slots.get(appt.slotId);
+      if (slot) slot.status = 'AVAILABLE';
+    }
+    return { appointment: { ...appt }, offer };
+  }
+
+  async declineOffer(input: {
+    waitlistId: string;
+    patientId: string;
+    actorUserId: string;
+    offerTtlMinutes?: number;
+    now?: Date;
+  }): Promise<OfferTransitionResult> {
+    const entry = this.entries.find((e) => e.waitlistId === input.waitlistId);
+    if (!entry) throw new Error('WAITLIST_ENTRY_NOT_FOUND');
+    if (entry.patientId !== input.patientId) {
+      throw new Error('WAITLIST_FORBIDDEN');
+    }
+    if (entry.status !== 'Offered') {
+      throw new Error('WAITLIST_OFFER_NOT_ACTIVE');
+    }
+    return this.transition(entry, 'Declined', input.offerTtlMinutes);
+  }
+
+  async leaveWaitlist(input: {
+    waitlistId: string;
+    patientId: string;
+    actorUserId: string;
+    offerTtlMinutes?: number;
+    now?: Date;
+  }): Promise<OfferTransitionResult> {
+    const entry = this.entries.find((e) => e.waitlistId === input.waitlistId);
+    if (!entry) throw new Error('WAITLIST_ENTRY_NOT_FOUND');
+    if (entry.patientId !== input.patientId) {
+      throw new Error('WAITLIST_FORBIDDEN');
+    }
+    if (entry.status === 'Waiting') {
+      entry.status = 'Cancelled';
+      entry.respondedAt = new Date();
+      entry.updatedAt = new Date();
+      return { entry: { ...entry }, nextOffer: null };
+    }
+    if (entry.status !== 'Offered') {
+      throw new Error('WAITLIST_NOT_ACTIVE');
+    }
+    return this.transition(entry, 'Cancelled', input.offerTtlMinutes);
+  }
+
+  async listExpiredOffers(now: Date) {
+    return this.entries
+      .filter(
+        (e) =>
+          e.status === 'Offered' &&
+          e.offerExpiresAt !== null &&
+          e.offerExpiresAt.getTime() <= now.getTime()
+      )
+      .map((e) => ({ ...e }));
+  }
+
+  async expireOfferAndOfferNext(input: {
+    waitlistId: string;
+    offerTtlMinutes?: number;
+    now?: Date;
+  }): Promise<OfferTransitionResult | null> {
+    const entry = this.entries.find((e) => e.waitlistId === input.waitlistId);
+    if (!entry) return null;
+    const now = input.now ?? new Date();
+    if (
+      entry.status !== 'Offered' ||
+      !entry.offerExpiresAt ||
+      entry.offerExpiresAt.getTime() > now.getTime()
+    ) {
+      return null;
+    }
+    return this.transition(entry, 'Expired', input.offerTtlMinutes);
+  }
+
+  async acceptOffer(input: {
+    waitlistId: string;
+    patientId: string;
+    actorUserId: string;
+    referenceCode: string;
+    idempotencyKey: string;
+    now?: Date;
+  }): Promise<AcceptOfferResult> {
+    const entry = this.entries.find((e) => e.waitlistId === input.waitlistId);
+    if (!entry) throw new Error('WAITLIST_ENTRY_NOT_FOUND');
+    if (entry.patientId !== input.patientId) {
+      throw new Error('WAITLIST_FORBIDDEN');
+    }
+    if (entry.status !== 'Offered') {
+      throw new Error('WAITLIST_OFFER_NOT_ACTIVE');
+    }
+    if (!entry.offerExpiresAt || entry.offerExpiresAt.getTime() <= Date.now()) {
+      throw new Error('WAITLIST_OFFER_EXPIRED');
+    }
+    if (!entry.slotId) throw new Error('SLOT_NOT_FOUND');
+    const slot = this.appts.slots.get(entry.slotId);
+    if (!slot) throw new Error('SLOT_NOT_FOUND');
+    if (slot.status !== 'BOOKED') throw new Error('SLOT_UNAVAILABLE');
+    const taken = this.appts.appointments.some(
+      (a) =>
+        a.slotId === entry.slotId &&
+        ['Pending', 'Approved', 'Confirmed', 'Checked-In'].includes(a.status)
+    );
+    if (taken) throw new Error('SLOT_UNAVAILABLE');
+
+    const eatDate = new Date(slot.slotStartUtc.getTime() + 3 * 3600_000)
+      .toISOString()
+      .slice(0, 10);
+    const startTime = new Date(slot.slotStartUtc.getTime() + 3 * 3600_000)
+      .toISOString()
+      .slice(11, 16);
+    const endTime = new Date(slot.slotEndUtc.getTime() + 3 * 3600_000)
+      .toISOString()
+      .slice(11, 16);
+    const appointment: AppointmentRecord = {
+      appointmentId: crypto.randomUUID(),
+      patientId: entry.patientId,
+      doctorId: entry.doctorId,
+      facilityId: entry.facilityId,
+      slotId: entry.slotId,
+      referenceCode: input.referenceCode,
+      idempotencyKey: input.idempotencyKey,
+      appointmentDate: eatDate,
+      startTime,
+      endTime,
+      visitType: entry.visitType,
+      reasonForVisit: entry.reasonForVisit,
+      rejectionReason: null,
+      status: 'Pending',
+      qrTokenHash: null,
+      createdAt: new Date(),
+    };
+    this.appts.appointments.push(appointment);
+    entry.status = 'Accepted';
+    entry.appointmentId = appointment.appointmentId;
+    entry.respondedAt = new Date();
+    entry.updatedAt = new Date();
+    return { entry: { ...entry }, appointment: { ...appointment } };
   }
 }
 
@@ -1249,4 +1632,227 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       assert.equal(res.body.code, 'PAYMENT_NOT_FOUND');
     });
   });
+});
+
+describe('Waitlist offers on confirmed cancellation', () => {
+  const doctorId = '11111111-1111-1111-1111-111111111111';
+  const facilityId = '22222222-2222-2222-2222-222222222222';
+  const ownerId = '33333333-3333-3333-3333-333333333333';
+  const waiter1Id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const waiter2Id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const slotId = '55555555-5555-5555-5555-555555555555';
+  const appointmentId = '66666666-6666-4666-8666-666666666666';
+
+  const tokenFor = (sub: string, email: string) =>
+    signAccessToken({ sub, role: 'PATIENT', email });
+  const ownerToken = tokenFor(ownerId, 'owner@mediconnect.et');
+  const waiter1Token = tokenFor(waiter1Id, 'waiter1@mediconnect.et');
+  const waiter2Token = tokenFor(waiter2Id, 'waiter2@mediconnect.et');
+
+  function eatDateTime(d: Date) {
+    const eat = new Date(d.getTime() + 3 * 3600_000);
+    return {
+      date: eat.toISOString().slice(0, 10),
+      time: eat.toISOString().slice(11, 16),
+    };
+  }
+
+  function setup() {
+    const repo = new InMemoryAppointmentRepository();
+    const waitlist = new InMemoryWaitlistRepository(repo);
+    const notifications = new CapturingNotificationRepository();
+    const push = new MockPushProvider();
+    const app = createApp({
+      appointmentRepo: repo,
+      waitlistRepo: waitlist,
+      notificationRepo: notifications,
+      pushProvider: push,
+    });
+
+    const slotStartUtc = new Date(Date.now() + 48 * 3600_000);
+    const slotEndUtc = new Date(slotStartUtc.getTime() + 30 * 60_000);
+    repo.slots.set(slotId, {
+      slotId,
+      doctorId,
+      facilityId,
+      approvalPolicy: 'MANUAL',
+      slotStartUtc,
+      slotEndUtc,
+      status: 'BOOKED',
+    });
+    const { date, time } = eatDateTime(slotStartUtc);
+    const { time: endTime } = eatDateTime(slotEndUtc);
+    repo.appointments.push({
+      appointmentId,
+      patientId: ownerId,
+      doctorId,
+      facilityId,
+      slotId,
+      referenceCode: 'MC-OWNER1',
+      idempotencyKey: crypto.randomUUID(),
+      appointmentDate: date,
+      startTime: time,
+      endTime,
+      visitType: 'INITIAL',
+      reasonForVisit: null,
+      rejectionReason: null,
+      status: 'Confirmed',
+      qrTokenHash: 'owner-qr-hash',
+      createdAt: new Date(),
+    });
+    return { app, repo, waitlist, notifications, push };
+  }
+
+  async function join(app: ReturnType<typeof createApp>, token: string) {
+    const res = await request(app)
+      .post('/api/v1/waitlist')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ doctorId, facilityId, visitType: 'INITIAL' });
+    assert.equal(res.status, 201);
+    return res.body;
+  }
+
+  async function cancelConfirmed(app: ReturnType<typeof createApp>) {
+    const res = await request(app)
+      .patch(`/api/v1/appointments/${appointmentId}/cancel`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({});
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'Cancelled');
+    return res;
+  }
+
+  it('offers a cancelled Confirmed slot to the first waiter and holds it BOOKED', async () => {
+    const { app, repo, waitlist, push } = setup();
+    const first = await join(app, waiter1Token);
+    const second = await join(app, waiter2Token);
+    assert.equal(first.status, 'Waiting');
+
+    // Re-joining is idempotent and returns the same active entry.
+    const rejoined = await join(app, waiter1Token);
+    assert.equal(rejoined.waitlistId, first.waitlistId);
+
+    await cancelConfirmed(app);
+
+    const firstEntry = waitlist.entries.find((e) => e.waitlistId === first.waitlistId);
+    const secondEntry = waitlist.entries.find((e) => e.waitlistId === second.waitlistId);
+    assert.equal(firstEntry?.status, 'Offered');
+    assert.equal(firstEntry?.slotId, slotId);
+    assert.ok(firstEntry?.offerExpiresAt && firstEntry.offerExpiresAt.getTime() > Date.now());
+    assert.equal(secondEntry?.status, 'Waiting');
+    // Held, not reopened: nobody else can book it while the offer is live.
+    assert.equal(repo.slots.get(slotId)?.status, 'BOOKED');
+
+    const offeredPush = push.sent.find((s) => s.userId === waiter1Id);
+    assert.ok(offeredPush);
+    assert.equal(offeredPush.title, 'Appointment slot available');
+
+    const blocked = await request(app)
+      .post('/api/v1/appointments')
+      .set('Authorization', `Bearer ${waiter2Token}`)
+      .send({
+        doctorId,
+        facilityId,
+        slotId,
+        idempotencyKey: crypto.randomUUID(),
+        visitType: 'INITIAL',
+      });
+    assert.equal(blocked.status, 409);
+  });
+
+  it('decline cascades to the next waiter and accept books a Pending appointment', async () => {
+    const { app, repo, waitlist, push } = setup();
+    const first = await join(app, waiter1Token);
+    const second = await join(app, waiter2Token);
+    await cancelConfirmed(app);
+
+    const declined = await request(app)
+      .post(`/api/v1/waitlist/${first.waitlistId}/decline`)
+      .set('Authorization', `Bearer ${waiter1Token}`)
+      .send({});
+    assert.equal(declined.status, 200);
+    assert.equal(declined.body.status, 'Declined');
+    assert.equal(
+      waitlist.entries.find((e) => e.waitlistId === second.waitlistId)?.status,
+      'Offered'
+    );
+    assert.ok(push.sent.some((s) => s.userId === waiter2Id));
+    assert.equal(repo.slots.get(slotId)?.status, 'BOOKED');
+
+    const accepted = await request(app)
+      .post(`/api/v1/waitlist/${second.waitlistId}/accept`)
+      .set('Authorization', `Bearer ${waiter2Token}`)
+      .send({});
+    assert.equal(accepted.status, 201);
+    assert.equal(accepted.body.entry.status, 'Accepted');
+    assert.equal(accepted.body.appointment.status, 'Pending');
+    assert.equal(accepted.body.appointment.slotId, slotId);
+    assert.equal(accepted.body.appointment.patientId, waiter2Id);
+    assert.equal(repo.slots.get(slotId)?.status, 'BOOKED');
+    assert.ok(
+      push.sent.some(
+        (s) => s.userId === waiter2Id && s.title === 'Appointment requested'
+      )
+    );
+
+    const again = await request(app)
+      .post(`/api/v1/waitlist/${second.waitlistId}/accept`)
+      .set('Authorization', `Bearer ${waiter2Token}`)
+      .send({});
+    assert.equal(again.status, 409);
+  });
+
+  it('expired accept returns 409 and cascades to the next waiter', async () => {
+    const { app, repo, waitlist } = setup();
+    const first = await join(app, waiter1Token);
+    const second = await join(app, waiter2Token);
+    await cancelConfirmed(app);
+
+    const firstEntry = waitlist.entries.find((e) => e.waitlistId === first.waitlistId);
+    assert.ok(firstEntry);
+    firstEntry!.offerExpiresAt = new Date(Date.now() - 1000);
+
+    const res = await request(app)
+      .post(`/api/v1/waitlist/${first.waitlistId}/accept`)
+      .set('Authorization', `Bearer ${waiter1Token}`)
+      .send({});
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'WAITLIST_OFFER_EXPIRED');
+    assert.equal(firstEntry!.status, 'Expired');
+    assert.equal(
+      waitlist.entries.find((e) => e.waitlistId === second.waitlistId)?.status,
+      'Offered'
+    );
+    assert.equal(repo.slots.get(slotId)?.status, 'BOOKED');
+  });
+
+  it('releases the slot AVAILABLE when nobody is waiting', async () => {
+    const { app, repo } = setup();
+    await cancelConfirmed(app);
+    assert.equal(repo.slots.get(slotId)?.status, 'AVAILABLE');
+  });
+
+  it('leaving the waitlist removes the patient from the offer cascade', async () => {
+    const { app, repo, waitlist } = setup();
+    const first = await join(app, waiter1Token);
+    const second = await join(app, waiter2Token);
+
+    const left = await request(app)
+      .delete(`/api/v1/waitlist/${first.waitlistId}`)
+      .set('Authorization', `Bearer ${waiter1Token}`);
+    assert.equal(left.status, 200);
+    assert.equal(left.body.status, 'Cancelled');
+
+    await cancelConfirmed(app);
+    assert.equal(firstEntryStatus(waitlist, first.waitlistId), 'Cancelled');
+    assert.equal(firstEntryStatus(waitlist, second.waitlistId), 'Offered');
+    assert.equal(repo.slots.get(slotId)?.status, 'BOOKED');
+  });
+
+  function firstEntryStatus(
+    waitlist: InMemoryWaitlistRepository,
+    waitlistId: string
+  ) {
+    return waitlist.entries.find((e) => e.waitlistId === waitlistId)?.status;
+  }
 });

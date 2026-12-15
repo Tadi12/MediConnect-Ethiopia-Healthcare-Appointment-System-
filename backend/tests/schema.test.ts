@@ -43,6 +43,11 @@ const PAYMENTS_MIGRATION_PATH = path.join(
   '../src/db/migrations/017_payments.sql'
 );
 
+const WAITLIST_ENTRIES_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/018_waitlist_entries.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -222,5 +227,45 @@ describe('017_payments.sql', () => {
     assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_payments_appointment_id/);
     assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_provider_ref/);
     assert.match(sql, /WHERE provider_ref IS NOT NULL/);
+  });
+});
+
+describe('018_waitlist_entries.sql', () => {
+  const sql = fs.readFileSync(WAITLIST_ENTRIES_MIGRATION_PATH, 'utf8');
+
+  it('creates the waitlist status enum and entries table', () => {
+    assert.match(
+      sql,
+      /CREATE TYPE waitlist_status AS ENUM \('Waiting', 'Offered', 'Accepted', 'Declined', 'Expired', 'Cancelled'\)/
+    );
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS waitlist_entries/);
+    assert.match(sql, /doctor_id UUID NOT NULL REFERENCES doctors\(doctor_id\)/);
+    assert.match(sql, /patient_id UUID NOT NULL REFERENCES patients\(patient_id\)/);
+    assert.match(
+      sql,
+      /slot_id UUID REFERENCES appointment_slots\(slot_id\)/
+    );
+    assert.match(
+      sql,
+      /appointment_id UUID REFERENCES appointments\(appointment_id\)/
+    );
+  });
+
+  it('enforces one active entry per patient per doctor and one offer per slot', () => {
+    assert.match(
+      sql,
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_waitlist_entry/
+    );
+    assert.match(
+      sql,
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_offered_waitlist_slot/
+    );
+    assert.match(sql, /WHERE status = 'Offered' AND slot_id IS NOT NULL/);
+  });
+
+  it('indexes queue order and offer expiry sweeps', () => {
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_waitlist_queue/);
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_waitlist_offer_expiry/);
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_waitlist_patient/);
   });
 });

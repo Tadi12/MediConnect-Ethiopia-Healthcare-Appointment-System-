@@ -6,6 +6,11 @@ import {
 } from '../repositories/appointment.repository';
 import { hashSha256 } from '../utils/crypto';
 import { DoctorRepository } from '../repositories/doctor.repository';
+import {
+  WAITLIST_OFFER_TTL_MINUTES,
+  WaitlistOffer,
+  WaitlistRepository,
+} from '../repositories/waitlist.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 import type { PaymentRepository } from './payment.service';
@@ -19,7 +24,9 @@ export class AppointmentService {
     private readonly repo: AppointmentRepository,
     private readonly notificationService?: NotificationService,
     private readonly doctorRepo?: DoctorRepository,
-    private readonly paymentRepo?: PaymentRepository
+    private readonly paymentRepo?: PaymentRepository,
+    private readonly waitlistRepo?: WaitlistRepository,
+    private readonly waitlistOfferTtlMinutes: number = WAITLIST_OFFER_TTL_MINUTES
   ) {}
 
   private async notifySafely(input: {
@@ -395,6 +402,33 @@ export class AppointmentService {
       );
     }
 
+    // A cancelled Confirmed slot is offered to the next waitlisted patient
+    // for this doctor instead of going straight back on open sale. The
+    // repository performs cancel + offer in one transaction and keeps the
+    // slot BOOKED (held) while the offer is live.
+    if (existing.status === 'Confirmed' && this.waitlistRepo) {
+      try {
+        const { appointment, offer } =
+          await this.waitlistRepo.cancelConfirmedAndOfferNext({
+            appointmentId,
+            actorUserId,
+            offerTtlMinutes: this.waitlistOfferTtlMinutes,
+          });
+        if (offer) {
+          await this.notifyWaitlistOffer(offer);
+        }
+        return appointment;
+      } catch (err) {
+        if (
+          !(err instanceof Error) ||
+          err.message !== 'WAITLIST_REQUIRES_CONFIRMED'
+        ) {
+          throw err;
+        }
+        // Status changed under us; fall through to the plain cancellation.
+      }
+    }
+
     return this.repo.updateStatus({
       appointmentId,
       status: 'Cancelled',
@@ -402,6 +436,290 @@ export class AppointmentService {
       qrTokenHash: null,
       actorUserId,
     });
+  }
+
+  private requireWaitlistRepo(): WaitlistRepository {
+    if (!this.waitlistRepo) {
+      throw new AppError(501, 'Waitlist is not configured', 'WAITLIST_NOT_CONFIGURED');
+    }
+    return this.waitlistRepo;
+  }
+
+  private async resolvePatientId(userId: string): Promise<string> {
+    return (await this.repo.findPatientIdByUserId(userId)) ?? userId;
+  }
+
+  private formatSlotEat(slotStartUtc: Date): string {
+    const eat = new Date(slotStartUtc.getTime() + 3 * 3600_000);
+    const month = eat.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+    const hour = eat.getUTCHours();
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    const shown = hour % 12 === 0 ? 12 : hour % 12;
+    const minutes = String(eat.getUTCMinutes()).padStart(2, '0');
+    return `${month} ${eat.getUTCDate()}, ${shown}:${minutes} ${suffix}`;
+  }
+
+  private async notifyWaitlistOffer(offer: WaitlistOffer): Promise<void> {
+    const when = this.formatSlotEat(offer.slotStartUtc);
+    const doctor = offer.doctorName ?? 'your doctor';
+    const facility = offer.facilityName ?? 'the facility';
+    const minutes = Math.max(
+      1,
+      Math.round((offer.expiresAt.getTime() - Date.now()) / 60_000)
+    );
+    await this.notifySafely({
+      userId: offer.patientUserId,
+      titleEn: 'Appointment slot available',
+      titleAm: 'የቀጠሮ ቦታ አለ',
+      bodyEn: `Good news: a slot with ${doctor} at ${facility} opened on ${when} EAT. Reply within ${minutes} minutes to book it from your waitlist.`,
+      bodyAm: `ደስታ ዜና፦ ከ${doctor} ጋር በ${facility} ${when} EAT ላይ የቀጠሮ ቦታ ተፈትቷል። ቦታውን ለመያዝ ከ${minutes} ደቂቃ ውስጥ ከwaitlist ይመልሱ።`,
+    });
+  }
+
+  private async loadOwnedWaitlistEntry(input: {
+    waitlistId: string;
+    userId: string;
+  }) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const detail = await waitlistRepo.getById(input.waitlistId);
+    if (!detail) {
+      throw new AppError(404, 'Waitlist entry not found', 'WAITLIST_NOT_FOUND');
+    }
+    const patientId = await this.resolvePatientId(input.userId);
+    if (detail.patientId !== patientId && detail.patientId !== input.userId) {
+      throw new AppError(
+        403,
+        'This waitlist entry belongs to another patient',
+        'WAITLIST_FORBIDDEN'
+      );
+    }
+    return { detail, patientId };
+  }
+
+  async joinWaitlist(input: {
+    userId: string;
+    doctorId: string;
+    facilityId: string;
+    visitType?: VisitType;
+    reasonForVisit?: string;
+  }) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const patientId = await this.resolvePatientId(input.userId);
+
+    const existing = await waitlistRepo.findActiveByPatientAndDoctor(
+      patientId,
+      input.doctorId
+    );
+    if (existing) return existing;
+
+    try {
+      const entry = await waitlistRepo.join({
+        patientId,
+        doctorId: input.doctorId,
+        facilityId: input.facilityId,
+        visitType: input.visitType ?? 'INITIAL',
+        reasonForVisit: input.reasonForVisit ?? null,
+      });
+      return entry;
+    } catch (err) {
+      if (err instanceof Error && err.message === 'DOCTOR_NOT_FOUND') {
+        throw new AppError(404, 'Doctor not found', 'DOCTOR_NOT_FOUND');
+      }
+      if ((err as { code?: unknown } | null)?.code === '23505') {
+        const raced = await waitlistRepo.findActiveByPatientAndDoctor(
+          patientId,
+          input.doctorId
+        );
+        if (raced) return raced;
+      }
+      throw err;
+    }
+  }
+
+  async listMyWaitlist(userId: string) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const patientId = await this.resolvePatientId(userId);
+    return waitlistRepo.listByPatient(patientId);
+  }
+
+  async acceptWaitlistOffer(input: { waitlistId: string; userId: string }) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const { detail, patientId } = await this.loadOwnedWaitlistEntry(input);
+    if (detail.status !== 'Offered') {
+      throw new AppError(
+        409,
+        'This waitlist offer is no longer active',
+        'WAITLIST_OFFER_NOT_ACTIVE'
+      );
+    }
+
+    // Same no-show cooldown gate as a direct booking (OQ-03).
+    const noShowPolicy = await this.repo.getFacilityNoShowPolicy(
+      detail.facilityId
+    );
+    if (noShowPolicy.threshold != null) {
+      const windowHours =
+        noShowPolicy.windowHours ?? DEFAULT_NO_SHOW_COOLDOWN_WINDOW_HOURS;
+      const cooldownUntil = await this.repo.findNoShowCooldownUntil({
+        patientId,
+        facilityId: detail.facilityId,
+        windowHours,
+        threshold: noShowPolicy.threshold,
+      });
+      if (cooldownUntil) {
+        throw new AppError(
+          403,
+          `Booking is temporarily restricted due to missed appointments. You can book again after ${cooldownUntil.toISOString()}`,
+          'NO_SHOW_COOLDOWN'
+        );
+      }
+    }
+
+    let result: Awaited<ReturnType<WaitlistRepository['acceptOffer']>>;
+    try {
+      result = await waitlistRepo.acceptOffer({
+        waitlistId: input.waitlistId,
+        patientId,
+        actorUserId: input.userId,
+        referenceCode: `MC-${crypto
+          .randomBytes(4)
+          .toString('hex')
+          .toUpperCase()}`,
+        idempotencyKey: crypto.randomUUID(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      const code = (err as { code?: unknown } | null)?.code;
+      if (message === 'WAITLIST_OFFER_EXPIRED') {
+        const transition = await waitlistRepo.expireOfferAndOfferNext({
+          waitlistId: input.waitlistId,
+          offerTtlMinutes: this.waitlistOfferTtlMinutes,
+        });
+        if (transition?.nextOffer) {
+          await this.notifyWaitlistOffer(transition.nextOffer);
+        }
+        throw new AppError(
+          409,
+          'This waitlist offer has expired',
+          'WAITLIST_OFFER_EXPIRED'
+        );
+      }
+      if (message === 'WAITLIST_OFFER_NOT_ACTIVE') {
+        throw new AppError(
+          409,
+          'This waitlist offer is no longer active',
+          'WAITLIST_OFFER_NOT_ACTIVE'
+        );
+      }
+      if (message === 'SLOT_UNAVAILABLE' || code === '23505') {
+        throw new AppError(
+          409,
+          'This slot is no longer available',
+          'SLOT_UNAVAILABLE'
+        );
+      }
+      if (message === 'DOCTOR_INACTIVE' || message === 'DEPARTMENT_INACTIVE') {
+        throw new AppError(
+          409,
+          'This doctor is not currently accepting appointments',
+          'DOCTOR_UNAVAILABLE'
+        );
+      }
+      throw err;
+    }
+
+    const appointment = result.appointment;
+    await this.notifySafely({
+      userId: input.userId,
+      titleEn: 'Appointment requested',
+      titleAm: 'የቀጠሮ ጥያቄ ተቀብሏል',
+      bodyEn: `Your waitlist appointment request (${appointment.referenceCode}) for ${appointment.appointmentDate} at ${appointment.startTime} has been received and is awaiting confirmation.`,
+      bodyAm: `የwaitlist የቀጠሮ ጥያቄዎ (${appointment.referenceCode}) ለ${appointment.appointmentDate} ${appointment.startTime} ተቀብሏል እና ለማረጋገጥ በመጠባበቅ ላይ ነው።`,
+    });
+
+    const doctorUserId = await this.repo.findDoctorUserIdByDoctorId?.(
+      appointment.doctorId
+    );
+    if (doctorUserId) {
+      await this.notifySafely({
+        userId: doctorUserId,
+        titleEn: 'Appointment request received',
+        titleAm: 'አዲስ የቀጠሮ ጥያቄ',
+        bodyEn: `A waitlisted patient accepted the ${appointment.appointmentDate} ${appointment.startTime} slot. Appointment ${appointment.referenceCode} is awaiting your confirmation.`,
+        bodyAm: `በwaitlist ላይ የነበረ ታካሚ የ${appointment.appointmentDate} ${appointment.startTime} ቦታን ተቀብሏል። ቀጠሮ ${appointment.referenceCode} ለማረጋገጥዎ በመጠባበቅ ላይ ነው።`,
+        doctorPreference: 'appointmentRequests',
+      });
+    }
+
+    return { entry: result.entry, appointment };
+  }
+
+  async declineWaitlistOffer(input: { waitlistId: string; userId: string }) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const { detail, patientId } = await this.loadOwnedWaitlistEntry(input);
+    if (detail.status !== 'Offered') {
+      throw new AppError(
+        409,
+        'This waitlist offer is no longer active',
+        'WAITLIST_OFFER_NOT_ACTIVE'
+      );
+    }
+    let result: Awaited<ReturnType<WaitlistRepository['declineOffer']>>;
+    try {
+      result = await waitlistRepo.declineOffer({
+        waitlistId: input.waitlistId,
+        patientId,
+        actorUserId: input.userId,
+        offerTtlMinutes: this.waitlistOfferTtlMinutes,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'WAITLIST_OFFER_NOT_ACTIVE') {
+        throw new AppError(
+          409,
+          'This waitlist offer is no longer active',
+          'WAITLIST_OFFER_NOT_ACTIVE'
+        );
+      }
+      throw err;
+    }
+    if (result.nextOffer) {
+      await this.notifyWaitlistOffer(result.nextOffer);
+    }
+    return result.entry;
+  }
+
+  async leaveWaitlist(input: { waitlistId: string; userId: string }) {
+    const waitlistRepo = this.requireWaitlistRepo();
+    const { detail, patientId } = await this.loadOwnedWaitlistEntry(input);
+    if (detail.status !== 'Waiting' && detail.status !== 'Offered') {
+      throw new AppError(
+        409,
+        'This waitlist entry is no longer active',
+        'WAITLIST_NOT_ACTIVE'
+      );
+    }
+    let result: Awaited<ReturnType<WaitlistRepository['leaveWaitlist']>>;
+    try {
+      result = await waitlistRepo.leaveWaitlist({
+        waitlistId: input.waitlistId,
+        patientId,
+        actorUserId: input.userId,
+        offerTtlMinutes: this.waitlistOfferTtlMinutes,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'WAITLIST_NOT_ACTIVE') {
+        throw new AppError(
+          409,
+          'This waitlist entry is no longer active',
+          'WAITLIST_NOT_ACTIVE'
+        );
+      }
+      throw err;
+    }
+    if (result.nextOffer) {
+      await this.notifyWaitlistOffer(result.nextOffer);
+    }
+    return result.entry;
   }
 
   async requestReschedule(

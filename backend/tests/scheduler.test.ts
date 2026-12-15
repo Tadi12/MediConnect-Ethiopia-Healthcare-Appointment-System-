@@ -14,6 +14,14 @@ import {
   SchedulerAppointmentRepository,
   SchedulerService,
 } from '../src/services/scheduler.service';
+import {
+  AcceptOfferResult,
+  CancelAndOfferResult,
+  OfferTransitionResult,
+  WaitlistEntryDetail,
+  WaitlistEntryRecord,
+  WaitlistRepository,
+} from '../src/repositories/waitlist.repository';
 
 const HOUR_MS = 3600_000;
 // 2026-12-15T08:00:00Z == 11:00 EAT
@@ -158,16 +166,113 @@ function makeAppt(
   };
 }
 
-function setup(options: { missedGraceMinutes?: number } = {}) {
+function setup(
+  options: { missedGraceMinutes?: number; waitlistRepo?: WaitlistRepository } = {}
+) {
   const repo = new FakeSchedulerRepo();
   const notificationRepo = new FakeNotificationRepository();
   const push = new MockPushProvider();
   const notifications = new NotificationService(notificationRepo, push);
-  const scheduler = new SchedulerService(repo, notifications, {
-    now: () => new Date(NOW.getTime()),
-    missedGraceMinutes: options.missedGraceMinutes,
-  });
+  const scheduler = new SchedulerService(
+    repo,
+    notifications,
+    {
+      now: () => new Date(NOW.getTime()),
+      missedGraceMinutes: options.missedGraceMinutes,
+    },
+    options.waitlistRepo
+  );
   return { repo, notificationRepo, push, scheduler };
+}
+
+class FakeWaitlistRepo implements WaitlistRepository {
+  entries: WaitlistEntryRecord[] = [];
+  slotStartUtc = new Date(NOW.getTime() + 48 * HOUR_MS);
+  slotEndUtc = new Date(NOW.getTime() + 48 * HOUR_MS + 30 * 60_000);
+
+  async listExpiredOffers(now: Date): Promise<WaitlistEntryRecord[]> {
+    return this.entries
+      .filter(
+        (e) =>
+          e.status === 'Offered' &&
+          e.offerExpiresAt !== null &&
+          e.offerExpiresAt.getTime() <= now.getTime()
+      )
+      .map((e) => ({ ...e }));
+  }
+
+  async expireOfferAndOfferNext(input: {
+    waitlistId: string;
+    offerTtlMinutes?: number;
+    now?: Date;
+  }): Promise<OfferTransitionResult | null> {
+    const now = input.now ?? new Date(NOW.getTime());
+    const entry = this.entries.find((e) => e.waitlistId === input.waitlistId);
+    if (!entry || entry.status !== 'Offered' || !entry.offerExpiresAt) return null;
+    if (entry.offerExpiresAt.getTime() > now.getTime()) return null;
+    entry.status = 'Expired';
+    entry.respondedAt = now;
+    const next = this.entries.find(
+      (e) => e.status === 'Waiting' && e.doctorId === entry.doctorId
+    );
+    if (!next) return { entry: { ...entry }, nextOffer: null };
+    const ttl = (input.offerTtlMinutes ?? 30) * 60_000;
+    const expiresAt = new Date(
+      Math.min(now.getTime() + ttl, this.slotStartUtc.getTime() - 15 * 60_000)
+    );
+    next.status = 'Offered';
+    next.slotId = entry.slotId;
+    next.offeredAt = now;
+    next.offerExpiresAt = expiresAt;
+    return {
+      entry: { ...entry },
+      nextOffer: {
+        entry: { ...next },
+        patientId: next.patientId,
+        patientUserId: next.patientId,
+        doctorId: next.doctorId,
+        facilityId: next.facilityId,
+        slotId: entry.slotId ?? '',
+        slotStartUtc: this.slotStartUtc,
+        slotEndUtc: this.slotEndUtc,
+        doctorName: 'Dr. Sara Tesfaye',
+        facilityName: 'Tikur Anbessa Hospital',
+        expiresAt,
+      },
+    };
+  }
+
+  async join(): Promise<never> { throw new Error('not used'); }
+  async findActiveByPatientAndDoctor(): Promise<never> { throw new Error('not used'); }
+  async listByPatient(): Promise<WaitlistEntryDetail[]> { return []; }
+  async getById(): Promise<null> { return null; }
+  async cancelConfirmedAndOfferNext(): Promise<CancelAndOfferResult> { throw new Error('not used'); }
+  async declineOffer(): Promise<never> { throw new Error('not used'); }
+  async leaveWaitlist(): Promise<never> { throw new Error('not used'); }
+  async acceptOffer(): Promise<AcceptOfferResult> { throw new Error('not used'); }
+}
+
+function makeWaitlistEntry(
+  overrides: Partial<WaitlistEntryRecord> = {}
+): WaitlistEntryRecord {
+  const now = new Date(NOW.getTime());
+  return {
+    waitlistId: 'wl-1',
+    doctorId: 'doctor-1',
+    facilityId: 'facility-1',
+    patientId: 'patient-1',
+    status: 'Waiting',
+    visitType: 'INITIAL',
+    reasonForVisit: null,
+    slotId: null,
+    appointmentId: null,
+    offeredAt: null,
+    offerExpiresAt: null,
+    respondedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
 }
 
 describe('SchedulerService', () => {
@@ -273,5 +378,42 @@ describe('SchedulerService', () => {
     assert.equal(result.expired, 0);
     assert.equal(result.reminders24h, 1); // later jobs still ran
     repo.expirePendingNow = original;
+  });
+
+  it('expires stale waitlist offers, cascades to the next patient, and notifies them', async () => {
+    const waitlistRepo = new FakeWaitlistRepo();
+    const slotId = 'slot-1';
+    const expiredEntry = makeWaitlistEntry({
+      waitlistId: 'wl-expired',
+      patientId: 'patient-expired',
+      status: 'Offered',
+      slotId,
+      offeredAt: new Date(NOW.getTime() - 31 * 60_000),
+      offerExpiresAt: new Date(NOW.getTime() - 60_000),
+    });
+    const nextEntry = makeWaitlistEntry({
+      waitlistId: 'wl-next',
+      patientId: 'patient-next',
+      status: 'Waiting',
+      createdAt: new Date(NOW.getTime() - 30 * 60_000),
+    });
+    waitlistRepo.entries.push(expiredEntry, nextEntry);
+
+    const { push, scheduler } = setup({ waitlistRepo });
+    const result = await scheduler.runJobsOnce();
+
+    assert.equal(result.waitlistOffersExpired, 1);
+    assert.equal(result.waitlistOffersCreated, 1);
+    assert.equal(expiredEntry.status, 'Expired');
+    assert.equal(nextEntry.status, 'Offered');
+    assert.equal(nextEntry.slotId, slotId);
+    assert.equal(push.sent.length, 1);
+    assert.equal(push.sent[0].userId, 'patient-next');
+    assert.equal(push.sent[0].title, 'Appointment slot available');
+
+    const second = await scheduler.runJobsOnce();
+    assert.equal(second.waitlistOffersExpired, 0);
+    assert.equal(second.waitlistOffersCreated, 0);
+    assert.equal(push.sent.length, 1);
   });
 });

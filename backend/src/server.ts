@@ -3,6 +3,7 @@ import { env } from './config/env';
 import { runMigrations } from './db/migrate';
 import { pool } from './db/pool';
 import { PostgresAppointmentRepository } from './repositories/appointment.repository';
+import { PostgresWaitlistRepository } from './repositories/waitlist.repository';
 import {
   createPushProvider,
   NotificationService,
@@ -60,7 +61,8 @@ async function main() {
         pushProvider,
         deviceTokenStore
       ),
-      { missedGraceMinutes: env.missedGraceMinutes }
+      { missedGraceMinutes: env.missedGraceMinutes },
+      new PostgresWaitlistRepository(pool)
     );
     scheduler.start(env.schedulerIntervalMs);
     console.log(

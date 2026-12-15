@@ -19,6 +19,10 @@ import {
 } from './repositories/facilityApplication.repository';
 import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
 import { PostgresQrRepository, QrRepository } from './repositories/qr.repository';
+import {
+  PostgresWaitlistRepository,
+  WaitlistRepository,
+} from './repositories/waitlist.repository';
 import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
@@ -35,6 +39,7 @@ import { createNotificationRouter } from './routes/notification.routes';
 import { createPaymentRouter } from './routes/payment.routes';
 import { createReportRouter } from './routes/report.routes';
 import { createSyncRouter } from './routes/sync.routes';
+import { createWaitlistRouter } from './routes/waitlist.routes';
 import { AppointmentService } from './services/appointment.service';
 import { AppError, AuthService } from './services/auth.service';
 import { DoctorService } from './services/doctor.service';
@@ -124,6 +129,8 @@ export interface AppDependencies {
   doctorRepo?: DoctorRepository;
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
+  waitlistRepo?: WaitlistRepository;
+  waitlistOfferTtlMinutes?: number;
   notificationRepo?: NotificationRepository;
   deviceTokenStore?: DeviceTokenStore;
   facilityApplicationRepo?: FacilityApplicationRepository;
@@ -228,13 +235,19 @@ export function createApp(deps?: AppDependencies) {
     paymentGateways,
     notificationService
   );
+  const waitlistRepo: WaitlistRepository | undefined =
+    deps?.waitlistRepo ??
+    (deps?.appointmentRepo ? undefined : new PostgresWaitlistRepository(pool));
   const appointmentService = new AppointmentService(
     appointmentRepo,
     notificationService,
     doctorRepo,
-    deps?.paymentRepo ?? (deps?.appointmentRepo ? undefined : paymentRepo)
+    deps?.paymentRepo ?? (deps?.appointmentRepo ? undefined : paymentRepo),
+    waitlistRepo,
+    deps?.waitlistOfferTtlMinutes
   );
   app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
+  app.use('/api/v1/waitlist', createWaitlistRouter(appointmentService));
   app.use('/api/v1', createPaymentRouter(paymentService));
 
   const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
