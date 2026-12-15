@@ -32,6 +32,7 @@ import {
 } from './routes/facility.routes';
 import { createCheckInRouter, createQrRouter } from './routes/qr.routes';
 import { createNotificationRouter } from './routes/notification.routes';
+import { createPaymentRouter } from './routes/payment.routes';
 import { createReportRouter } from './routes/report.routes';
 import { createSyncRouter } from './routes/sync.routes';
 import { AppointmentService } from './services/appointment.service';
@@ -49,6 +50,14 @@ import {
   PushProvider,
 } from './services/notification.service';
 import { createOtpProvider, OtpProvider } from './services/otp.service';
+import {
+  createPaymentGateways,
+  PaymentGateway,
+  PaymentProvider,
+  PaymentRepository,
+  PaymentService,
+  PostgresPaymentRepository,
+} from './services/payment.service';
 import { QrService } from './services/qr.service';
 import {
   PostgresReportRepository,
@@ -88,6 +97,27 @@ const openApiSpec = {
   },
 };
 
+const unavailablePaymentRepository: PaymentRepository = {
+  async getDepositRequirement() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+  async createPayment() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+  async updatePayment() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+  async findLatestByAppointment() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+  async findByProviderRef() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+  async hasSucceededPayment() {
+    throw new AppError(501, 'Payments are not configured', 'PAYMENT_NOT_CONFIGURED');
+  },
+};
+
 export interface AppDependencies {
   authRepo?: AuthRepository;
   facilityRepo?: FacilityRepository;
@@ -98,6 +128,8 @@ export interface AppDependencies {
   deviceTokenStore?: DeviceTokenStore;
   facilityApplicationRepo?: FacilityApplicationRepository;
   pushProvider?: PushProvider;
+  paymentRepo?: PaymentRepository;
+  paymentGateways?: Record<PaymentProvider, PaymentGateway>;
   reportRepo?: ReportRepository;
   otpProvider?: OtpProvider;
   authRateLimitMax?: number;
@@ -109,7 +141,14 @@ export function createApp(deps?: AppDependencies) {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors());
   app.use(compression());
-  app.use(express.json({ limit: '12mb' }));
+  app.use(
+    express.json({
+      limit: '12mb',
+      verify: (req: Request, _res: Response, buf: Buffer) => {
+        (req as Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      },
+    })
+  );
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
@@ -176,12 +215,27 @@ export function createApp(deps?: AppDependencies) {
 
   const appointmentRepo =
     deps?.appointmentRepo ?? new PostgresAppointmentRepository(pool);
+  const paymentRepo: PaymentRepository =
+    deps?.paymentRepo ??
+    (deps?.appointmentRepo
+      ? unavailablePaymentRepository
+      : new PostgresPaymentRepository(pool));
+  const paymentGateways =
+    deps?.paymentGateways ?? createPaymentGateways(env);
+  const paymentService = new PaymentService(
+    paymentRepo,
+    appointmentRepo,
+    paymentGateways,
+    notificationService
+  );
   const appointmentService = new AppointmentService(
     appointmentRepo,
     notificationService,
-    doctorRepo
+    doctorRepo,
+    deps?.paymentRepo ?? (deps?.appointmentRepo ? undefined : paymentRepo)
   );
   app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
+  app.use('/api/v1', createPaymentRouter(paymentService));
 
   const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
   const qrService = new QrService(qrRepo, notificationService, doctorRepo);

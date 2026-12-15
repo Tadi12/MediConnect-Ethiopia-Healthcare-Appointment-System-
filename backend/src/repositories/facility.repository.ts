@@ -26,6 +26,7 @@ export interface FacilityRecord {
   missedGraceMinutes: number | null;
   noShowCooldownThreshold: number | null;
   noShowCooldownWindowHours: number | null;
+  depositRequired: boolean;
   verificationStatus: VerificationStatus;
   averageRating: number;
   isActive: boolean;
@@ -99,6 +100,7 @@ export interface FacilityRepository {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
   }): Promise<FacilityRecord>;
   listAllFacilities?(): Promise<FacilityRecord[]>;
   getFacilityAdminOverview?(facilityId: string): Promise<FacilityAdminOverview | null>;
@@ -122,6 +124,7 @@ export interface FacilityRepository {
       missedGraceMinutes?: number | null;
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
+      depositRequired?: boolean;
     }
   ): Promise<FacilityRecord | null>;
   setFacilityActive?(facilityId: string, isActive: boolean): Promise<FacilityRecord | null>;
@@ -147,6 +150,7 @@ export interface FacilityRepository {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -236,6 +240,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
         row.no_show_cooldown_window_hours == null
           ? null
           : Number(row.no_show_cooldown_window_hours),
+      depositRequired: Boolean(row.deposit_required),
       verificationStatus: row.verification_status as VerificationStatus,
       averageRating: Number(row.average_rating),
       isActive: Boolean(row.is_active),
@@ -418,14 +423,15 @@ export class PostgresFacilityRepository implements FacilityRepository {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
   }): Promise<FacilityRecord> {
     const res = await this.pool.query(
       `INSERT INTO healthcare_facilities (
         name, facility_type, region, city, sub_city, address,
         latitude, longitude, phone, operating_hours, logo_url, cover_image_url,
         about, email, services, approval_policy, cancel_window_hours,
-        missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+        missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours, deposit_required
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
       RETURNING *`,
       [
         input.name,
@@ -448,6 +454,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
         input.missedGraceMinutes ?? null,
         input.noShowCooldownThreshold ?? null,
         input.noShowCooldownWindowHours ?? null,
+        input.depositRequired ?? false,
       ]
     );
     return this.mapFacility(res.rows[0]);
@@ -626,6 +633,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
       missedGraceMinutes?: number | null;
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
+      depositRequired?: boolean;
     }
   ): Promise<FacilityRecord | null> {
     const res = await this.pool.query(
@@ -646,6 +654,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
            missed_grace_minutes = CASE WHEN $23::boolean THEN $24::int ELSE missed_grace_minutes END,
            no_show_cooldown_threshold = CASE WHEN $25::boolean THEN $26::int ELSE no_show_cooldown_threshold END,
            no_show_cooldown_window_hours = CASE WHEN $27::boolean THEN $28::int ELSE no_show_cooldown_window_hours END,
+           deposit_required = CASE WHEN $29::boolean THEN $30::boolean ELSE deposit_required END,
            updated_at = NOW()
        WHERE facility_id = $1 AND deleted_at IS NULL
        RETURNING *`,
@@ -678,6 +687,8 @@ export class PostgresFacilityRepository implements FacilityRepository {
         patch.noShowCooldownThreshold ?? null,
         patch.noShowCooldownWindowHours !== undefined,
         patch.noShowCooldownWindowHours ?? null,
+        patch.depositRequired !== undefined,
+        patch.depositRequired ?? null,
       ]
     );
     return res.rowCount ? this.mapFacility(res.rows[0]) : null;
@@ -719,6 +730,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -735,8 +747,8 @@ export class PostgresFacilityRepository implements FacilityRepository {
         `INSERT INTO healthcare_facilities (
           verified_by, name, name_am, efda_license_number, facility_type, region, city, sub_city, address,
           latitude, longitude, phone, operating_hours, logo_url, cover_image_url, about, email, services,
-          approval_policy, verification_status, missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'MANUAL', 'VERIFIED', $19, $20, $21)
+          approval_policy, verification_status, missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours, deposit_required
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'MANUAL', 'VERIFIED', $19, $20, $21, $22)
         RETURNING *`,
         [
           input.verifiedBy ?? null,
@@ -760,6 +772,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
           input.missedGraceMinutes ?? null,
           input.noShowCooldownThreshold ?? null,
           input.noShowCooldownWindowHours ?? null,
+          input.depositRequired ?? false,
         ]
       );
       const facility = this.mapFacility(facRes.rows[0]);

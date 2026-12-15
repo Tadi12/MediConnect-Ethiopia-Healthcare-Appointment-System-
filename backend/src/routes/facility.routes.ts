@@ -45,6 +45,7 @@ const createFacilitySchema = z.object({
   missedGraceMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   noShowCooldownThreshold: z.number().int().min(1).max(100).nullable().optional(),
   noShowCooldownWindowHours: z.number().int().min(1).max(8760).nullable().optional(),
+  depositRequired: z.boolean().optional(),
   admin: z
     .object({
       fullName: z.string().min(2).max(150),
@@ -73,6 +74,7 @@ const updateFacilitySchema = z.object({
   missedGraceMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   noShowCooldownThreshold: z.number().int().min(1).max(100).nullable().optional(),
   noShowCooldownWindowHours: z.number().int().min(1).max(8760).nullable().optional(),
+  depositRequired: z.boolean().optional(),
 });
 
 const activeSchema = z.object({

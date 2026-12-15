@@ -28,4 +28,10 @@ export const env = {
   sentryTracesSampleRate: Number(
     process.env.SENTRY_TRACES_SAMPLE_RATE || 0
   ),
+  telebirrBaseUrl: process.env.TELEBIRR_BASE_URL || '',
+  telebirrAppId: process.env.TELEBIRR_APP_ID || '',
+  telebirrSecret: process.env.TELEBIRR_SECRET || '',
+  cbeBirrBaseUrl: process.env.CBE_BIRR_BASE_URL || '',
+  cbeBirrAppId: process.env.CBE_BIRR_APP_ID || '',
+  cbeBirrSecret: process.env.CBE_BIRR_SECRET || '',
 };

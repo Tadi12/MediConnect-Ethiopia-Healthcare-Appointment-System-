@@ -40,6 +40,7 @@ export class FacilityService {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
   }) {
     return this.repo.createFacility(input);
   }
@@ -180,6 +181,7 @@ export class FacilityService {
     missedGraceMinutes?: number | null;
     noShowCooldownThreshold?: number | null;
     noShowCooldownWindowHours?: number | null;
+    depositRequired?: boolean;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -239,6 +241,7 @@ export class FacilityService {
       missedGraceMinutes?: number | null;
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
+      depositRequired?: boolean;
     },
     actor: { userId: string; role: string }
   ) {

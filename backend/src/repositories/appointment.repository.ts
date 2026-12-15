@@ -90,6 +90,9 @@ export interface AppointmentRecord {
   patientGender?: string | null;
   patientAge?: number | null;
   departmentName?: string | null;
+  depositRequired?: boolean;
+  depositAmountEtb?: number;
+  depositPaid?: boolean;
   checkedInAt?: string | null;
   createdAt: Date;
 }
@@ -251,6 +254,14 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       patientGender: row.patient_gender ? String(row.patient_gender) : null,
       patientAge: row.patient_age == null ? null : Number(row.patient_age),
       departmentName: row.department_name ? String(row.department_name) : null,
+      depositRequired:
+        row.facility_deposit_required == null
+          ? undefined
+          : Boolean(row.facility_deposit_required),
+      depositAmountEtb:
+        row.doctor_fee_etb == null ? undefined : Number(row.doctor_fee_etb),
+      depositPaid:
+        row.deposit_paid == null ? undefined : Boolean(row.deposit_paid),
       checkedInAt: row.checked_in_at
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
@@ -327,10 +338,18 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const offset = (input.page - 1) * input.limit;
     params.push(input.limit, offset);
     const rowsRes = await this.pool.query(
-      `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at
+      `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at,
+              fac.deposit_required AS facility_deposit_required,
+              docfee.consultation_fee_etb AS doctor_fee_etb,
+              EXISTS (
+                SELECT 1 FROM payments pay
+                WHERE pay.appointment_id = a.appointment_id AND pay.status = 'SUCCEEDED'
+              ) AS deposit_paid
        FROM appointments a ${joinTable}
        LEFT JOIN qr_verification_records q
          ON q.appointment_id = a.appointment_id AND q.status = 'ACTIVE'
+       LEFT JOIN healthcare_facilities fac ON fac.facility_id = a.facility_id
+       LEFT JOIN doctors docfee ON docfee.doctor_id = a.doctor_id
        WHERE ${where}
        ORDER BY a.appointment_date DESC, a.start_time DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,

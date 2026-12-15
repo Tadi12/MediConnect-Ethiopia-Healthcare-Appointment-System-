@@ -38,6 +38,11 @@ const FACILITY_NO_SHOW_POLICY_MIGRATION_PATH = path.join(
   '../src/db/migrations/016_facility_no_show_policy.sql'
 );
 
+const PAYMENTS_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/017_payments.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -180,5 +185,42 @@ describe('016_facility_no_show_policy.sql', () => {
     );
     assert.match(sql, /no_show_cooldown_threshold >= 1/);
     assert.match(sql, /no_show_cooldown_window_hours <= 8760/);
+  });
+});
+
+describe('017_payments.sql', () => {
+  const sql = fs.readFileSync(PAYMENTS_MIGRATION_PATH, 'utf8');
+
+  it('adds the opt-in deposit_required flag defaulting to false', () => {
+    assert.match(
+      sql,
+      /ADD COLUMN IF NOT EXISTS deposit_required BOOLEAN NOT NULL DEFAULT FALSE/
+    );
+  });
+
+  it('creates payment provider and status enums', () => {
+    assert.match(
+      sql,
+      /CREATE TYPE payment_provider_type AS ENUM \('TELEBIRR', 'CBE_BIRR', 'MOCK'\)/
+    );
+    assert.match(
+      sql,
+      /CREATE TYPE payment_status_type AS ENUM \('CREATED', 'PENDING', 'SUCCEEDED', 'FAILED', 'EXPIRED'\)/
+    );
+  });
+
+  it('creates the payments table linked to appointments, users, and facilities', () => {
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS payments/);
+    assert.match(
+      sql,
+      /appointment_id UUID NOT NULL REFERENCES appointments\(appointment_id\) ON DELETE CASCADE/
+    );
+    assert.match(sql, /amount_etb DECIMAL\(12, 2\) NOT NULL CHECK \(amount_etb > 0\)/);
+  });
+
+  it('indexes appointment lookups and unique provider references', () => {
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_payments_appointment_id/);
+    assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_provider_ref/);
+    assert.match(sql, /WHERE provider_ref IS NOT NULL/);
   });
 });

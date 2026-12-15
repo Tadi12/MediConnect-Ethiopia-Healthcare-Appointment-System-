@@ -15,6 +15,11 @@ import {
   MockPushProvider,
   NotificationRepository,
 } from '../src/services/notification.service';
+import {
+  createPaymentGateways,
+  PaymentRecord,
+  PaymentRepository,
+} from '../src/services/payment.service';
 import { signAccessToken } from '../src/utils/crypto';
 
 interface InMemorySlot {
@@ -310,6 +315,78 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
     if (relevant.length < input.threshold) return null;
     return new Date(
       relevant[input.threshold - 1].getTime() + input.windowHours * 3600_000
+    );
+  }
+}
+
+class FakePaymentRepository implements PaymentRepository {
+  public payments: PaymentRecord[] = [];
+  public requirement = { depositRequired: true, amountEtb: 500 };
+
+  async getDepositRequirement() {
+    return this.requirement;
+  }
+
+  async createPayment(input: {
+    appointmentId: string;
+    userId: string;
+    facilityId: string;
+    provider: PaymentRecord['provider'];
+    amountEtb: number;
+  }): Promise<PaymentRecord> {
+    const now = new Date();
+    const record: PaymentRecord = {
+      paymentId: crypto.randomUUID(),
+      appointmentId: input.appointmentId,
+      userId: input.userId,
+      facilityId: input.facilityId,
+      provider: input.provider,
+      amountEtb: input.amountEtb,
+      status: 'CREATED',
+      providerRef: null,
+      checkoutUrl: null,
+      paidAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.payments.push(record);
+    return record;
+  }
+
+  async updatePayment(
+    paymentId: string,
+    patch: Partial<PaymentRecord>
+  ): Promise<PaymentRecord | null> {
+    const record = this.payments.find((p) => p.paymentId === paymentId);
+    if (!record) return null;
+    Object.assign(record, patch, { updatedAt: new Date() });
+    return record;
+  }
+
+  async findLatestByAppointment(
+    appointmentId: string
+  ): Promise<PaymentRecord | null> {
+    return (
+      [...this.payments]
+        .reverse()
+        .find((p) => p.appointmentId === appointmentId) ?? null
+    );
+  }
+
+  async findByProviderRef(
+    provider: PaymentRecord['provider'],
+    providerRef: string
+  ): Promise<PaymentRecord | null> {
+    return (
+      this.payments.find(
+        (p) => p.provider === provider && p.providerRef === providerRef
+      ) ?? null
+    );
+  }
+
+  async hasSucceededPayment(appointmentId: string): Promise<boolean> {
+    return this.payments.some(
+      (p) => p.appointmentId === appointmentId && p.status === 'SUCCEEDED'
     );
   }
 }
@@ -997,5 +1074,179 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       .send({ newSlotId: slotB });
     assert.equal(second.status, 409);
     assert.equal(second.body.code, 'RESCHEDULE_REQUEST_EXISTS');
+  });
+
+  describe('consultation deposit payments', () => {
+    const otherPatientToken = signAccessToken({
+      sub: '99999999-9999-9999-9999-999999999999',
+      role: 'PATIENT',
+      email: 'other@mediconnect.et',
+    });
+
+    function setup(slotId: string) {
+      const repo = new InMemoryAppointmentRepository();
+      const paymentRepo = new FakePaymentRepository();
+      const start = new Date(Date.now() + 72 * 3600_000);
+      repo.slots.set(slotId, {
+        slotId,
+        doctorId,
+        facilityId,
+        approvalPolicy: 'MANUAL',
+        slotStartUtc: start,
+        slotEndUtc: new Date(start.getTime() + 30 * 60_000),
+        status: 'AVAILABLE',
+      });
+      const app = createApp({
+        appointmentRepo: repo,
+        paymentRepo,
+        paymentGateways: createPaymentGateways({
+          telebirrBaseUrl: '',
+          telebirrAppId: '',
+          telebirrSecret: '',
+          cbeBirrBaseUrl: '',
+          cbeBirrAppId: '',
+          cbeBirrSecret: '',
+        }),
+      });
+      return { repo, paymentRepo, app };
+    }
+
+    async function book(app: ReturnType<typeof createApp>, slotId: string) {
+      return request(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${patientToken}`)
+        .send({
+          doctorId,
+          facilityId,
+          slotId,
+          idempotencyKey: crypto.randomUUID(),
+          visitType: 'INITIAL',
+          reasonForVisit: 'Checkup',
+        });
+    }
+
+    it('returns deposit info on booking and blocks confirmation until paid', async () => {
+      const slotId = '12121212-1212-1212-1212-121212121212';
+      const { app } = setup(slotId);
+
+      const booked = await book(app, slotId);
+      assert.equal(booked.status, 201);
+      assert.equal(booked.body.depositRequired, true);
+      assert.equal(booked.body.depositAmountEtb, 500);
+      assert.equal(booked.body.depositPaid, false);
+      const appointmentId = booked.body.appointmentId;
+
+      const blocked = await request(app)
+        .patch(`/api/v1/appointments/${appointmentId}/status`)
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send({ status: 'Confirmed' });
+      assert.equal(blocked.status, 409);
+      assert.equal(blocked.body.code, 'PAYMENT_REQUIRED');
+
+      const initiated = await request(app)
+        .post(`/api/v1/appointments/${appointmentId}/payments`)
+        .set('Authorization', `Bearer ${patientToken}`)
+        .send({ provider: 'TELEBIRR' });
+      assert.equal(initiated.status, 201);
+      assert.equal(initiated.body.status, 'PENDING');
+      assert.equal(initiated.body.amountEtb, 500);
+      assert.ok(initiated.body.providerRef);
+      assert.match(initiated.body.checkoutUrl, /mock-pay/);
+
+      const callback = await request(app)
+        .post('/api/v1/payments/webhooks/mock')
+        .send({
+          providerRef: initiated.body.providerRef,
+          status: 'SUCCEEDED',
+        });
+      assert.equal(callback.status, 200);
+      assert.equal(callback.body.status, 'SUCCEEDED');
+      assert.ok(callback.body.paidAt);
+
+      const confirmed = await request(app)
+        .patch(`/api/v1/appointments/${appointmentId}/status`)
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send({ status: 'Confirmed' });
+      assert.equal(confirmed.status, 200);
+      assert.equal(confirmed.body.status, 'Confirmed');
+
+      const status = await request(app)
+        .get(`/api/v1/appointments/${appointmentId}/payment`)
+        .set('Authorization', `Bearer ${patientToken}`);
+      assert.equal(status.status, 200);
+      assert.equal(status.body.status, 'SUCCEEDED');
+    });
+
+    it('treats a repeated succeeded webhook as idempotent', async () => {
+      const slotId = '34343434-3434-3434-3434-343434343434';
+      const { app, paymentRepo } = setup(slotId);
+      const booked = await book(app, slotId);
+      const appointmentId = booked.body.appointmentId;
+
+      const initiated = await request(app)
+        .post(`/api/v1/appointments/${appointmentId}/payments`)
+        .set('Authorization', `Bearer ${patientToken}`)
+        .send({ provider: 'CBE_BIRR' });
+      assert.equal(initiated.status, 201);
+
+      const payload = {
+        providerRef: initiated.body.providerRef,
+        status: 'SUCCEEDED',
+      };
+      const first = await request(app)
+        .post('/api/v1/payments/webhooks/mock')
+        .send(payload);
+      assert.equal(first.status, 200);
+      const second = await request(app)
+        .post('/api/v1/payments/webhooks/mock')
+        .send(payload);
+      assert.equal(second.status, 200);
+      assert.equal(second.body.status, 'SUCCEEDED');
+      assert.equal(paymentRepo.payments.length, 1);
+    });
+
+    it('forbids initiating a payment for another patient appointment', async () => {
+      const slotId = '56565656-5656-5656-5656-565656565656';
+      const { app } = setup(slotId);
+      const booked = await book(app, slotId);
+
+      const res = await request(app)
+        .post(`/api/v1/appointments/${booked.body.appointmentId}/payments`)
+        .set('Authorization', `Bearer ${otherPatientToken}`)
+        .send({ provider: 'TELEBIRR' });
+      assert.equal(res.status, 403);
+    });
+
+    it('rejects deposits and allows confirmation when no deposit is required', async () => {
+      const slotId = '78787878-7878-7878-7878-787878787878';
+      const { app, paymentRepo } = setup(slotId);
+      paymentRepo.requirement = { depositRequired: false, amountEtb: 0 };
+      const booked = await book(app, slotId);
+      assert.equal(booked.body.depositRequired, false);
+      const appointmentId = booked.body.appointmentId;
+
+      const initiated = await request(app)
+        .post(`/api/v1/appointments/${appointmentId}/payments`)
+        .set('Authorization', `Bearer ${patientToken}`)
+        .send({ provider: 'TELEBIRR' });
+      assert.equal(initiated.status, 400);
+      assert.equal(initiated.body.code, 'DEPOSIT_NOT_REQUIRED');
+
+      const confirmed = await request(app)
+        .patch(`/api/v1/appointments/${appointmentId}/status`)
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send({ status: 'Confirmed' });
+      assert.equal(confirmed.status, 200);
+    });
+
+    it('returns 404 for a webhook with an unknown provider reference', async () => {
+      const slotId = '90909090-9090-9090-9090-909090909090';
+      const { app } = setup(slotId);
+      const res = await request(app)
+        .post('/api/v1/payments/webhooks/mock')
+        .send({ providerRef: 'mock_unknown', status: 'SUCCEEDED' });
+      assert.equal(res.status, 404);
+      assert.equal(res.body.code, 'PAYMENT_NOT_FOUND');
+    });
   });
 });

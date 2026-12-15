@@ -8,6 +8,7 @@ import { hashSha256 } from '../utils/crypto';
 import { DoctorRepository } from '../repositories/doctor.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
+import type { PaymentRepository } from './payment.service';
 
 /** Default look-back window for the no-show cooldown when a facility sets
  * a threshold without an explicit window (30 days). */
@@ -17,7 +18,8 @@ export class AppointmentService {
   constructor(
     private readonly repo: AppointmentRepository,
     private readonly notificationService?: NotificationService,
-    private readonly doctorRepo?: DoctorRepository
+    private readonly doctorRepo?: DoctorRepository,
+    private readonly paymentRepo?: PaymentRepository
   ) {}
 
   private async notifySafely(input: {
@@ -151,6 +153,17 @@ export class AppointmentService {
         });
       }
     }
+    if (this.paymentRepo) {
+      const requirement = await this.paymentRepo.getDepositRequirement({
+        facilityId: result.appointment.facilityId,
+        doctorId: result.appointment.doctorId,
+      });
+      result.appointment.depositRequired = requirement.depositRequired;
+      result.appointment.depositAmountEtb = requirement.amountEtb;
+      result.appointment.depositPaid = await this.paymentRepo.hasSucceededPayment(
+        result.appointment.appointmentId
+      );
+    }
     return result;
   }
 
@@ -276,11 +289,32 @@ export class AppointmentService {
       );
     }
 
+    if (
+      input.nextStatus === 'Confirmed' &&
+      this.paymentRepo
+    ) {
+      const requirement = await this.paymentRepo.getDepositRequirement({
+        facilityId: existing.facilityId,
+        doctorId: existing.doctorId,
+      });
+      if (requirement.depositRequired && requirement.amountEtb > 0) {
+        const paid = await this.paymentRepo.hasSucceededPayment(
+          existing.appointmentId
+        );
+        if (!paid) {
+          throw new AppError(
+            409,
+            'Consultation deposit must be paid before this appointment can be confirmed',
+            'PAYMENT_REQUIRED'
+          );
+        }
+      }
+    }
+
     const qrTokenHash =
       input.nextStatus === 'Confirmed'
         ? hashSha256(`${existing.referenceCode}:${existing.slotId}`)
         : null;
-
     const updated = await this.repo.updateStatus({
       appointmentId: input.appointmentId,
       status: input.nextStatus,
