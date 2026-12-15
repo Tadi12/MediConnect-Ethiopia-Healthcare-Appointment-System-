@@ -4,8 +4,9 @@ import { runMigrations } from './db/migrate';
 import { pool } from './db/pool';
 import { PostgresAppointmentRepository } from './repositories/appointment.repository';
 import {
-  MockPushProvider,
+  createPushProvider,
   NotificationService,
+  PostgresDeviceTokenStore,
   PostgresNotificationRepository,
 } from './services/notification.service';
 import {
@@ -19,7 +20,13 @@ async function main() {
     console.log(`Applied migrations: ${applied.join(', ')}`);
   }
 
-  const app = createApp();
+  const deviceTokenStore = new PostgresDeviceTokenStore(pool);
+  const pushProvider = createPushProvider({
+    deviceTokens: deviceTokenStore,
+    serviceAccountJson: env.firebaseServiceAccountJson,
+  });
+
+  const app = createApp({ pushProvider, deviceTokenStore });
 
   app.listen(env.port, () => {
     console.log(`MediConnect API listening on http://localhost:${env.port}`);
@@ -31,7 +38,8 @@ async function main() {
       schedulerRepositoryFrom(new PostgresAppointmentRepository(pool)),
       new NotificationService(
         new PostgresNotificationRepository(pool),
-        new MockPushProvider()
+        pushProvider,
+        deviceTokenStore
       ),
       { missedGraceMinutes: env.missedGraceMinutes }
     );

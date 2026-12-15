@@ -28,6 +28,11 @@ const APPOINTMENT_REMINDERS_MIGRATION_PATH = path.join(
   '../src/db/migrations/014_appointment_reminders.sql'
 );
 
+const DEVICE_TOKENS_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/015_device_tokens.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -135,5 +140,18 @@ describe('014_appointment_reminders.sql', () => {
       sql,
       /ADD COLUMN IF NOT EXISTS reminder_2h_sent_at TIMESTAMPTZ/
     );
+  });
+});
+
+describe('015_device_tokens.sql', () => {
+  const sql = fs.readFileSync(DEVICE_TOKENS_MIGRATION_PATH, 'utf8');
+
+  it('adds a nullable device_token column to users', () => {
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS device_token TEXT/);
+  });
+
+  it('indexes registered device tokens', () => {
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_users_device_token/);
+    assert.match(sql, /WHERE device_token IS NOT NULL/);
   });
 });

@@ -21,4 +21,6 @@ export const env = {
   schedulerEnabled: process.env.SCHEDULER_ENABLED !== 'false',
   schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 60_000),
   missedGraceMinutes: Number(process.env.MISSED_GRACE_MINUTES || 30),
+  firebaseServiceAccountJson:
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
 };

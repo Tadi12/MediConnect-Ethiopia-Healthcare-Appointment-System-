@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import swaggerUi from 'swagger-ui-express';
 import { ZodError } from 'zod';
+import { env } from './config/env';
 import { pool } from './db/pool';
 import {
   AppointmentRepository,
@@ -39,9 +40,11 @@ import { DoctorService } from './services/doctor.service';
 import { FacilityApplicationService } from './services/facilityApplication.service';
 import { FacilityService } from './services/facility.service';
 import {
-  MockPushProvider,
+  createPushProvider,
+  DeviceTokenStore,
   NotificationRepository,
   NotificationService,
+  PostgresDeviceTokenStore,
   PostgresNotificationRepository,
   PushProvider,
 } from './services/notification.service';
@@ -91,6 +94,7 @@ export interface AppDependencies {
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
   notificationRepo?: NotificationRepository;
+  deviceTokenStore?: DeviceTokenStore;
   facilityApplicationRepo?: FacilityApplicationRepository;
   pushProvider?: PushProvider;
   reportRepo?: ReportRepository;
@@ -137,10 +141,18 @@ export function createApp(deps?: AppDependencies) {
 
   const notificationRepo =
     deps?.notificationRepo ?? new PostgresNotificationRepository(pool);
-  const pushProvider = deps?.pushProvider ?? new MockPushProvider();
+  const deviceTokenStore =
+    deps?.deviceTokenStore ?? new PostgresDeviceTokenStore(pool);
+  const pushProvider =
+    deps?.pushProvider ??
+    createPushProvider({
+      deviceTokens: deviceTokenStore,
+      serviceAccountJson: env.firebaseServiceAccountJson,
+    });
   const notificationService = new NotificationService(
     notificationRepo,
-    pushProvider
+    pushProvider,
+    deviceTokenStore
   );
   app.use('/api/v1/notifications', createNotificationRouter(notificationService));
 
