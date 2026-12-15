@@ -176,6 +176,15 @@ class InMemorySyncAppointmentRepo implements AppointmentRepository {
   async getFacilityCancelWindowHours(): Promise<number> {
     return 2;
   }
+  async getFacilityNoShowPolicy(): Promise<{
+    threshold: number | null;
+    windowHours: number | null;
+  }> {
+    return { threshold: null, windowHours: null };
+  }
+  async findNoShowCooldownUntil(): Promise<Date | null> {
+    return null;
+  }
 }
 
 class InMemoryReportRepo implements ReportRepository {

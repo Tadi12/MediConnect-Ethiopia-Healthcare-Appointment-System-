@@ -57,7 +57,9 @@ function formatEat(dateUtc: Date): string {
 /**
  * Background job runner (FR-033, FR-051):
  *  - expires stale Pending requests and releases their slots,
- *  - auto-marks Confirmed visits past the grace period as Missed,
+ *  - auto-marks Confirmed visits past the grace period as Missed
+ *    (per-facility `missed_grace_minutes`, falling back to the configured
+ *    global default),
  *  - dispatches 24-hour and 2-hour pre-visit reminders (EN/AM, deduped via
  *    the appointment reminder sent-at columns).
  *

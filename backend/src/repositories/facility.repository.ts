@@ -23,6 +23,9 @@ export interface FacilityRecord {
   services?: string | null;
   approvalPolicy: ApprovalPolicy;
   cancelWindowHours: number;
+  missedGraceMinutes: number | null;
+  noShowCooldownThreshold: number | null;
+  noShowCooldownWindowHours: number | null;
   verificationStatus: VerificationStatus;
   averageRating: number;
   isActive: boolean;
@@ -93,6 +96,9 @@ export interface FacilityRepository {
     services?: string;
     approvalPolicy?: ApprovalPolicy;
     cancelWindowHours?: number;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
   }): Promise<FacilityRecord>;
   listAllFacilities?(): Promise<FacilityRecord[]>;
   getFacilityAdminOverview?(facilityId: string): Promise<FacilityAdminOverview | null>;
@@ -113,6 +119,9 @@ export interface FacilityRepository {
       about?: string | null;
       email?: string | null;
       services?: string | null;
+      missedGraceMinutes?: number | null;
+      noShowCooldownThreshold?: number | null;
+      noShowCooldownWindowHours?: number | null;
     }
   ): Promise<FacilityRecord | null>;
   setFacilityActive?(facilityId: string, isActive: boolean): Promise<FacilityRecord | null>;
@@ -135,6 +144,9 @@ export interface FacilityRepository {
     email?: string;
     services?: string;
     departments?: Array<{ name: string }>;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -212,6 +224,18 @@ export class PostgresFacilityRepository implements FacilityRepository {
       services: row.services ? String(row.services) : null,
       approvalPolicy: row.approval_policy as ApprovalPolicy,
       cancelWindowHours: Number(row.cancel_window_hours),
+      missedGraceMinutes:
+        row.missed_grace_minutes == null
+          ? null
+          : Number(row.missed_grace_minutes),
+      noShowCooldownThreshold:
+        row.no_show_cooldown_threshold == null
+          ? null
+          : Number(row.no_show_cooldown_threshold),
+      noShowCooldownWindowHours:
+        row.no_show_cooldown_window_hours == null
+          ? null
+          : Number(row.no_show_cooldown_window_hours),
       verificationStatus: row.verification_status as VerificationStatus,
       averageRating: Number(row.average_rating),
       isActive: Boolean(row.is_active),
@@ -391,13 +415,17 @@ export class PostgresFacilityRepository implements FacilityRepository {
     services?: string;
     approvalPolicy?: ApprovalPolicy;
     cancelWindowHours?: number;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
   }): Promise<FacilityRecord> {
     const res = await this.pool.query(
       `INSERT INTO healthcare_facilities (
         name, facility_type, region, city, sub_city, address,
         latitude, longitude, phone, operating_hours, logo_url, cover_image_url,
-        about, email, services, approval_policy, cancel_window_hours
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        about, email, services, approval_policy, cancel_window_hours,
+        missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
       RETURNING *`,
       [
         input.name,
@@ -417,6 +445,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
         input.services || null,
         input.approvalPolicy || 'MANUAL',
         input.cancelWindowHours ?? 2,
+        input.missedGraceMinutes ?? null,
+        input.noShowCooldownThreshold ?? null,
+        input.noShowCooldownWindowHours ?? null,
       ]
     );
     return this.mapFacility(res.rows[0]);
@@ -592,6 +623,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
       about?: string | null;
       email?: string | null;
       services?: string | null;
+      missedGraceMinutes?: number | null;
+      noShowCooldownThreshold?: number | null;
+      noShowCooldownWindowHours?: number | null;
     }
   ): Promise<FacilityRecord | null> {
     const res = await this.pool.query(
@@ -609,6 +643,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
            email = CASE WHEN $20::boolean THEN $12::text ELSE email END,
            services = CASE WHEN $21::boolean THEN $13::text ELSE services END,
            cover_image_url = CASE WHEN $22::boolean THEN $14::text ELSE cover_image_url END,
+           missed_grace_minutes = CASE WHEN $23::boolean THEN $24::int ELSE missed_grace_minutes END,
+           no_show_cooldown_threshold = CASE WHEN $25::boolean THEN $26::int ELSE no_show_cooldown_threshold END,
+           no_show_cooldown_window_hours = CASE WHEN $27::boolean THEN $28::int ELSE no_show_cooldown_window_hours END,
            updated_at = NOW()
        WHERE facility_id = $1 AND deleted_at IS NULL
        RETURNING *`,
@@ -635,6 +672,12 @@ export class PostgresFacilityRepository implements FacilityRepository {
         patch.email !== undefined,
         patch.services !== undefined,
         patch.coverImageUrl !== undefined,
+        patch.missedGraceMinutes !== undefined,
+        patch.missedGraceMinutes ?? null,
+        patch.noShowCooldownThreshold !== undefined,
+        patch.noShowCooldownThreshold ?? null,
+        patch.noShowCooldownWindowHours !== undefined,
+        patch.noShowCooldownWindowHours ?? null,
       ]
     );
     return res.rowCount ? this.mapFacility(res.rows[0]) : null;
@@ -673,6 +716,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
     email?: string;
     services?: string;
     departments?: Array<{ name: string }>;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -689,8 +735,8 @@ export class PostgresFacilityRepository implements FacilityRepository {
         `INSERT INTO healthcare_facilities (
           verified_by, name, name_am, efda_license_number, facility_type, region, city, sub_city, address,
           latitude, longitude, phone, operating_hours, logo_url, cover_image_url, about, email, services,
-          approval_policy, verification_status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'MANUAL', 'VERIFIED')
+          approval_policy, verification_status, missed_grace_minutes, no_show_cooldown_threshold, no_show_cooldown_window_hours
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'MANUAL', 'VERIFIED', $19, $20, $21)
         RETURNING *`,
         [
           input.verifiedBy ?? null,
@@ -711,6 +757,9 @@ export class PostgresFacilityRepository implements FacilityRepository {
           input.about ?? null,
           input.email ?? null,
           input.services ?? null,
+          input.missedGraceMinutes ?? null,
+          input.noShowCooldownThreshold ?? null,
+          input.noShowCooldownWindowHours ?? null,
         ]
       );
       const facility = this.mapFacility(facRes.rows[0]);

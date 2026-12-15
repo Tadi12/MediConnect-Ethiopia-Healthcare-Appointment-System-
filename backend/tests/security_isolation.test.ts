@@ -286,6 +286,12 @@ class IsolationAppointmentRepo implements AppointmentRepository {
   async getFacilityCancelWindowHours() {
     return 2;
   }
+  async getFacilityNoShowPolicy() {
+    return { threshold: null, windowHours: null };
+  }
+  async findNoShowCooldownUntil() {
+    return null;
+  }
 }
 
 describe('Security & Data Isolation Rules (12 Scenarios)', () => {

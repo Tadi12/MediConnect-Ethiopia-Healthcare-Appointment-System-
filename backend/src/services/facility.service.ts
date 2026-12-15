@@ -37,6 +37,9 @@ export class FacilityService {
     operatingHours?: string;
     approvalPolicy?: ApprovalPolicy;
     cancelWindowHours?: number;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
   }) {
     return this.repo.createFacility(input);
   }
@@ -174,6 +177,9 @@ export class FacilityService {
     email?: string;
     services?: string;
     departments?: Array<{ name: string }>;
+    missedGraceMinutes?: number | null;
+    noShowCooldownThreshold?: number | null;
+    noShowCooldownWindowHours?: number | null;
     verifiedBy?: string;
     admin?: {
       fullName: string;
@@ -230,6 +236,9 @@ export class FacilityService {
       about?: string | null;
       email?: string | null;
       services?: string | null;
+      missedGraceMinutes?: number | null;
+      noShowCooldownThreshold?: number | null;
+      noShowCooldownWindowHours?: number | null;
     },
     actor: { userId: string; role: string }
   ) {

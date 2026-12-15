@@ -42,6 +42,9 @@ const createFacilitySchema = z.object({
   departments: z.array(z.object({ name: z.string().min(2).max(150) })).max(30).optional(),
   approvalPolicy: z.enum(['MANUAL', 'AUTO_CONFIRM']).optional(),
   cancelWindowHours: z.number().int().min(0).max(168).optional(),
+  missedGraceMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  noShowCooldownThreshold: z.number().int().min(1).max(100).nullable().optional(),
+  noShowCooldownWindowHours: z.number().int().min(1).max(8760).nullable().optional(),
   admin: z
     .object({
       fullName: z.string().min(2).max(150),
@@ -67,6 +70,9 @@ const updateFacilitySchema = z.object({
   about: z.string().max(3000).nullable().optional(),
   email: z.string().email().nullable().optional(),
   services: z.string().max(2000).nullable().optional(),
+  missedGraceMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  noShowCooldownThreshold: z.number().int().min(1).max(100).nullable().optional(),
+  noShowCooldownWindowHours: z.number().int().min(1).max(8760).nullable().optional(),
 });
 
 const activeSchema = z.object({

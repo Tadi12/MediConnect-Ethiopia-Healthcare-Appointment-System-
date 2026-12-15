@@ -33,6 +33,9 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
   public reviews: ReviewRecord[] = [];
   public rescheduleRequests: PendingRescheduleRequest[] = [];
   public cancelWindowHours = 2;
+  public noShowPolicy: { threshold: number | null; windowHours: number | null } =
+    { threshold: null, windowHours: null };
+  public missedSlotStarts: Date[] = [];
 
   async findById(appointmentId: string): Promise<AppointmentRecord | null> {
     return (
@@ -289,6 +292,26 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
   async getFacilityCancelWindowHours(): Promise<number> {
     return this.cancelWindowHours;
   }
+
+  async getFacilityNoShowPolicy() {
+    return this.noShowPolicy;
+  }
+
+  async findNoShowCooldownUntil(input: {
+    patientId: string;
+    facilityId: string;
+    windowHours: number;
+    threshold: number;
+  }): Promise<Date | null> {
+    const now = Date.now();
+    const relevant = this.missedSlotStarts
+      .filter((d) => d.getTime() >= now - input.windowHours * 3600_000)
+      .sort((a, b) => b.getTime() - a.getTime());
+    if (relevant.length < input.threshold) return null;
+    return new Date(
+      relevant[input.threshold - 1].getTime() + input.windowHours * 3600_000
+    );
+  }
 }
 
 class FakeNotificationRepo implements NotificationRepository {
@@ -515,6 +538,103 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       .send({ newSlotId: slotSoon });
     assert.equal(resched.status, 400);
     assert.equal(resched.body.code, 'RESCHEDULE_WINDOW_PASSED');
+  });
+
+  describe('no-show booking cooldown (OQ-03)', () => {
+    const DAY_MS = 24 * 3600_000;
+
+    function seedAvailableSlot(repo: InMemoryAppointmentRepository, slotId: string) {
+      const start = new Date(Date.now() + 48 * 3600_000);
+      repo.slots.set(slotId, {
+        slotId,
+        doctorId,
+        facilityId,
+        approvalPolicy: 'MANUAL',
+        slotStartUtc: start,
+        slotEndUtc: new Date(start.getTime() + 30 * 60_000),
+        status: 'AVAILABLE',
+      });
+    }
+
+    async function book(app: ReturnType<typeof createApp>, slotId: string) {
+      return request(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${patientToken}`)
+        .send({
+          doctorId,
+          facilityId,
+          slotId,
+          idempotencyKey: crypto.randomUUID(),
+          visitType: 'INITIAL',
+          reasonForVisit: 'Checkup',
+        });
+    }
+
+    it('blocks booking with 403 NO_SHOW_COOLDOWN once the threshold is met', async () => {
+      const repo = new InMemoryAppointmentRepository();
+      repo.noShowPolicy = { threshold: 2, windowHours: 720 };
+      repo.missedSlotStarts = [
+        new Date(Date.now() - 10 * DAY_MS),
+        new Date(Date.now() - 1 * DAY_MS),
+      ];
+      const slotId = '77777777-7777-7777-7777-777777777771';
+      seedAvailableSlot(repo, slotId);
+      const app = createApp({ appointmentRepo: repo });
+
+      const res = await book(app, slotId);
+
+      assert.equal(res.status, 403);
+      assert.equal(res.body.code, 'NO_SHOW_COOLDOWN');
+      assert.match(res.body.error, /temporarily restricted/);
+      assert.match(res.body.error, /book again after \d{4}-\d{2}-\d{2}T/);
+      assert.equal(repo.appointments.length, 0);
+      assert.equal(repo.slots.get(slotId)?.status, 'AVAILABLE');
+    });
+
+    it('allows booking below the threshold', async () => {
+      const repo = new InMemoryAppointmentRepository();
+      repo.noShowPolicy = { threshold: 3, windowHours: 720 };
+      repo.missedSlotStarts = [
+        new Date(Date.now() - 10 * DAY_MS),
+        new Date(Date.now() - 1 * DAY_MS),
+      ];
+      const slotId = '77777777-7777-7777-7777-777777777772';
+      seedAvailableSlot(repo, slotId);
+      const app = createApp({ appointmentRepo: repo });
+
+      const res = await book(app, slotId);
+      assert.equal(res.status, 201);
+    });
+
+    it('stays informational (no block) when the facility has no threshold', async () => {
+      const repo = new InMemoryAppointmentRepository();
+      repo.noShowPolicy = { threshold: null, windowHours: null };
+      repo.missedSlotStarts = Array.from(
+        { length: 9 },
+        (_, i) => new Date(Date.now() - (i + 1) * DAY_MS)
+      );
+      const slotId = '77777777-7777-7777-7777-777777777773';
+      seedAvailableSlot(repo, slotId);
+      const app = createApp({ appointmentRepo: repo });
+
+      const res = await book(app, slotId);
+      assert.equal(res.status, 201);
+    });
+
+    it('allows booking again once misses fall outside the window', async () => {
+      const repo = new InMemoryAppointmentRepository();
+      repo.noShowPolicy = { threshold: 2, windowHours: 720 };
+      repo.missedSlotStarts = [
+        new Date(Date.now() - 40 * DAY_MS),
+        new Date(Date.now() - 35 * DAY_MS),
+      ];
+      const slotId = '77777777-7777-7777-7777-777777777774';
+      seedAvailableSlot(repo, slotId);
+      const app = createApp({ appointmentRepo: repo });
+
+      const res = await book(app, slotId);
+      assert.equal(res.status, 201);
+    });
   });
 
   it('patient creates a pending reschedule request and the doctor is notified', async () => {

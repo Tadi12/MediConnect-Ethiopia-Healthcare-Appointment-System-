@@ -9,6 +9,10 @@ import { DoctorRepository } from '../repositories/doctor.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 
+/** Default look-back window for the no-show cooldown when a facility sets
+ * a threshold without an explicit window (30 days). */
+export const DEFAULT_NO_SHOW_COOLDOWN_WINDOW_HOURS = 720;
+
 export class AppointmentService {
   constructor(
     private readonly repo: AppointmentRepository,
@@ -53,6 +57,30 @@ export class AppointmentService {
   }) {
     const patientId =
       (await this.repo.findPatientIdByUserId(input.userId)) ?? input.userId;
+
+    // OQ-03: repeat no-shows can trigger a temporary booking cooldown at
+    // this facility (opt-in via noShowCooldownThreshold; NULL disables).
+    const noShowPolicy = await this.repo.getFacilityNoShowPolicy(
+      input.facilityId
+    );
+    if (noShowPolicy.threshold != null) {
+      const windowHours =
+        noShowPolicy.windowHours ??
+        DEFAULT_NO_SHOW_COOLDOWN_WINDOW_HOURS;
+      const cooldownUntil = await this.repo.findNoShowCooldownUntil({
+        patientId,
+        facilityId: input.facilityId,
+        windowHours,
+        threshold: noShowPolicy.threshold,
+      });
+      if (cooldownUntil) {
+        throw new AppError(
+          403,
+          `Booking is temporarily restricted due to missed appointments. You can book again after ${cooldownUntil.toISOString()}`,
+          'NO_SHOW_COOLDOWN'
+        );
+      }
+    }
 
     let result: { appointment: Awaited<ReturnType<AppointmentRepository['bookAtomically']>>['appointment']; deduplicated: boolean };
     try {

@@ -33,6 +33,11 @@ const DEVICE_TOKENS_MIGRATION_PATH = path.join(
   '../src/db/migrations/015_device_tokens.sql'
 );
 
+const FACILITY_NO_SHOW_POLICY_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/016_facility_no_show_policy.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -153,5 +158,27 @@ describe('015_device_tokens.sql', () => {
   it('indexes registered device tokens', () => {
     assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_users_device_token/);
     assert.match(sql, /WHERE device_token IS NOT NULL/);
+  });
+});
+
+describe('016_facility_no_show_policy.sql', () => {
+  const sql = fs.readFileSync(FACILITY_NO_SHOW_POLICY_MIGRATION_PATH, 'utf8');
+
+  it('adds per-facility missed grace with bounds', () => {
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS missed_grace_minutes INTEGER/);
+    assert.match(sql, /missed_grace_minutes <= 1440/);
+  });
+
+  it('adds opt-in no-show cooldown threshold and window', () => {
+    assert.match(
+      sql,
+      /ADD COLUMN IF NOT EXISTS no_show_cooldown_threshold INTEGER/
+    );
+    assert.match(
+      sql,
+      /ADD COLUMN IF NOT EXISTS no_show_cooldown_window_hours INTEGER/
+    );
+    assert.match(sql, /no_show_cooldown_threshold >= 1/);
+    assert.match(sql, /no_show_cooldown_window_hours <= 8760/);
   });
 });

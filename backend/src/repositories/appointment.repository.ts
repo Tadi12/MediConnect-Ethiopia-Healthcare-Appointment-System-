@@ -197,6 +197,16 @@ export interface AppointmentRepository {
     comment?: string;
   }): Promise<ReviewRecord>;
   getFacilityCancelWindowHours(facilityId: string): Promise<number>;
+  getFacilityNoShowPolicy(facilityId: string): Promise<{
+    threshold: number | null;
+    windowHours: number | null;
+  }>;
+  findNoShowCooldownUntil(input: {
+    patientId: string;
+    facilityId: string;
+    windowHours: number;
+    threshold: number;
+  }): Promise<Date | null>;
   createRescheduleRequest(input: {
     appointmentId: string;
     oldSlotId: string;
@@ -886,6 +896,57 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     return res.rowCount ? Number(res.rows[0].cancel_window_hours) : 2;
   }
 
+  async getFacilityNoShowPolicy(facilityId: string): Promise<{
+    threshold: number | null;
+    windowHours: number | null;
+  }> {
+    const res = await this.pool.query<{
+      no_show_cooldown_threshold: number | null;
+      no_show_cooldown_window_hours: number | null;
+    }>(
+      `SELECT no_show_cooldown_threshold, no_show_cooldown_window_hours
+       FROM healthcare_facilities WHERE facility_id = $1 LIMIT 1`,
+      [facilityId]
+    );
+    const row = res.rows[0];
+    return {
+      threshold: row?.no_show_cooldown_threshold ?? null,
+      windowHours: row?.no_show_cooldown_window_hours ?? null,
+    };
+  }
+
+  async findNoShowCooldownUntil(input: {
+    patientId: string;
+    facilityId: string;
+    windowHours: number;
+    threshold: number;
+  }): Promise<Date | null> {
+    const res = await this.pool.query<{ slot_start_utc: string }>(
+      `SELECT s.slot_start_utc
+       FROM appointments a
+       JOIN appointment_slots s ON s.slot_id = a.slot_id
+       WHERE a.patient_id = $1
+         AND a.facility_id = $2
+         AND a.status = 'Missed'
+         AND s.slot_start_utc >= NOW() - ($3 || ' hours')::interval
+       ORDER BY s.slot_start_utc DESC
+       LIMIT $4`,
+      [
+        input.patientId,
+        input.facilityId,
+        String(Math.trunc(input.windowHours)),
+        Math.trunc(input.threshold),
+      ]
+    );
+    if (res.rows.length < input.threshold) return null;
+    const oldestBlocking = new Date(
+      String(res.rows[res.rows.length - 1].slot_start_utc)
+    );
+    return new Date(
+      oldestBlocking.getTime() + input.windowHours * 3600_000
+    );
+  }
+
   async findDoctorUserIdByDoctorId(doctorId: string): Promise<string | null> {
     const res = await this.pool.query<{ user_id: string }>(
       `SELECT user_id FROM doctors WHERE doctor_id = $1 LIMIT 1`,
@@ -1149,14 +1210,19 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const res = await client.query<{ appointment_id: string }>(
+      const res = await client.query<{
+        appointment_id: string;
+        grace_minutes: number;
+      }>(
         `UPDATE appointments a
          SET status = 'Missed', updated_at = NOW()
          FROM appointment_slots s
+         JOIN healthcare_facilities f ON f.facility_id = a.facility_id
          WHERE a.slot_id = s.slot_id
            AND a.status = 'Confirmed'
-           AND s.slot_start_utc < NOW() - ($1 || ' minutes')::interval
-         RETURNING a.appointment_id`,
+           AND s.slot_start_utc < NOW() - (COALESCE(f.missed_grace_minutes, $1) || ' minutes')::interval
+         RETURNING a.appointment_id,
+                   COALESCE(f.missed_grace_minutes, $1)::int AS grace_minutes`,
         [String(Math.trunc(graceMinutes))]
       );
       for (const row of res.rows) {
@@ -1165,7 +1231,10 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
            VALUES (NULL, 'APPOINTMENT_MISSED_AUTO', 'APPOINTMENT', $1, $2)`,
           [
             row.appointment_id,
-            JSON.stringify({ status: 'Missed', graceMinutes }),
+            JSON.stringify({
+              status: 'Missed',
+              graceMinutes: Number(row.grace_minutes),
+            }),
           ]
         );
       }
