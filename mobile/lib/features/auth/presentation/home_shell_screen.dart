@@ -23,7 +23,6 @@ import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
 import '../../booking/presentation/staff_approvals_screen.dart';
-import '../../booking/presentation/reschedule_requests_screen.dart';
 import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_bloc.dart';
@@ -549,8 +548,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             bookingApi: _bookingApi,
             doctorApi: _doctorMgmtApi,
-            onOpenRequests: () => setState(() => _selectedIndex = 1),
-            onOpenSchedule: () => setState(() => _selectedIndex = 3),
+          onOpenRequests: () => setState(() => _selectedIndex = 1),
+          onOpenSchedule: () => setState(() => _selectedIndex = 3),
+          onOpenRescheduleRequests: () => setState(() => _selectedIndex = 0),
           ),
         ),
         (
@@ -584,16 +584,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             api: _scheduleApi,
             bookingApi: _bookingApi,
             managementApi: _doctorMgmtApi,
-          ),
-        ),
-        (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            label: 'Reschedule Requests',
-          ),
-          build: () => RescheduleRequestsScreen(
-            accessToken: widget.session.accessToken,
-            api: _bookingApi,
           ),
         ),
       ] else if (role == UserRole.facilityAdmin) ...[

@@ -14,8 +14,9 @@ class DoctorDashboardScreen extends StatefulWidget {
     required this.accessToken,
     required this.bookingApi,
     required this.doctorApi,
-    required this.onOpenRequests,
-    required this.onOpenSchedule,
+        required this.onOpenRequests,
+        required this.onOpenSchedule,
+        required this.onOpenRescheduleRequests,
   });
 
   final String accessToken;
@@ -23,6 +24,7 @@ class DoctorDashboardScreen extends StatefulWidget {
   final DoctorManagementGateway doctorApi;
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenSchedule;
+  final VoidCallback onOpenRescheduleRequests;
 
   @override
   State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
@@ -32,6 +34,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   DoctorProfileDetail? _profile;
   List<AppointmentItem> _requests = const [];
   List<AppointmentItem> _appointments = const [];
+  List<RescheduleRequestItem> _rescheduleRequests = const [];
   bool _loading = true;
   bool _failed = false;
   String? _actionMessage;
@@ -52,12 +55,16 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         widget.doctorApi.getMyProfile(accessToken: widget.accessToken),
         widget.bookingApi.getDoctorQueue(accessToken: widget.accessToken),
         widget.bookingApi.getMyAppointments(accessToken: widget.accessToken),
+        widget.bookingApi.listPendingRescheduleRequestsForDoctor(
+          accessToken: widget.accessToken,
+        ),
       ]);
       if (!mounted) return;
       setState(() {
         _profile = values[0] as DoctorProfileDetail;
         _requests = values[1] as List<AppointmentItem>;
         _appointments = values[2] as List<AppointmentItem>;
+        _rescheduleRequests = values[3] as List<RescheduleRequestItem>;
         _loading = false;
       });
     } catch (_) {
@@ -129,6 +136,67 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       );
       if (!mounted) return;
       setState(() => _actionMessage = 'Request ${status.toLowerCase()}.');
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _actionMessage = errorMessageOf(error));
+    }
+  }
+
+  Future<void> _setRescheduleRequestStatus(
+    RescheduleRequestItem item,
+    String status,
+  ) async {
+    String? reason;
+    if (status == 'Rejected') {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reject reschedule request?'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Reason for rejection',
+              hintText: 'Tell the patient why this cannot be accepted',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Reject request'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (reason == null || reason.isEmpty) return;
+    }
+
+    try {
+      if (status == 'Approved') {
+        await widget.bookingApi.approveRescheduleRequest(
+          accessToken: widget.accessToken,
+          requestId: item.requestId,
+        );
+      } else {
+        await widget.bookingApi.rejectRescheduleRequest(
+          accessToken: widget.accessToken,
+          requestId: item.requestId,
+          rejectionReason: reason!,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _actionMessage = 'Reschedule request ${status.toLowerCase()}.');
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -324,6 +392,32 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 ],
               ),
             ),
+          const SizedBox(height: Space.s24),
+          _SectionHeading(
+            title: 'Reschedule Requests',
+            actionLabel: 'Review all (${_rescheduleRequests.length})',
+            onAction: widget.onOpenRescheduleRequests,
+          ),
+          const SizedBox(height: Space.s12),
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (_rescheduleRequests.isEmpty)
+            const StitchEmptyState(
+              icon: Icons.schedule_outlined,
+              title: 'No pending reschedule requests',
+              subtitle: "Patients' reschedule requests will appear here.",
+            )
+          else
+            ..._rescheduleRequests.map(
+              (item) => _RescheduleRequestCard(
+                item: item,
+                onApprove: () => _setRescheduleRequestStatus(
+                  item,
+                  'Approved',
+                ),
+                onReject: () => _setRescheduleRequestStatus(item, 'Rejected'),
+              ),
+            ),
         ],
       ),
     );
@@ -461,7 +555,7 @@ class _RequestCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+            ),
         ],
       ),
     );
@@ -502,6 +596,100 @@ class _ScheduleRow extends StatelessWidget {
   }
 }
 
+class _RescheduleRequestCard extends StatelessWidget {
+  const _RescheduleRequestCard({
+    required this.item,
+    required this.onApprove,
+    required this.onReject,
+  });
+  final RescheduleRequestItem item;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return StitchCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              StitchAvatar(
+                name: item.patientName ?? 'Patient',
+                size: 42,
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.patientName ?? 'Patient',
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      '${_formatDate(item.newSlotStartUtc)} · '
+                      '${_formatTimeOfDay(item.newSlotStartUtc)}–'
+                      '${_formatTimeOfDay(item.newSlotEndUtc)}',
+                      style: text.bodySmall?.copyWith(color: colors.text2),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      'Reference: ${item.referenceCode}',
+                      style: text.labelSmall?.copyWith(color: colors.text2),
+                    ),
+                  ],
+                ),
+              ),
+              const StitchStatusBadge(
+                label: 'Pending',
+                tone: StitchBadgeTone.warning,
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: onApprove,
+                  child: const Text('Approve'),
+                ),
+              ),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onReject,
+                  child: const Text('Reject'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDate(DateTime utc) {
+  final eat = toEatTime(utc);
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[eat.month - 1]} ${eat.day}, ${eat.year}';
+}
+
+String _formatTimeOfDay(DateTime utc) {
+  final eat = toEatTime(utc);
+  final hour = eat.hour;
+  final suffix = hour >= 12 ? 'PM' : 'AM';
+  final shown = hour % 12 == 0 ? 12 : hour % 12;
+  return '$shown:${eat.minute.toString().padLeft(2, '0')} $suffix';
+}
+
 String _formatTime(String raw) {
   final parts = raw.split(':');
   if (parts.length < 2) return raw;
@@ -509,3 +697,5 @@ String _formatTime(String raw) {
   if (hour == null) return raw;
   return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
 }
+
+
