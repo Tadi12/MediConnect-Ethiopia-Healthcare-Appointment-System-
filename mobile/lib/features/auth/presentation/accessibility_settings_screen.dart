@@ -42,7 +42,6 @@ class AccessibilitySettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cubit = context.read<AppSettingsCubit>();
     final settings = context.watch<AppSettingsCubit>().state;
-    final s = AppStrings(settings.language);
     final scaleLabel = _scaleLabel(settings.textScale);
     final contrastLabel = _contrastLabel(settings.contrastMode);
 
@@ -62,12 +61,44 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               label: settings.language == AppLanguage.en
                   ? 'Switch language to Amharic'
                   : 'Switch language to English',
-              child: TextButton(
-                onPressed: cubit.toggleLanguage,
-                child: Text(
-                  s.isAm ? 'EN' : 'አማ',
-                  style: TextStyle(color: colors.text1),
-                ),
+              child: DropdownButton<AppLanguage>(
+                isDense: true,
+                value: settings.language,
+                items: [
+                  DropdownMenuItem(
+                    value: AppLanguage.en,
+                    child: Text(
+                      'EN',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: AppLanguage.am,
+                    child: Text(
+                      'አማ',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: AppLanguage.om,
+                    child: Text(
+                      'ኦሮ',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: AppLanguage.ti,
+                    child: Text(
+                      'ትግ',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    context.read<AppSettingsCubit>().setLanguage(value);
+                  }
+                },
               ),
             ),
           ),

@@ -63,13 +63,45 @@ class SettingsScreen extends StatelessWidget {
                     leading: const Icon(Icons.translate_outlined),
                     title: Text(s.languageLabel),
                     subtitle: const Text('Applied throughout the app'),
-                    trailing: TextButton(
-                      onPressed: cubit.toggleLanguage,
-                      child: Text(
-                        s.isAm ? 'EN' : 'አማ',
-                        style: TextStyle(color: c.text1),
+                    trailing: DropdownButton<AppLanguage>(
+                        isDense: true,
+                        value: cubit.state.language,
+                        items: [
+                          DropdownMenuItem(
+                            value: AppLanguage.en,
+                            child: Text(
+                              'EN',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: AppLanguage.am,
+                            child: Text(
+                              'አማ',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: AppLanguage.om,
+                            child: Text(
+                              'ኦሮ',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: AppLanguage.ti,
+                            child: Text(
+                              'ትግ',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            cubit.setLanguage(value);
+                          }
+                        },
                       ),
-                    ),
                     onTap: cubit.toggleLanguage,
                   ),
                   const Divider(height: 1),

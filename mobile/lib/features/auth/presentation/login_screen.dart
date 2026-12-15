@@ -172,14 +172,46 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: Space.s8),
                             const MediConnectThemeToggle(),
                             const SizedBox(width: Space.s4),
-                            TextButton(
-                              onPressed: () => context
-                                  .read<AppSettingsCubit>()
-                                  .toggleLanguage(),
-                              child: Text(
-                                s.isAm ? 'EN' : 'አማ',
-                                style: t.labelLarge?.copyWith(color: c.text1),
-                              ),
+                            DropdownButton<AppLanguage>(
+                              isDense: true,
+                              value: s.lang,
+                              items: [
+                                DropdownMenuItem(
+                                  value: AppLanguage.en,
+                                  child: Text(
+                                    'EN',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: AppLanguage.am,
+                                  child: Text(
+                                    'አማ',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: AppLanguage.om,
+                                  child: Text(
+                                    'ኦሮ',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: AppLanguage.ti,
+                                  child: Text(
+                                    'ትግ',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  context
+                                      .read<AppSettingsCubit>()
+                                      .setLanguage(value);
+                                }
+                              },
                             ),
                           ],
                         ),

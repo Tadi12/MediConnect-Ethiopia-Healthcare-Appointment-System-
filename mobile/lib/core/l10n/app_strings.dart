@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-enum AppLanguage { en, am }
+enum AppLanguage { en, am, om, ti }
 
 enum CalendarPreference { gc, ec }
 
@@ -116,12 +116,18 @@ class AppSettingsCubit extends Cubit<AppSettingsState> {
   void toggleLanguage() {
     _commit(
       state.copyWith(
-        language: state.language == AppLanguage.en
-            ? AppLanguage.am
-            : AppLanguage.en,
+        language: switch (state.language) {
+          AppLanguage.en => AppLanguage.am,
+          AppLanguage.am => AppLanguage.om,
+          AppLanguage.om => AppLanguage.ti,
+          AppLanguage.ti => AppLanguage.en,
+        },
       ),
     );
   }
+
+  void setLanguage(AppLanguage language) =>
+      _commit(state.copyWith(language: language));
 
   void toggleCalendar() {
     _commit(
@@ -195,52 +201,185 @@ class AppStrings {
   final AppLanguage lang;
 
   bool get isAm => lang == AppLanguage.am;
+  bool get isOm => lang == AppLanguage.om;
+  bool get isTi => lang == AppLanguage.ti;
 
-  String get appTitle => isAm ? 'ሜዲኮኔክት ኢትዮጵያ' : 'MediConnect Ethiopia';
-  String get signIn => isAm ? 'ግባ' : 'Sign in';
-  String get signOut => isAm ? 'ውጣ' : 'Sign out';
-  String get register => isAm ? 'ተመዝገብ' : 'Create account';
-  String get emailOrPhoneLabel =>
-      isAm ? 'ኢሜይል ወይም ስልክ ቁጥር' : 'Email or phone number';
-  String get emailLabel => isAm ? 'ኢሜይል (ለመግቢያ እና ኮድ)' : 'Email address';
-  String get phoneLabel => isAm ? 'ስልክ' : 'Phone';
-  String get fullNameLabel => isAm ? 'ሙሉ ስም' : 'Full name';
-  String get passwordLabel => isAm ? 'የይለፍ ቃል' : 'Password';
-  String get verifyEmailTitle => isAm ? 'ኢሜይልዎን ያረጋግጡ' : 'Verify your email';
-  String get otpCodeLabel => isAm ? 'ባለ 6 አሃዝ ኮድ' : '6-digit verification code';
-  String get verifyButton => isAm ? 'አረጋግጥ' : 'Verify';
-  String get resendOtp => isAm ? 'ኮድ ዳግም ላክ' : 'Resend code';
-  String get forgotPassword => isAm ? 'የይለፍ ቃል ረሱ?' : 'Forgot password?';
-  String get noAccount =>
-      isAm ? 'መለያ የለዎትም? ይመዝገቡ' : 'New here? Create an account';
-  String get haveAccount =>
-      isAm ? 'መለያ አለዎት? ይግቡ' : 'Already have an account? Sign in';
-  String get homeTab => isAm ? 'መነሻ' : 'Home';
-  String get bookingsTab => isAm ? 'ቀጠሮዎች' : 'Bookings';
-  String get profileTab => isAm ? 'መገለጫ' : 'Profile';
-  String get calendarLabel => isAm ? 'የቀን አቆጣጠር' : 'Calendar';
-  String get languageLabel => isAm ? 'ቋንቋ' : 'Language';
-  String get themeLabel => isAm ? 'ገጽታ' : 'Appearance';
-  String get otpSentHint => isAm
-      ? 'የማረጋገጫ ኮድ በኢሜይል ተልኳል።'
-      : 'Enter the 6-digit code sent to your email via Brevo.';
+  String get appTitle => switch (lang) {
+        AppLanguage.am => 'ሜዲኮኔክት ኢትዮጵያ',
+        AppLanguage.om => 'MediConnect Itoophiyaa',
+        AppLanguage.ti => 'MediConnect ኢትዮጵያ',
+        _ => 'MediConnect Ethiopia',
+      };
+  String get signIn => switch (lang) {
+        AppLanguage.am => 'ግባ',
+        AppLanguage.om => 'Isaan bulchi',
+        AppLanguage.ti => 'ግብረሳ',
+        _ => 'Sign in',
+      };
+  String get signOut => switch (lang) {
+        AppLanguage.am => 'ውጣ',
+        AppLanguage.om => 'Bulchi',
+        AppLanguage.ti => 'ውግነት',
+        _ => 'Sign out',
+      };
+  String get register => switch (lang) {
+        AppLanguage.am => 'ተመዝገብ',
+        AppLanguage.om => 'Barruudha',
+        AppLanguage.ti => 'ምክንያት',
+        _ => 'Create account',
+      };
+  String get emailOrPhoneLabel => switch (lang) {
+        AppLanguage.am => 'ኢሜይል ወይም ስልክ ቁጥር',
+        AppLanguage.om => 'Imeelioo fi baalkee qoodaa',
+        AppLanguage.ti => 'ኢሜይል ወይም ስልክ ቁጥር',
+        _ => 'Email or phone number',
+      };
+  String get emailLabel => switch (lang) {
+        AppLanguage.am => 'ኢሜይል (ለመግቢያ እና ኮድ)',
+        AppLanguage.om => 'Imeelioo (barbaachisaa fi kodii)',
+        AppLanguage.ti => 'ኢሜይል (ለመግቢያ እና ኮድ)',
+        _ => 'Email address',
+      };
+  String get phoneLabel => switch (lang) {
+        AppLanguage.am => 'ስልክ',
+        AppLanguage.om => 'Baalkee',
+        AppLanguage.ti => 'ስልክ',
+        _ => 'Phone',
+      };
+  String get fullNameLabel => switch (lang) {
+        AppLanguage.am => 'ሙሉ ስም',
+        AppLanguage.om => 'Magala guutu',
+        AppLanguage.ti => 'ስም ንገረም',
+        _ => 'Full name',
+      };
+  String get passwordLabel => switch (lang) {
+        AppLanguage.am => 'የይለፍ ቃል',
+        AppLanguage.om => 'Bulluu kan akka jiran',
+        AppLanguage.ti => 'የይለፍ ቃል',
+        _ => 'Password',
+      };
+  String get verifyEmailTitle => switch (lang) {
+        AppLanguage.am => 'ኢሜይልዎን ያረጋግጡ',
+        AppLanguage.om => 'Imeelioota tiksu',
+        AppLanguage.ti => 'ኢሜይልኩን ይረግጥ',
+        _ => 'Verify your email',
+      };
+  String get otpCodeLabel => switch (lang) {
+        AppLanguage.am => 'ባለ 6 አሃዝ ኮድ',
+        AppLanguage.om => 'Kodii 6 qoodaan',
+        AppLanguage.ti => 'ባለ 6 አሃዝ ኮድ',
+        _ => '6-digit verification code',
+      };
+  String get verifyButton => switch (lang) {
+        AppLanguage.am => 'አረጋግጥ',
+        AppLanguage.om => 'Jalladha',
+        AppLanguage.ti => 'ይረግጥ',
+        _ => 'Verify',
+      };
+  String get resendOtp => switch (lang) {
+        AppLanguage.am => 'ኮድ ዳግም ላክ',
+        AppLanguage.om => 'Kodii hawwii nagaan',
+        AppLanguage.ti => 'ኮድ ምላሽ',
+        _ => 'Resend code',
+      };
+  String get forgotPassword => switch (lang) {
+        AppLanguage.am => 'የይለፍ ቃል ረሱ?',
+        AppLanguage.om => 'Bulluu kan akka jiran amma?',
+        AppLanguage.ti => 'የይለፍ ቃል አልፈጽም?',
+        _ => 'Forgot password?',
+      };
+  String get noAccount => switch (lang) {
+        AppLanguage.am => 'መለያ የለዎትም? ይመዝገቡ',
+        AppLanguage.om => 'Hirmaa duuti? Barruu',
+        AppLanguage.ti => 'መለያ የለን? ይመዝገቡ',
+        _ => 'New here? Create an account',
+      };
+  String get haveAccount => switch (lang) {
+        AppLanguage.am => 'መለያ አለዎት? ይግቡ',
+        AppLanguage.om => 'Hirmaa jiran? Bulchi',
+        AppLanguage.ti => 'መለያ አለብዎ? ይግቡ',
+        _ => 'Already have an account? Sign in',
+      };
+  String get homeTab => switch (lang) {
+        AppLanguage.am => 'መነሻ',
+        AppLanguage.om => 'Maali',
+        AppLanguage.ti => 'መንገድ',
+        _ => 'Home',
+      };
+  String get bookingsTab => switch (lang) {
+        AppLanguage.am => 'ቀጠሮዎች',
+        AppLanguage.om => 'Balbaan ajajamutiin',
+        AppLanguage.ti => 'ቀጥሮች',
+        _ => 'Bookings',
+      };
+  String get profileTab => switch (lang) {
+        AppLanguage.am => 'መገለጫ',
+        AppLanguage.om => 'Fiila',
+        AppLanguage.ti => 'መሪ',
+        _ => 'Profile',
+      };
+  String get calendarLabel => switch (lang) {
+        AppLanguage.am => 'የቀን አቆጣጠር',
+        AppLanguage.om => 'Baalli',
+        AppLanguage.ti => 'የስአት ትንበታ',
+        _ => 'Calendar',
+      };
+  String get languageLabel => switch (lang) {
+        AppLanguage.am => 'ቋንቋ',
+        AppLanguage.om => 'Afaan',
+        AppLanguage.ti => 'ቋንቋ',
+        _ => 'Language',
+      };
+  String get themeLabel => switch (lang) {
+        AppLanguage.am => 'ገጽታ',
+        AppLanguage.om => 'Gabaabi',
+        AppLanguage.ti => 'እንቁላል',
+        _ => 'Appearance',
+      };
+  String get otpSentHint => switch (lang) {
+        AppLanguage.am => 'የማረጋገጫ ኮድ በኢሜይል ተልኳል።',
+        AppLanguage.om => 'Kodii barbaachisii meemeela barruu.',
+        AppLanguage.ti => 'ባለ 6 አሃዝ ኮድ በኢሜይል ተልከለ።',
+        _ => 'Enter the 6-digit code sent to your email via Brevo.',
+      };
 
   // --- Patient registration ---
-  String get createPatientAccountTitle =>
-      isAm ? 'የታካሚ መለያ ይፍጠሩ' : 'Create Patient Account';
-  String get createPatientAccountSubtitle =>
-      isAm
-          ? 'የተረጋገጡ ሆስፒታሎችን ለመፈለግ እና ቀጠሮዎችን ለመያዝ ይመዝገቡ።'
-          : 'Register as a patient to search verified hospitals, book doctor appointments, and manage your visits.';
-  String get registerAsPatientButton => isAm ? 'እንደታካሚ ይመዝገቡ' : 'Register as Patient';
+  String get createPatientAccountTitle => switch (lang) {
+        AppLanguage.am => 'የታካሚ መለያ ይፍጠሩ',
+        AppLanguage.om => 'Badaa magaalaa barruudha',
+        AppLanguage.ti => 'የግብረሳዊ መለያ ይፍጠሩ',
+        _ => 'Create Patient Account',
+      };
+  String get createPatientAccountSubtitle => switch (lang) {
+        AppLanguage.am => 'የተረጋገጡ ሆስፒታሎችን ለመፈለግ እና ቀጠሮዎችን ለመያዝ ይመዝገቡ።',
+        AppLanguage.om => 'Bosonaa tureefaman deebii fi balbaanii doktaraanii hin jiruuf, qabqabee.',
+        AppLanguage.ti => 'የተረጉገቡ መንከቶችን ለመፈለግ እና ስራዎችን ለመያዝ ይመዝገቡ።',
+        _ => 'Register as a patient to search verified hospitals, book doctor appointments, and manage your visits.',
+      };
+  String get registerAsPatientButton => switch (lang) {
+        AppLanguage.am => 'እንደታካሚ ይመዝገቡ',
+        AppLanguage.om => 'Illaala magaalatti barruu',
+        AppLanguage.ti => 'እንደግብረሳ ይመዝገቡ',
+        _ => 'Register as Patient',
+      };
 
   // --- Applicant (facility) registration ---
-  String get createApplicantAccountTitle =>
-      isAm ? 'የደቀመቛ መለያ ይፍጠሩ' : 'Create Applicant Account';
-  String get createApplicantAccountSubtitle =>
-      isAm
-          ? 'ከዚህ መለያ የጤና ተቋሙ አይተቋምም። የጤና ተቋሙ መለያ ለመጀመሪያ ደቀመቛ መለያ ይፍጠሩ፣ ᐑይበት በመግቢያ አንድ ደቀመቛ መለያ ይፍጠሩ።'
-          : 'Creating an applicant account does not register a healthcare facility. First create your applicant account, then log in to submit a facility application.';
-  String get registerAsApplicantButton =>
-      isAm ? 'እንደደቀመቛ ይመዝገቡ' : 'Register as Applicant';
+  String get createApplicantAccountTitle => switch (lang) {
+        AppLanguage.am => 'የደቀመቛ መለያ ይፍጠሩ',
+        AppLanguage.om => 'Badaa qajeelotaa barruudha',
+        AppLanguage.ti => 'የመለያውን መልካም ይፍጠሩ',
+        _ => 'Create Applicant Account',
+      };
+  String get createApplicantAccountSubtitle => switch (lang) {
+        AppLanguage.am => 'ከዚህ መለያ የጤና ተቋሙ አይተቋምም። የጤና ተቋሙ መለያ ለመጀመሪያ ደቀመቛ መለያ ይፍጠሩ፣ ᐑይበት በመግቢያ አንድ ደቀመቛ መለያ ይፍጠሩ።',
+        AppLanguage.om => 'Qajeeloota barruusan ni qophee, qabqabee.',
+        AppLanguage.ti => 'መለያ አልተፈጥሯል። መጀመሪያ ይመዝገቡ፣ በስተቀሳቢር መግቢያ ይኽእላል።',
+        _ => 'Creating an applicant account does not register a healthcare facility. First create your applicant account, then log in to submit a facility application.',
+      };
+  String get registerAsApplicantButton => switch (lang) {
+        AppLanguage.am => 'እንደደቀመቛ ይመዝገቡ',
+        AppLanguage.om => 'Illaala qajeeloota barruu',
+        AppLanguage.ti => 'እንደመለያው ይመዝገቡ',
+        _ => 'Register as Applicant',
+      };
 }

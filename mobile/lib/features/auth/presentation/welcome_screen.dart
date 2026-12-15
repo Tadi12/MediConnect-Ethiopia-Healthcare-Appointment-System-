@@ -62,40 +62,78 @@ class WelcomeScreen extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    const MediConnectLogo(
-                                      size: 32,
-                                      borderRadius: Radii.full,
-                                    ),
-                                    const SizedBox(width: Space.s8),
-                                    Flexible(
-                                      child: FitText(
-                                        'MediConnect',
-                                        style: t.titleSmall?.copyWith(color: Colors.white),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const MediConnectThemeToggle(),
-                              const SizedBox(width: Space.s4),
-                              TextButton(
-                                onPressed: () => context
-                                    .read<AppSettingsCubit>()
-                                    .toggleLanguage(),
-                                child: Text(
-                                  s.isAm ? 'EN' : 'አማ',
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
+                         children: [
+                           Row(
+                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                             children: [
+                               Expanded(
+                                 child: Row(
+                                   mainAxisSize: MainAxisSize.min,
+                                   children: [
+                                     const MediConnectLogo(
+                                       size: 32,
+                                       borderRadius: Radii.full,
+                                     ),
+                                     const SizedBox(width: Space.s8),
+                                     Flexible(
+                                       child: FitText(
+                                         'MediConnect',
+                                         style: t.titleSmall?.copyWith(color: Colors.white),
+                                       ),
+                                     ),
+                                   ],
+                                 ),
+                               ),
+                               Row(
+                                 mainAxisSize: MainAxisSize.min,
+                                 children: [
+                                   const MediConnectThemeToggle(),
+                                   const SizedBox(width: Space.s4),
+                                   DropdownButton<AppLanguage>(
+                                     isDense: true,
+                                     value: s.lang,
+                                     items: [
+                                        DropdownMenuItem(
+                                          value: AppLanguage.en,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 70),
+                                            child: Text('EN', style: const TextStyle(fontSize: 14)),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: AppLanguage.am,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 70),
+                                            child: Text('አማ', style: const TextStyle(fontSize: 14)),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: AppLanguage.om,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 70),
+                                            child: Text('ኦሮ', style: const TextStyle(fontSize: 14)),
+                                          ),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: AppLanguage.ti,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 70),
+                                            child: Text('ትግ', style: const TextStyle(fontSize: 14)),
+                                          ),
+                                        ),
+                                     ],
+                                     onChanged: (value) {
+                                       if (value != null) {
+                                         context
+                                             .read<AppSettingsCubit>()
+                                             .setLanguage(value);
+                                       }
+                                     },
+                                   ),
+                                 ],
+                               ),
+                             ],
+                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               vertical: Space.s24,

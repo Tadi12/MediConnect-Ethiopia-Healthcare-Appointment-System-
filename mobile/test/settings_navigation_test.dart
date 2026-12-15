@@ -460,7 +460,6 @@ Future<void> _exerciseSettings(
   await tester.tap(find.widgetWithText(ListTile, 'Language'));
   await tester.pumpAndSettle();
   expect(cubit.state.language, AppLanguage.am);
-  expect(find.text('EN'), findsWidgets);
 
   // Titles follow the selected language, so find the tile by its subtitle.
   await tester.tap(
