@@ -57,6 +57,33 @@ import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import '../../../core/utils/error_message.dart';
 
+class HomeShellAppBarTitle extends StatelessWidget {
+  const HomeShellAppBarTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        if (!availableWidth.isFinite || availableWidth >= 56) {
+          return const Row(
+            children: [
+              MediConnectLogo(size: 24),
+              SizedBox(width: Space.s8),
+              Expanded(child: FitText('MediConnect')),
+            ],
+          );
+        }
+        if (availableWidth <= 0) return const SizedBox.shrink();
+        if (availableWidth < 24) {
+          return MediConnectLogo(size: availableWidth.clamp(0, 24).toDouble());
+        }
+        return const MediConnectLogo(size: 24);
+      },
+    );
+  }
+}
+
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({
     super.key,
@@ -777,13 +804,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           );
           return Scaffold(
             appBar: AppBar(
-              title: Row(
-                children: [
-                  const MediConnectLogo(size: 24),
-                  const SizedBox(width: Space.s8),
-                  const Expanded(child: FitText('MediConnect')),
-                ],
-              ),
+              title: const HomeShellAppBarTitle(),
               actions: [
                 Padding(
                   padding: const EdgeInsets.only(right: Space.s8),
