@@ -14,9 +14,9 @@ class DoctorDashboardScreen extends StatefulWidget {
     required this.accessToken,
     required this.bookingApi,
     required this.doctorApi,
-        required this.onOpenRequests,
-        required this.onOpenSchedule,
-        required this.onOpenRescheduleRequests,
+    required this.onOpenRequests,
+    required this.onOpenSchedule,
+    required this.onOpenRescheduleRequests,
   });
 
   final String accessToken;
@@ -196,7 +196,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         );
       }
       if (!mounted) return;
-      setState(() => _actionMessage = 'Reschedule request ${status.toLowerCase()}.');
+      setState(
+        () => _actionMessage = 'Reschedule request ${status.toLowerCase()}.',
+      );
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -411,10 +413,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ..._rescheduleRequests.map(
               (item) => _RescheduleRequestCard(
                 item: item,
-                onApprove: () => _setRescheduleRequestStatus(
-                  item,
-                  'Approved',
-                ),
+                onApprove: () => _setRescheduleRequestStatus(item, 'Approved'),
                 onReject: () => _setRescheduleRequestStatus(item, 'Rejected'),
               ),
             ),
@@ -555,7 +554,7 @@ class _RequestCard extends StatelessWidget {
                 ),
               ),
             ],
-            ),
+          ),
         ],
       ),
     );
@@ -616,10 +615,7 @@ class _RescheduleRequestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              StitchAvatar(
-                name: item.patientName ?? 'Patient',
-                size: 42,
-              ),
+              StitchAvatar(name: item.patientName ?? 'Patient', size: 42),
               const SizedBox(width: Space.s12),
               Expanded(
                 child: Column(
@@ -676,8 +672,18 @@ class _RescheduleRequestCard extends StatelessWidget {
 String _formatDate(DateTime utc) {
   final eat = toEatTime(utc);
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[eat.month - 1]} ${eat.day}, ${eat.year}';
 }
@@ -697,5 +703,3 @@ String _formatTime(String raw) {
   if (hour == null) return raw;
   return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
 }
-
-

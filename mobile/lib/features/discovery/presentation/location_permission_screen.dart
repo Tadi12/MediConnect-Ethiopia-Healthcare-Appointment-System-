@@ -113,7 +113,7 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
         leading: IconButton(
           tooltip: tr('Back', 'ተመለስ'),
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 20),
         ),
         title: Text(tr('Location access', 'የአካባቢ መዳረሻ')),
       ),

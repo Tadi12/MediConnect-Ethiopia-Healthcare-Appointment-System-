@@ -114,7 +114,7 @@ class _CheckInResultScreenState extends State<CheckInResultScreen> {
     final appt = widget.appointment ?? const <String, dynamic>{};
     final isSuccess = _type == CheckInResultType.valid || _type == CheckInResultType.completed;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket Verification'), leading: IconButton(onPressed: () => _close(checkedIn: _type == CheckInResultType.completed), icon: const Icon(Icons.close)), actions: const [MediConnectThemeToggle()]),
+      appBar: AppBar(title: const Text('Ticket Verification'), leading: IconButton(onPressed: () => _close(checkedIn: _type == CheckInResultType.completed), icon: const Icon(Icons.close, size: 20)), actions: const [MediConnectThemeToggle()]),
       body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: ListView(padding: const EdgeInsets.all(Space.s20), children: [
         Text('Reception desk', style: text.bodyMedium?.copyWith(color: colors.text2)),
         const SizedBox(height: Space.s20),

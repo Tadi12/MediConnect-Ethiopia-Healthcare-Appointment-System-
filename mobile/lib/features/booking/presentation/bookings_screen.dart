@@ -85,6 +85,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   StitchIconButton(
                     icon: Icons.close,
                     tooltip: 'Close',
+                    visualSize: 36,
+                    iconSize: 18,
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
                   Expanded(

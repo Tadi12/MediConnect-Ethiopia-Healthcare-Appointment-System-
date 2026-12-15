@@ -862,7 +862,7 @@ class _FacilityRegistrationScreenState
                 onPressed: _busy
                     ? null
                     : () => Navigator.of(context).pop(_changed),
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(Icons.arrow_back, size: 20),
               )
             : null,
         title: Text(isAm ? 'የተቋም ምዝገባ' : 'Facility registration'),
