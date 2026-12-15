@@ -1,3 +1,4 @@
+import PDFDocument from 'pdfkit';
 import { Pool } from 'pg';
 
 export interface FacilitySummaryReport {
@@ -173,21 +174,216 @@ export class ReportService {
       };
     }
 
-    // Minimal valid PDF 1.4 summary document
-    const lines = [
-      `MediConnect Ethiopia - Facility Operational Summary`,
-      `Facility ID: ${summary.facilityId}`,
-      `Total Bookings: ${summary.totalBookings}`,
-      `Confirmed: ${summary.confirmedCount} | Checked-In: ${summary.checkedInCount}`,
-      `Completed: ${summary.completedCount} | Missed: ${summary.missedCount} | Cancelled: ${summary.cancelledCount}`,
-      `Approval Rate: ${summary.approvalRatePct}% | Check-In Rate: ${summary.checkInRatePct}% | No-Show Rate: ${summary.noShowRatePct}%`,
-    ];
-    const pdfContent = `%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >> endobj\n4 0 obj << /Length ${lines.join(' ').length + 40} >> stream\nBT /F1 12 Tf 50 740 Td (${lines.join(' | ')}) Tj ET\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n`;
+    const content = await buildFacilityReportPdf(summary, {
+      fromDate: input.fromDate,
+      toDate: input.toDate,
+    });
 
     return {
       contentType: 'application/pdf',
       filename: `facility-report-${input.facilityId}.pdf`,
-      content: Buffer.from(pdfContent, 'utf8'),
+      content,
     };
   }
+}
+
+type PdfDoc = InstanceType<typeof PDFDocument>;
+
+const PDF_TEAL = '#0f766e';
+const PDF_TEXT = '#111827';
+const PDF_MUTED = '#6b7280';
+const PDF_ZEBRA = '#f3f4f6';
+const PDF_BORDER = '#d1d5db';
+
+function drawTable(
+  doc: PdfDoc,
+  headers: string[],
+  rows: string[][],
+  columnProportions: number[],
+  alignments: Array<'left' | 'right'>
+): void {
+  const left = doc.page.margins.left;
+  const contentWidth =
+    doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const columnWidths = columnProportions.map((p) => p * contentWidth);
+  const bottomLimit =
+    doc.page.height - doc.page.margins.bottom - 24;
+  const rowHeight = 20;
+  const padX = 8;
+
+  let y = doc.y;
+
+  const drawHeader = () => {
+    doc
+      .rect(left, y, contentWidth, rowHeight)
+      .fillColor(PDF_TEAL)
+      .fill();
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#ffffff');
+    let x = left;
+    headers.forEach((header, i) => {
+      doc.text(header, x + padX, y + 6, {
+        width: columnWidths[i] - padX * 2,
+        align: alignments[i],
+        lineBreak: false,
+        ellipsis: true,
+      });
+      x += columnWidths[i];
+    });
+    y += rowHeight;
+  };
+
+  drawHeader();
+
+  rows.forEach((row, index) => {
+    if (y + rowHeight > bottomLimit) {
+      doc.addPage();
+      y = doc.page.margins.top;
+      drawHeader();
+    }
+    if (index % 2 === 1) {
+      doc
+        .rect(left, y, contentWidth, rowHeight)
+        .fillColor(PDF_ZEBRA)
+        .fill();
+    }
+    doc.font('Helvetica').fontSize(10).fillColor(PDF_TEXT);
+    let x = left;
+    row.forEach((cell, i) => {
+      doc.text(cell, x + padX, y + 6, {
+        width: columnWidths[i] - padX * 2,
+        align: alignments[i],
+        lineBreak: false,
+        ellipsis: true,
+      });
+      x += columnWidths[i];
+    });
+    doc
+      .moveTo(left, y + rowHeight)
+      .lineTo(left + contentWidth, y + rowHeight)
+      .strokeColor(PDF_BORDER)
+      .lineWidth(0.5)
+      .stroke();
+    y += rowHeight;
+  });
+
+  doc.x = left;
+  doc.y = y + 12;
+}
+
+function buildFacilityReportPdf(
+  summary: FacilitySummaryReport,
+  range: { fromDate?: string; toDate?: string }
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 48, bottom: 48, left: 48, right: 48 },
+      bufferPages: true,
+      info: {
+        Title: 'MediConnect Ethiopia - Facility Operational Summary',
+        Author: 'MediConnect Ethiopia',
+        Subject: `Facility report ${summary.facilityId}`,
+      },
+    });
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const left = doc.page.margins.left;
+    const contentWidth =
+      doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const generatedAt = new Date().toISOString();
+    const period =
+      range.fromDate || range.toDate
+        ? `${range.fromDate ?? '...'} to ${range.toDate ?? '...'}`
+        : 'All time';
+
+    doc
+      .rect(0, 0, doc.page.width, 64)
+      .fillColor(PDF_TEAL)
+      .fill();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(18)
+      .fillColor('#ffffff')
+      .text('MediConnect Ethiopia', left, 16);
+    doc
+      .font('Helvetica')
+      .fontSize(11)
+      .text('Facility Operational Summary', left, 40);
+    doc.y = 84;
+
+    doc.font('Helvetica').fontSize(10).fillColor(PDF_TEXT);
+    doc.text(`Facility ID: ${summary.facilityId}`);
+    doc.text(`Generated: ${generatedAt}`);
+    doc.text(`Period: ${period}`);
+    doc.moveDown(1);
+
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(PDF_TEXT);
+    doc.text('Summary');
+    doc.moveDown(0.4);
+    drawTable(
+      doc,
+      ['Metric', 'Value'],
+      [
+        ['Total Bookings', String(summary.totalBookings)],
+        ['Confirmed', String(summary.confirmedCount)],
+        ['Checked-In', String(summary.checkedInCount)],
+        ['Completed', String(summary.completedCount)],
+        ['Missed', String(summary.missedCount)],
+        ['Cancelled', String(summary.cancelledCount)],
+        ['Approval Rate', `${summary.approvalRatePct}%`],
+        ['Check-In Rate', `${summary.checkInRatePct}%`],
+        ['No-Show Rate', `${summary.noShowRatePct}%`],
+      ],
+      [0.7, 0.3],
+      ['left', 'right']
+    );
+
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(PDF_TEXT);
+    doc.text('Appointments by Department');
+    doc.moveDown(0.4);
+    if ((summary.departmentBreakdown ?? []).length === 0) {
+      doc
+        .font('Helvetica')
+        .fontSize(10)
+        .fillColor(PDF_MUTED)
+        .text('No department data for this period.');
+      doc.moveDown(0.5);
+    } else {
+      drawTable(
+        doc,
+        ['Department', 'Appointments'],
+        summary.departmentBreakdown?.map((d) => [
+          d.name,
+          String(d.appointmentCount),
+        ]),
+        [0.75, 0.25],
+        ['left', 'right']
+      );
+    }
+
+    const pageRange = doc.bufferedPageRange();
+    for (let i = 0; i < pageRange.count; i += 1) {
+      doc.switchToPage(pageRange.start + i);
+      // Footer sits below the bottom margin; disable the flow page-break
+      // trigger or pdfkit spills it onto a fresh page.
+      doc.page.margins.bottom = 0;
+      doc
+        .font('Helvetica')
+        .fontSize(8)
+        .fillColor(PDF_MUTED)
+        .text(
+          `MediConnect Ethiopia - Facility Report ${summary.facilityId} - Page ${
+            i + 1
+          } of ${pageRange.count}`,
+          left,
+          doc.page.height - 36,
+          { width: contentWidth, align: 'center', lineBreak: false }
+        );
+    }
+
+    doc.end();
+  });
 }
