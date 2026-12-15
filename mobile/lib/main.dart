@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
@@ -9,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/services/app_services.dart';
 import 'core/services/location_service.dart';
+import 'core/services/push_notification_service.dart';
 import 'core/services/voice_input_service.dart';
 import 'core/storage/app_settings_storage.dart';
 import 'core/storage/secure_token_storage.dart';
@@ -22,6 +24,8 @@ import 'features/auth/presentation/otp_verify_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
 import 'features/auth/presentation/welcome_screen.dart';
 import 'features/facility_registration/data/facility_application_api_client.dart';
+import 'features/notifications/data/notification_api_client.dart';
+import 'features/notifications/presentation/notifications_screen.dart';
 import 'features/auth/presentation/applicant_registration_screen.dart';
 
 void main() {
@@ -88,11 +92,13 @@ class MediConnectApp extends StatelessWidget {
     this.authGateway,
     this.tokenStorage,
     this.facilityApplicationGateway,
+    this.pushService,
   });
 
   final AuthGateway? authGateway;
   final TokenStorage? tokenStorage;
   final FacilityApplicationGateway? facilityApplicationGateway;
+  final PushNotificationService? pushService;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +156,7 @@ class MediConnectApp extends StatelessWidget {
               ),
               home: _AuthGate(
                 facilityApplicationGateway: facilityApplicationGateway,
+                pushService: pushService,
               ),
             );
           },
@@ -160,9 +167,10 @@ class MediConnectApp extends StatelessWidget {
 }
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate({this.facilityApplicationGateway});
+  const _AuthGate({this.facilityApplicationGateway, this.pushService});
 
   final FacilityApplicationGateway? facilityApplicationGateway;
+  final PushNotificationService? pushService;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
@@ -174,9 +182,29 @@ class _AuthGateState extends State<_AuthGate> {
   bool _showForgotPassword = false;
   bool _showApplicantRegistration = false;
 
+  late final PushNotificationService _pushService;
+  late final bool _ownsPushService;
+  String? _lastAccessToken;
+
   @override
   void initState() {
     super.initState();
+    _ownsPushService = widget.pushService == null;
+    _pushService =
+        widget.pushService ??
+        PushNotificationService(registrar: NotificationApiClient());
+    _pushService.onForegroundMessage = (message) {
+      if (!mounted) return;
+      final title = message.title ?? '';
+      final body = message.body ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(body.isEmpty ? title : '$title\n$body'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    };
+    _pushService.onMessageTap = (_) => _openNotifications();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<AuthBloc>().add(const AuthSessionRestoreRequested());
@@ -185,66 +213,110 @@ class _AuthGateState extends State<_AuthGate> {
   }
 
   @override
+  void dispose() {
+    if (_ownsPushService) {
+      unawaited(_pushService.dispose());
+    }
+    super.dispose();
+  }
+
+  void _openNotifications() {
+    final accessToken = _lastAccessToken;
+    if (!mounted || accessToken == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          accessToken: accessToken,
+          api: NotificationApiClient(),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
+    return BlocListener<AuthBloc, AuthState>(
+      listenWhen: (previous, current) =>
+          previous.runtimeType != current.runtimeType ||
+          (current is AuthAuthenticated &&
+              (previous is! AuthAuthenticated ||
+                  previous.session.accessToken != current.session.accessToken)),
+      listener: (context, state) {
         if (state is AuthAuthenticated) {
-          return HomeShellScreen(
-            session: state.session,
-            facilityApplicationGateway: widget.facilityApplicationGateway,
-          );
+          _lastAccessToken = state.session.accessToken;
+          unawaited(_pushService.registerForSession(state.session.accessToken));
+          if (_pushService.consumePendingTap() != null) {
+            _openNotifications();
+          }
+        } else if (state is AuthUnauthenticated && _lastAccessToken != null) {
+          final accessToken = _lastAccessToken!;
+          _lastAccessToken = null;
+          unawaited(_pushService.clearForSession(accessToken));
         }
-        if (state is AuthOtpPending) {
-          return OtpVerifyScreen(email: state.email, feedback: state.feedback);
-        }
-        if (_showForgotPassword) {
-          return ForgotPasswordScreen(
-            api: context.read<AuthBloc>().api,
-            onDone: () => setState(() => _showForgotPassword = false),
-          );
-        }
-        if (_showApplicantRegistration) {
-          return ApplicantRegistrationScreen(
-            onBackToLogin: () =>
-                setState(() => _showApplicantRegistration = false),
-          );
-        }
-        if (_showRegister) {
-          return RegisterScreen(
-            onBackToLogin: () => setState(() => _showRegister = false),
-          );
-        }
-        if (_showWelcome) {
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, result) {
-              if (!didPop && Platform.isAndroid) {
-                SystemNavigator.pop();
-              }
-            },
-            child: WelcomeScreen(
-              onGetStarted: () => setState(() {
-                _showWelcome = false;
-                _showRegister = true;
-              }),
-              onLogin: () => setState(() {
-                _showWelcome = false;
-              }),
-              onRegisterFacility: () => setState(() {
-                _showWelcome = false;
-                _showApplicantRegistration = true;
-              }),
-            ),
-          );
-        }
-        return LoginScreen(
-          onCreateAccount: () => setState(() => _showRegister = true),
-          onForgotPassword: () => setState(() => _showForgotPassword = true),
-          onRegisterFacility: () =>
-              setState(() => _showApplicantRegistration = true),
-          onBack: () => setState(() => _showWelcome = true),
-        );
       },
+      child: BlocBuilder<AuthBloc, AuthState>(
+        builder: (context, state) {
+          if (state is AuthAuthenticated) {
+            return HomeShellScreen(
+              session: state.session,
+              facilityApplicationGateway: widget.facilityApplicationGateway,
+            );
+          }
+          if (state is AuthOtpPending) {
+            return OtpVerifyScreen(
+              email: state.email,
+              feedback: state.feedback,
+            );
+          }
+          if (_showForgotPassword) {
+            return ForgotPasswordScreen(
+              api: context.read<AuthBloc>().api,
+              onDone: () => setState(() => _showForgotPassword = false),
+            );
+          }
+          if (_showApplicantRegistration) {
+            return ApplicantRegistrationScreen(
+              onBackToLogin: () =>
+                  setState(() => _showApplicantRegistration = false),
+            );
+          }
+          if (_showRegister) {
+            return RegisterScreen(
+              onBackToLogin: () => setState(() => _showRegister = false),
+            );
+          }
+          if (_showWelcome) {
+            return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, result) {
+                if (!didPop && Platform.isAndroid) {
+                  SystemNavigator.pop();
+                }
+              },
+              child: WelcomeScreen(
+                onGetStarted: () => setState(() {
+                  _showWelcome = false;
+                  _showRegister = true;
+                }),
+                onLogin: () => setState(() {
+                  _showWelcome = false;
+                }),
+                onRegisterFacility: () => setState(() {
+                  _showWelcome = false;
+                  _showApplicantRegistration = true;
+                }),
+              ),
+            );
+          }
+          return LoginScreen(
+            onCreateAccount: () => setState(() => _showRegister = true),
+            onForgotPassword: () => setState(() => _showForgotPassword = true),
+            onRegisterFacility: () =>
+                setState(() => _showApplicantRegistration = true),
+            onBack: () => setState(() => _showWelcome = true),
+          );
+        },
+      ),
     );
   }
 }

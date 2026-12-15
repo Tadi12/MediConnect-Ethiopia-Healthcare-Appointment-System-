@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
+
 import '../../../core/config/api_config.dart';
 
 class NotificationItem extends Equatable {
@@ -35,8 +37,15 @@ class NotificationItem extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [notificationId, titleEn, titleAm, bodyEn, bodyAm, isRead, createdAt];
+  List<Object?> get props => [
+    notificationId,
+    titleEn,
+    titleAm,
+    bodyEn,
+    bodyAm,
+    isRead,
+    createdAt,
+  ];
 }
 
 abstract class NotificationGateway {
@@ -50,10 +59,23 @@ abstract class NotificationGateway {
   });
 }
 
-class NotificationApiClient implements NotificationGateway {
+/// Registers/clears this device's FCM token with the backend (FR-049).
+/// Kept separate from [NotificationGateway] so push registration does not
+/// widen the inbox contract every fake must implement.
+abstract class DeviceTokenRegistrar {
+  Future<void> registerDeviceToken({
+    required String accessToken,
+    required String deviceToken,
+  });
+
+  Future<void> clearDeviceToken({required String accessToken});
+}
+
+class NotificationApiClient
+    implements NotificationGateway, DeviceTokenRegistrar {
   NotificationApiClient({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final http.Client _client;
   final String _baseUrl;
@@ -84,5 +106,34 @@ class NotificationApiClient implements NotificationGateway {
       Uri.parse('$_baseUrl/notifications/$notificationId/read'),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
+  }
+
+  @override
+  Future<void> registerDeviceToken({
+    required String accessToken,
+    required String deviceToken,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/notifications/device-token'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'deviceToken': deviceToken}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Could not register device token.');
+    }
+  }
+
+  @override
+  Future<void> clearDeviceToken({required String accessToken}) async {
+    final res = await _client.delete(
+      Uri.parse('$_baseUrl/notifications/device-token'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Could not clear device token.');
+    }
   }
 }
