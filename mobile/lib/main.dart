@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/l10n/app_strings.dart';
 import 'core/services/app_services.dart';
+import 'core/services/error_tracking_service.dart';
 import 'core/services/location_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/services/voice_input_service.dart';
@@ -28,14 +29,18 @@ import 'features/notifications/data/notification_api_client.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
 import 'features/auth/presentation/applicant_registration_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final errorTracking = ErrorTrackingService();
 
   // Centralized framework error handling: preserve the default console
   // reporting (chain the previous handler, or present the error), add a
-  // log line, and never surface raw framework errors to users in release.
+  // log line, forward to Sentry when configured, and never surface raw
+  // framework errors to users in release.
   final previousOnError = FlutterError.onError;
   FlutterError.onError = (details) {
+    errorTracking.captureFlutterError(details);
     if (previousOnError != null) {
       previousOnError(details);
     } else {
@@ -45,12 +50,18 @@ void main() {
   };
   PlatformDispatcher.instance.onError = (error, stackTrace) {
     debugPrint('[MediConnect] Unhandled error: $error\n$stackTrace');
+    errorTracking.captureError(error, stackTrace);
     // Mark handled so a stray async/platform error cannot kill the isolate
     // and take unrelated screens down with it. The full error and stack
     // trace are logged above for diagnosis; nothing is swallowed silently
     // and no operation reports success on failure.
     return true;
   };
+
+  await errorTracking.run(_runApp);
+}
+
+void _runApp() {
   if (kReleaseMode) {
     ErrorWidget.builder = (details) => const _FriendlyErrorWidget();
   }
