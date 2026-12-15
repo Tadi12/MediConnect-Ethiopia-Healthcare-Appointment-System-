@@ -13,8 +13,27 @@ import {
   SchedulerService,
   schedulerRepositoryFrom,
 } from './services/scheduler.service';
+import { initSentry, reportError } from './services/sentry.service';
 
 async function main() {
+  if (
+    initSentry({
+      dsn: env.sentryDsn,
+      environment: env.sentryEnvironment || env.nodeEnv,
+      tracesSampleRate: env.sentryTracesSampleRate,
+    })
+  ) {
+    console.log('Sentry error tracking enabled');
+  }
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled rejection:', reason);
+    reportError(reason, { source: 'unhandledRejection' });
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception:', err);
+    reportError(err, { source: 'uncaughtException' });
+  });
+
   const applied = await runMigrations();
   if (applied.length > 0) {
     console.log(`Applied migrations: ${applied.join(', ')}`);

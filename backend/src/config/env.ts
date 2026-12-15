@@ -23,4 +23,9 @@ export const env = {
   missedGraceMinutes: Number(process.env.MISSED_GRACE_MINUTES || 30),
   firebaseServiceAccountJson:
     process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
+  sentryDsn: process.env.SENTRY_DSN || '',
+  sentryEnvironment: process.env.SENTRY_ENVIRONMENT || '',
+  sentryTracesSampleRate: Number(
+    process.env.SENTRY_TRACES_SAMPLE_RATE || 0
+  ),
 };

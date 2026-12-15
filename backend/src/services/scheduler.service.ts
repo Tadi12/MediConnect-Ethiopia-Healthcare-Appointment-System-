@@ -4,6 +4,7 @@ import {
   ReminderKind,
 } from '../repositories/appointment.repository';
 import { NotificationService } from './notification.service';
+import { reportError } from './sentry.service';
 
 /**
  * Minimal repository surface the background scheduler needs. The full
@@ -96,6 +97,7 @@ export class SchedulerService {
         result.expired = await this.repo.expirePendingNow();
       } catch (err) {
         console.error('[scheduler] expire pending failed:', err);
+        reportError(err, { job: 'expirePending' });
       }
 
       try {
@@ -104,6 +106,7 @@ export class SchedulerService {
         );
       } catch (err) {
         console.error('[scheduler] mark missed failed:', err);
+        reportError(err, { job: 'markMissed' });
       }
 
       try {
@@ -114,6 +117,7 @@ export class SchedulerService {
         });
       } catch (err) {
         console.error('[scheduler] 24h reminders failed:', err);
+        reportError(err, { job: 'reminders24h' });
       }
 
       try {
@@ -124,6 +128,7 @@ export class SchedulerService {
         });
       } catch (err) {
         console.error('[scheduler] 2h reminders failed:', err);
+        reportError(err, { job: 'reminders2h' });
       }
 
       if (
@@ -172,6 +177,11 @@ export class SchedulerService {
           `[scheduler] ${input.kind} reminder failed for ${appt.appointmentId}:`,
           err
         );
+        reportError(err, {
+          job: 'reminder',
+          kind: input.kind,
+          appointmentId: appt.appointmentId,
+        });
       }
     }
     return sent;
@@ -180,13 +190,15 @@ export class SchedulerService {
   /** Starts periodic job execution; runs once immediately to catch up. */
   start(intervalMs = 60_000): void {
     if (this.timer) return;
-    void this.runJobsOnce().catch((err) =>
-      console.error('[scheduler] initial run failed:', err)
-    );
+    void this.runJobsOnce().catch((err) => {
+      console.error('[scheduler] initial run failed:', err);
+      reportError(err, { job: 'initialRun' });
+    });
     this.timer = setInterval(() => {
-      void this.runJobsOnce().catch((err) =>
-        console.error('[scheduler] run failed:', err)
-      );
+      void this.runJobsOnce().catch((err) => {
+        console.error('[scheduler] run failed:', err);
+        reportError(err, { job: 'run' });
+      });
     }, intervalMs);
     this.timer.unref?.();
   }

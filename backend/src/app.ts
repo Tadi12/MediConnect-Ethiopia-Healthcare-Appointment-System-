@@ -55,6 +55,7 @@ import {
   ReportRepository,
   ReportService,
 } from './services/report.service';
+import { reportError } from './services/sentry.service';
 import { SyncService } from './services/sync.service';
 
 const openApiSpec = {
@@ -195,7 +196,7 @@ export function createApp(deps?: AppDependencies) {
   app.use('/api/v1/reports', createReportRouter(reportService));
 
   // Centralized error handler
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) {
       res.status(400).json({
         error: 'Validation failed',
@@ -207,6 +208,7 @@ export function createApp(deps?: AppDependencies) {
       res.status(err.statusCode).json({ error: err.message, code: err.code });
       return;
     }
+    reportError(err, { path: req.path, method: req.method });
     console.error('Unhandled error:', err);
     res.status(500).json({ error: 'Internal server error' });
   });
