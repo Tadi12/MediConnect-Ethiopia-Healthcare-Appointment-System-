@@ -18,6 +18,7 @@ class BookingsScreen extends StatefulWidget {
     this.onBrowseFacilities,
     this.onRescheduleAppointment,
     this.onSubmitReview,
+    this.onPayDeposit,
   });
 
   final void Function(AppointmentItem appointment) onOpenTicket;
@@ -28,6 +29,7 @@ class BookingsScreen extends StatefulWidget {
   final void Function(AppointmentItem appointment)? onRescheduleAppointment;
   final void Function(AppointmentItem appointment, int rating, String comment)?
   onSubmitReview;
+  final void Function(AppointmentItem appointment)? onPayDeposit;
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -247,6 +249,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   icon: const Icon(Icons.qr_code_2_rounded),
                   label: const Text('View QR Ticket'),
                 ),
+              if (appt.needsDeposit && widget.onPayDeposit != null) ...[
+                const SizedBox(height: Space.s8),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    widget.onPayDeposit!(appt);
+                  },
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: const Text('Pay deposit'),
+                ),
+              ],
               if (appt.status == 'Pending' || appt.status == 'Confirmed') ...[
                 const SizedBox(height: Space.s8),
                 Row(
@@ -572,6 +585,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 onReview: widget.onSubmitReview != null
                     ? () => _openReviewSheet(context, visible[i])
                     : null,
+                onPayDeposit: widget.onPayDeposit != null
+                    ? () => widget.onPayDeposit!(visible[i])
+                    : null,
               ),
             ),
       ],
@@ -588,6 +604,7 @@ class _AppointmentCard extends StatelessWidget {
     required this.onCancel,
     this.onReschedule,
     this.onReview,
+    this.onPayDeposit,
   });
 
   final AppointmentItem appt;
@@ -597,6 +614,7 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback? onReschedule;
   final VoidCallback? onReview;
+  final VoidCallback? onPayDeposit;
 
   @override
   Widget build(BuildContext context) {
@@ -696,6 +714,12 @@ class _AppointmentCard extends StatelessWidget {
             spacing: Space.s8,
             runSpacing: Space.s8,
             children: [
+              if (appt.needsDeposit && onPayDeposit != null)
+                FilledButton.icon(
+                  onPressed: onPayDeposit,
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: Text(isAm ? 'ክፍያ ይክፈሉ' : 'Pay deposit'),
+                ),
               if (appt.status == 'Confirmed')
                 FilledButton.icon(
                   onPressed: onOpenTicket,

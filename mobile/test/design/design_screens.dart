@@ -23,6 +23,8 @@ import 'package:mediconnect_mobile/features/auth/data/user_profile_api_client.da
 import 'package:mediconnect_mobile/features/auth/domain/user_profile.dart';
 import 'package:mediconnect_mobile/features/auth/presentation/edit_profile_screen.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
+import 'package:mediconnect_mobile/features/booking/data/payment_api_client.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/payment_screen.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/booking_bloc.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen.dart';
 import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
@@ -195,6 +197,36 @@ class _PreviewBookingGateway implements BookingGateway {
     required int rating,
     String? comment,
   }) async {}
+}
+
+class _PreviewPaymentGateway implements PaymentGateway {
+  @override
+  Future<PaymentItem> initiatePayment({
+    required String accessToken,
+    required String appointmentId,
+    required String provider,
+  }) async => PaymentItem(
+    paymentId: 'p1',
+    appointmentId: appointmentId,
+    provider: 'MOCK',
+    amountEtb: 500,
+    status: 'PENDING',
+    providerRef: 'mock_ref_1',
+    checkoutUrl: 'https://mock-pay.example/checkout/mock_ref_1',
+  );
+
+  @override
+  Future<PaymentItem?> getPaymentStatus({
+    required String accessToken,
+    required String appointmentId,
+  }) async => PaymentItem(
+    paymentId: 'p1',
+    appointmentId: appointmentId,
+    provider: 'MOCK',
+    amountEtb: 500,
+    status: 'PENDING',
+    providerRef: 'mock_ref_1',
+  );
 }
 
 class _PreviewNotificationGateway implements NotificationGateway {
@@ -795,6 +827,16 @@ final Map<String, Widget Function()> designScreens = {
         status: 'Confirmed',
         qrTokenHash: 'sample_hmac_hash',
       ),
+    ),
+  ),
+  'payment_deposit': () => _wrap(
+    PaymentScreen(
+      accessToken: 'preview',
+      appointmentId: 'a1',
+      amountEtb: 500,
+      referenceCode: 'MC-ABCD1234',
+      api: _PreviewPaymentGateway(),
+      openExternalUrl: (_) async => true,
     ),
   ),
   'staff_checkin': () => _wrap(

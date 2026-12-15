@@ -124,6 +124,9 @@ class AppointmentItem extends Equatable {
     this.patientGender,
     this.patientAge,
     this.departmentName,
+    this.depositRequired = false,
+    this.depositAmountEtb,
+    this.depositPaid = false,
   });
 
   final String appointmentId;
@@ -147,6 +150,15 @@ class AppointmentItem extends Equatable {
   final String? patientGender;
   final int? patientAge;
   final String? departmentName;
+  final bool depositRequired;
+  final double? depositAmountEtb;
+  final bool depositPaid;
+
+  bool get needsDeposit =>
+      status == 'Pending' &&
+      depositRequired &&
+      (depositAmountEtb ?? 0) > 0 &&
+      !depositPaid;
 
   factory AppointmentItem.fromJson(Map<String, dynamic> json) {
     return AppointmentItem(
@@ -171,6 +183,9 @@ class AppointmentItem extends Equatable {
       patientGender: json['patientGender'] as String?,
       patientAge: (json['patientAge'] as num?)?.toInt(),
       departmentName: json['departmentName'] as String?,
+      depositRequired: (json['depositRequired'] as bool?) ?? false,
+      depositAmountEtb: (json['depositAmountEtb'] as num?)?.toDouble(),
+      depositPaid: (json['depositPaid'] as bool?) ?? false,
     );
   }
 
@@ -197,5 +212,8 @@ class AppointmentItem extends Equatable {
     patientGender,
     patientAge,
     departmentName,
+    depositRequired,
+    depositAmountEtb,
+    depositPaid,
   ];
 }

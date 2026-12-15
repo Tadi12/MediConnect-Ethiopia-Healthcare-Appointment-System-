@@ -1,0 +1,184 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
+import 'package:mediconnect_mobile/design/theme.dart';
+import 'package:mediconnect_mobile/features/booking/data/payment_api_client.dart';
+import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
+import 'package:mediconnect_mobile/features/booking/presentation/payment_screen.dart';
+
+class _FakePaymentGateway implements PaymentGateway {
+  String? initiatedProvider;
+
+  @override
+  Future<PaymentItem> initiatePayment({
+    required String accessToken,
+    required String appointmentId,
+    required String provider,
+  }) async {
+    initiatedProvider = provider;
+    return PaymentItem(
+      paymentId: 'p1',
+      appointmentId: appointmentId,
+      provider: 'MOCK',
+      amountEtb: 500,
+      status: 'PENDING',
+      providerRef: 'mock_ref_1',
+      checkoutUrl: 'https://mock-pay.example/checkout/mock_ref_1',
+    );
+  }
+
+  @override
+  Future<PaymentItem?> getPaymentStatus({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    return PaymentItem(
+      paymentId: 'p1',
+      appointmentId: appointmentId,
+      provider: 'MOCK',
+      amountEtb: 500,
+      status: 'SUCCEEDED',
+      providerRef: 'mock_ref_1',
+      paidAt: '2026-12-15T10:00:00Z',
+    );
+  }
+}
+
+Widget _wrap(Widget child) {
+  return BlocProvider(
+    create: (_) => AppSettingsCubit(),
+    child: MaterialApp(theme: AppTheme.light, home: child),
+  );
+}
+
+void main() {
+  test('AppointmentItem parses deposit fields and computes needsDeposit', () {
+    final item = AppointmentItem.fromJson({
+      'appointmentId': 'a1',
+      'referenceCode': 'MC-1',
+      'doctorId': 'd1',
+      'facilityId': 'f1',
+      'appointmentDate': '2026-12-20',
+      'startTime': '09:00',
+      'endTime': '09:30',
+      'status': 'Pending',
+      'depositRequired': true,
+      'depositAmountEtb': 500,
+      'depositPaid': false,
+    });
+    expect(item.depositRequired, isTrue);
+    expect(item.depositAmountEtb, 500.0);
+    expect(item.needsDeposit, isTrue);
+
+    final paid = AppointmentItem.fromJson({
+      'appointmentId': 'a2',
+      'referenceCode': 'MC-2',
+      'doctorId': 'd1',
+      'facilityId': 'f1',
+      'appointmentDate': '2026-12-20',
+      'startTime': '09:00',
+      'endTime': '09:30',
+      'status': 'Pending',
+      'depositRequired': true,
+      'depositAmountEtb': 500,
+      'depositPaid': true,
+    });
+    expect(paid.needsDeposit, isFalse);
+  });
+
+  test('PaymentApiClient initiates and reads status', () async {
+    final client = PaymentApiClient(
+      baseUrl: 'https://api.example/v1',
+      client: MockClient((request) async {
+        if (request.method == 'POST') {
+          expect(request.url.path, '/v1/appointments/a1/payments');
+          expect(jsonDecode(request.body), {'provider': 'TELEBIRR'});
+          return http.Response(
+            jsonEncode({
+              'paymentId': 'p1',
+              'appointmentId': 'a1',
+              'provider': 'MOCK',
+              'amountEtb': 500,
+              'status': 'PENDING',
+              'providerRef': 'mock_ref_1',
+              'checkoutUrl': 'https://mock-pay.example/checkout/mock_ref_1',
+            }),
+            201,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'paymentId': 'p1',
+            'appointmentId': 'a1',
+            'provider': 'MOCK',
+            'amountEtb': 500,
+            'status': 'SUCCEEDED',
+          }),
+          200,
+        );
+      }),
+    );
+
+    final initiated = await client.initiatePayment(
+      accessToken: 'token',
+      appointmentId: 'a1',
+      provider: 'TELEBIRR',
+    );
+    expect(initiated.status, 'PENDING');
+    expect(initiated.checkoutUrl, contains('mock-pay.example'));
+
+    final status = await client.getPaymentStatus(
+      accessToken: 'token',
+      appointmentId: 'a1',
+    );
+    expect(status?.isSucceeded, isTrue);
+  });
+
+  testWidgets('payment screen pays, opens checkout, and shows success', (
+    tester,
+  ) async {
+    final gateway = _FakePaymentGateway();
+    Uri? openedUrl;
+
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        PaymentScreen(
+          accessToken: 'token',
+          appointmentId: 'a1',
+          amountEtb: 500,
+          referenceCode: 'MC-ABCD1234',
+          api: gateway,
+          openExternalUrl: (url) async {
+            openedUrl = url;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('500 ETB'), findsOneWidget);
+    expect(find.text('Telebirr'), findsOneWidget);
+    expect(find.text('CBE Birr'), findsOneWidget);
+
+    await tester.tap(find.text('CBE Birr'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay deposit'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.initiatedProvider, 'CBE_BIRR');
+    expect(openedUrl.toString(), contains('mock-pay.example'));
+    expect(find.text('Payment received'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  });
+}

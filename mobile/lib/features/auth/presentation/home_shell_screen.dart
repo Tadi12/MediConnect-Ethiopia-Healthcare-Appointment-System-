@@ -18,6 +18,7 @@ import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
+import '../../booking/presentation/payment_screen.dart';
 import '../../booking/presentation/doctor_appointment_queue_screen.dart';
 import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
@@ -273,7 +274,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Reschedule request sent. The doctor will review and approve it.'),
+                  content: Text(
+                    'Reschedule request sent. The doctor will review and approve it.',
+                  ),
                   duration: Duration(seconds: 4),
                 ),
               );
@@ -548,9 +551,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             bookingApi: _bookingApi,
             doctorApi: _doctorMgmtApi,
-          onOpenRequests: () => setState(() => _selectedIndex = 1),
-          onOpenSchedule: () => setState(() => _selectedIndex = 3),
-          onOpenRescheduleRequests: () => setState(() => _selectedIndex = 0),
+            onOpenRequests: () => setState(() => _selectedIndex = 1),
+            onOpenSchedule: () => setState(() => _selectedIndex = 3),
+            onOpenRescheduleRequests: () => setState(() => _selectedIndex = 0),
           ),
         ),
         (
@@ -705,6 +708,24 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 builder: (_) => QrTicketScreen(appointment: appt),
               ),
             ),
+            onPayDeposit: (appt) => Navigator.of(context)
+                .push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => PaymentScreen(
+                      accessToken: widget.session.accessToken,
+                      appointmentId: appt.appointmentId,
+                      amountEtb: appt.depositAmountEtb ?? 0,
+                      referenceCode: appt.referenceCode,
+                    ),
+                  ),
+                )
+                .then((paid) {
+                  if (paid == true) {
+                    _bookingBloc.add(
+                      BookingLoadMyRequested(widget.session.accessToken),
+                    );
+                  }
+                }),
           ),
         ),
       ],
@@ -770,7 +791,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(right: Space.s8),
-                  child:                 StitchIconButton(
+                  child: StitchIconButton(
                     icon: Icons.notifications_outlined,
                     tooltip: 'Notifications',
                     showUnreadDot: _hasUnreadNotifications,
