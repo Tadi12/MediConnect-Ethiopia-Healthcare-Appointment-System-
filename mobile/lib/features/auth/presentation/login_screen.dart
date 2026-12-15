@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   .toggleLanguage(),
                               child: Text(
                                 s.isAm ? 'EN' : 'አማ',
-                                style: TextStyle(color: c.text1),
+                                style: t.labelLarge?.copyWith(color: c.text1),
                               ),
                             ),
                           ],
@@ -384,6 +384,21 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
+                        if (widget.onRegisterFacility != null) ...[
+                          const SizedBox(height: Space.s12),
+                          Center(
+                            child: TextButton(
+                              onPressed: isLoading
+                                  ? null
+                                  : widget.onRegisterFacility,
+                              child: Text(
+                                s.isAm
+                                    ? 'የጤና ተቋም ይመዝግቡ'
+                                    : 'Register a healthcare facility',
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -396,4 +411,3 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-
