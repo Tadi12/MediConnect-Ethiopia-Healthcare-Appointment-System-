@@ -18,4 +18,7 @@ export const env = {
   brevoApiKey: process.env.BREVO_API_KEY || '',
   brevoSenderEmail: process.env.BREVO_SENDER_EMAIL || 'noreply@mediconnect.et',
   brevoSenderName: process.env.BREVO_SENDER_NAME || 'MediConnect Ethiopia',
+  schedulerEnabled: process.env.SCHEDULER_ENABLED !== 'false',
+  schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 60_000),
+  missedGraceMinutes: Number(process.env.MISSED_GRACE_MINUTES || 30),
 };

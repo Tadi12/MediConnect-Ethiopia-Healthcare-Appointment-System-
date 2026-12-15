@@ -23,6 +23,11 @@ const RESCHEDULE_REQUESTS_MIGRATION_PATH = path.join(
   '../src/db/migrations/013_reschedule_requests.sql'
 );
 
+const APPOINTMENT_REMINDERS_MIGRATION_PATH = path.join(
+  __dirname,
+  '../src/db/migrations/014_appointment_reminders.sql'
+);
+
 describe('001_initial_schema.sql', () => {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
@@ -114,6 +119,21 @@ describe('013_reschedule_requests.sql', () => {
     assert.match(
       sql,
       /CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_pending_reschedule_request/
+    );
+  });
+});
+
+describe('014_appointment_reminders.sql', () => {
+  const sql = fs.readFileSync(APPOINTMENT_REMINDERS_MIGRATION_PATH, 'utf8');
+
+  it('adds 24h and 2h reminder sent-at columns to appointments', () => {
+    assert.match(
+      sql,
+      /ADD COLUMN IF NOT EXISTS reminder_24h_sent_at TIMESTAMPTZ/
+    );
+    assert.match(
+      sql,
+      /ADD COLUMN IF NOT EXISTS reminder_2h_sent_at TIMESTAMPTZ/
     );
   });
 });

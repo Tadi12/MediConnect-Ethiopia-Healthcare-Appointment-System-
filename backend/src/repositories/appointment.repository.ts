@@ -51,6 +51,19 @@ export interface PendingRescheduleRequest {
 
 export type VisitType = 'INITIAL' | 'FOLLOW_UP';
 
+export interface ReminderAppointmentRecord {
+  appointmentId: string;
+  referenceCode: string;
+  patientUserId: string;
+  patientName: string | null;
+  preferredLang: 'en' | 'am';
+  doctorName: string | null;
+  facilityName: string | null;
+  slotStartUtc: Date;
+}
+
+export type ReminderKind = '24h' | '2h';
+
 export interface AppointmentRecord {
   appointmentId: string;
   patientId: string;
@@ -138,6 +151,13 @@ export interface AppointmentRepository {
     items: AppointmentRecord[];
   }>;
   expirePendingNow?(): Promise<number>;
+  listDueReminders?(input: {
+    fromUtc: Date;
+    toUtc: Date;
+    kind: ReminderKind;
+  }): Promise<ReminderAppointmentRecord[]>;
+  markReminderSent?(appointmentId: string, kind: ReminderKind): Promise<void>;
+  markConfirmedAsMissed?(graceMinutes: number): Promise<number>;
   bookAtomically(
     input: BookAppointmentInput,
     resolveOutcome: (ctx: {
@@ -648,7 +668,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       const updatedRes = await client.query(
         `UPDATE appointments
          SET slot_id = $2, appointment_date = $3, start_time = $4, end_time = $5,
-             qr_token_hash = $6, updated_at = NOW()
+             qr_token_hash = $6, updated_at = NOW(),
+             reminder_24h_sent_at = NULL, reminder_2h_sent_at = NULL
          WHERE appointment_id = $1
          RETURNING *`,
         [
@@ -1058,6 +1079,94 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         await client.query(
           `UPDATE appointment_slots SET status = 'AVAILABLE', version = version + 1 WHERE slot_id = $1`,
           [row.slot_id]
+        );
+      }
+      await client.query('COMMIT');
+      return res.rowCount ?? 0;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listDueReminders(input: {
+    fromUtc: Date;
+    toUtc: Date;
+    kind: ReminderKind;
+  }): Promise<ReminderAppointmentRecord[]> {
+    const sentColumn =
+      input.kind === '24h' ? 'reminder_24h_sent_at' : 'reminder_2h_sent_at';
+    const res = await this.pool.query(
+      `SELECT a.appointment_id,
+              a.reference_code,
+              pat.user_id AS patient_user_id,
+              pat.full_name AS patient_name,
+              u.preferred_lang,
+              d.full_name AS doctor_name,
+              f.name AS facility_name,
+              s.slot_start_utc
+       FROM appointments a
+       JOIN appointment_slots s ON s.slot_id = a.slot_id
+       JOIN patients pat ON pat.patient_id = a.patient_id
+       JOIN users u ON u.user_id = pat.user_id
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       WHERE a.status = 'Confirmed'
+         AND s.slot_start_utc > $1
+         AND s.slot_start_utc <= $2
+         AND a.${sentColumn} IS NULL
+       ORDER BY s.slot_start_utc ASC
+       LIMIT 500`,
+      [input.fromUtc, input.toUtc]
+    );
+    return res.rows.map((r) => ({
+      appointmentId: String(r.appointment_id),
+      referenceCode: String(r.reference_code),
+      patientUserId: String(r.patient_user_id),
+      patientName: (r.patient_name as string | null) ?? null,
+      preferredLang: (r.preferred_lang === 'am' ? 'am' : 'en') as 'en' | 'am',
+      doctorName: (r.doctor_name as string | null) ?? null,
+      facilityName: (r.facility_name as string | null) ?? null,
+      slotStartUtc: new Date(String(r.slot_start_utc)),
+    }));
+  }
+
+  async markReminderSent(
+    appointmentId: string,
+    kind: ReminderKind
+  ): Promise<void> {
+    const sentColumn =
+      kind === '24h' ? 'reminder_24h_sent_at' : 'reminder_2h_sent_at';
+    await this.pool.query(
+      `UPDATE appointments SET ${sentColumn} = NOW(), updated_at = NOW() WHERE appointment_id = $1`,
+      [appointmentId]
+    );
+  }
+
+  async markConfirmedAsMissed(graceMinutes: number): Promise<number> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query<{ appointment_id: string }>(
+        `UPDATE appointments a
+         SET status = 'Missed', updated_at = NOW()
+         FROM appointment_slots s
+         WHERE a.slot_id = s.slot_id
+           AND a.status = 'Confirmed'
+           AND s.slot_start_utc < NOW() - ($1 || ' minutes')::interval
+         RETURNING a.appointment_id`,
+        [String(Math.trunc(graceMinutes))]
+      );
+      for (const row of res.rows) {
+        await client.query(
+          `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
+           VALUES (NULL, 'APPOINTMENT_MISSED_AUTO', 'APPOINTMENT', $1, $2)`,
+          [
+            row.appointment_id,
+            JSON.stringify({ status: 'Missed', graceMinutes }),
+          ]
         );
       }
       await client.query('COMMIT');

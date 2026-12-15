@@ -2,6 +2,16 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { runMigrations } from './db/migrate';
 import { pool } from './db/pool';
+import { PostgresAppointmentRepository } from './repositories/appointment.repository';
+import {
+  MockPushProvider,
+  NotificationService,
+  PostgresNotificationRepository,
+} from './services/notification.service';
+import {
+  SchedulerService,
+  schedulerRepositoryFrom,
+} from './services/scheduler.service';
 
 async function main() {
   const applied = await runMigrations();
@@ -15,6 +25,27 @@ async function main() {
     console.log(`MediConnect API listening on http://localhost:${env.port}`);
     console.log(`Swagger UI available at http://localhost:${env.port}/api/docs`);
   });
+
+  if (env.schedulerEnabled) {
+    const scheduler = new SchedulerService(
+      schedulerRepositoryFrom(new PostgresAppointmentRepository(pool)),
+      new NotificationService(
+        new PostgresNotificationRepository(pool),
+        new MockPushProvider()
+      ),
+      { missedGraceMinutes: env.missedGraceMinutes }
+    );
+    scheduler.start(env.schedulerIntervalMs);
+    console.log(
+      `Background scheduler started (interval ${env.schedulerIntervalMs}ms, missed grace ${env.missedGraceMinutes}m)`
+    );
+    const shutdown = () => {
+      scheduler.stop();
+      process.exit(0);
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  }
 }
 
 main().catch(async (err) => {
