@@ -6,7 +6,7 @@ import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../data/doctor_management_api_client.dart';
-import '../../../../core/utils/error_message.dart';
+import '../../../core/utils/error_message.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
   const DoctorDashboardScreen({
@@ -38,40 +38,79 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   bool _loading = true;
   bool _failed = false;
   String? _actionMessage;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(initial: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
+  Future<T?> _tryLoad<T>(Future<T> Function() run) async {
     try {
-      final values = await Future.wait<Object>([
-        widget.doctorApi.getMyProfile(accessToken: widget.accessToken),
-        widget.bookingApi.getDoctorQueue(accessToken: widget.accessToken),
-        widget.bookingApi.getMyAppointments(accessToken: widget.accessToken),
-        widget.bookingApi.listPendingRescheduleRequestsForDoctor(
-          accessToken: widget.accessToken,
+      return await run();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _load({bool initial = false}) async {
+    final generation = ++_loadGeneration;
+    if (!initial && mounted) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
+    try {
+      final values = await Future.wait<Object?>([
+        _tryLoad(
+          () => widget.doctorApi.getMyProfile(accessToken: widget.accessToken),
+        ),
+        _tryLoad(
+          () =>
+              widget.bookingApi.getDoctorQueue(accessToken: widget.accessToken),
+        ),
+        _tryLoad(
+          () => widget.bookingApi.getMyAppointments(
+            accessToken: widget.accessToken,
+          ),
+        ),
+        _tryLoad(
+          () => widget.bookingApi.listPendingRescheduleRequestsForDoctor(
+            accessToken: widget.accessToken,
+          ),
         ),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
+
+      final hasPartialFailure =
+          values[0] == null ||
+          values[1] == null ||
+          values[2] == null ||
+          values[3] == null;
       setState(() {
-        _profile = values[0] as DoctorProfileDetail;
-        _requests = values[1] as List<AppointmentItem>;
-        _appointments = values[2] as List<AppointmentItem>;
-        _rescheduleRequests = values[3] as List<RescheduleRequestItem>;
+        _profile = values[0] as DoctorProfileDetail? ?? _profile;
+        _requests = values[1] as List<AppointmentItem>? ?? _requests;
+        _appointments = values[2] as List<AppointmentItem>? ?? _appointments;
+        _rescheduleRequests =
+            values[3] as List<RescheduleRequestItem>? ?? _rescheduleRequests;
         _loading = false;
+        _failed = _profile == null;
+        if (_failed) {
+          _actionMessage = null;
+        } else if (hasPartialFailure) {
+          _actionMessage = 'Some dashboard sections could not be refreshed.';
+        }
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = _profile == null;
+        if (_profile != null) {
+          _actionMessage = 'Some dashboard sections could not be refreshed.';
+        }
       });
     }
   }
@@ -448,7 +487,7 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: Space.s8),
           Text(
             value,
-            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w500),
           ),
           Text(
             label,
