@@ -23,6 +23,7 @@ class WelcomeScreen extends StatelessWidget {
     final settings = context.watch<AppSettingsCubit>().state;
     final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
+    final c = context.colors;
 
     return Scaffold(
       body: Stack(
@@ -89,46 +90,75 @@ class WelcomeScreen extends StatelessWidget {
                                  children: [
                                    const MediConnectThemeToggle(),
                                    const SizedBox(width: Space.s4),
-                                   DropdownButton<AppLanguage>(
-                                     isDense: true,
-                                     value: s.lang,
-                                     items: [
-                                        DropdownMenuItem(
-                                          value: AppLanguage.en,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 70),
-                                            child: Text('EN', style: const TextStyle(fontSize: 14)),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: AppLanguage.am,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 70),
-                                            child: Text('አማ', style: const TextStyle(fontSize: 14)),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: AppLanguage.om,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 70),
-                                            child: Text('ኦሮ', style: const TextStyle(fontSize: 14)),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: AppLanguage.ti,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 70),
-                                            child: Text('ትግ', style: const TextStyle(fontSize: 14)),
-                                          ),
-                                        ),
-                                     ],
-                                     onChanged: (value) {
-                                       if (value != null) {
-                                         context
-                                             .read<AppSettingsCubit>()
-                                             .setLanguage(value);
-                                       }
+                                   PopupMenuButton<AppLanguage>(
+                                     initialValue: s.lang,
+                                     color: c.surface1,
+                                     menuPadding: EdgeInsets.zero,
+                                     padding: EdgeInsets.zero,
+                                     onSelected: (value) {
+                                       context
+                                           .read<AppSettingsCubit>()
+                                           .setLanguage(value);
                                      },
+                                     itemBuilder: (context) => [
+                                       for (final entry in const [
+                                         (AppLanguage.en, 'EN'),
+                                         (AppLanguage.am, 'አማ'),
+                                         (AppLanguage.om, 'ኦሮ'),
+                                         (AppLanguage.ti, 'ትግ'),
+                                       ])
+                                         PopupMenuItem<AppLanguage>(
+                                           value: entry.$1,
+                                           child: ConstrainedBox(
+                                             constraints: const BoxConstraints(
+                                               maxWidth: 70,
+                                             ),
+                                             child: Text(
+                                               entry.$2,
+                                               style: t.bodyMedium?.copyWith(
+                                                 color: c.text1,
+                                               ),
+                                             ),
+                                           ),
+                                         ),
+                                     ],
+                                     child: Container(
+                                       padding: const EdgeInsets.only(
+                                         bottom: Space.s4,
+                                       ),
+                                       decoration: const BoxDecoration(
+                                         border: Border(
+                                           bottom: BorderSide(
+                                             color: Colors.white,
+                                           ),
+                                         ),
+                                       ),
+                                       child: Row(
+                                         mainAxisSize: MainAxisSize.min,
+                                         children: [
+                                           ConstrainedBox(
+                                             constraints: const BoxConstraints(
+                                               maxWidth: 70,
+                                             ),
+                                             child: Text(
+                                               switch (s.lang) {
+                                                 AppLanguage.en => 'EN',
+                                                 AppLanguage.am => 'አማ',
+                                                 AppLanguage.om => 'ኦሮ',
+                                                 AppLanguage.ti => 'ትግ',
+                                               },
+                                               style: t.bodyMedium?.copyWith(
+                                                 color: Colors.white,
+                                               ),
+                                             ),
+                                           ),
+                                           const Icon(
+                                             Icons.arrow_drop_down,
+                                             color: Colors.white,
+                                           ),
+                                         ],
+                                       ),
+                                     ),
                                    ),
                                  ],
                                ),
