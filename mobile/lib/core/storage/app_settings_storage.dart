@@ -17,6 +17,7 @@ class SharedPreferencesAppSettingsStorage implements AppSettingsStorage {
   static const _contrastMode = '${_prefix}contrastMode';
   static const _largeTouchTargets = '${_prefix}largeTouchTargets';
   static const _reduceAnimations = '${_prefix}reduceAnimations';
+  static const _hapticFeedback = '${_prefix}hapticFeedback';
   static const _voiceAssistance = '${_prefix}voiceAssistance';
   static const _spokenNotifications = '${_prefix}spokenNotifications';
   static const _voiceSearch = '${_prefix}voiceSearch';
@@ -38,6 +39,7 @@ class SharedPreferencesAppSettingsStorage implements AppSettingsStorage {
         contrastMode: _contrastFrom(prefs.getString(_contrastMode)),
         largeTouchTargets: prefs.getBool(_largeTouchTargets) ?? false,
         reduceAnimations: prefs.getBool(_reduceAnimations) ?? false,
+        hapticFeedback: prefs.getBool(_hapticFeedback) ?? false,
         voiceAssistance: prefs.getBool(_voiceAssistance) ?? false,
         spokenNotifications: prefs.getBool(_spokenNotifications) ?? false,
         voiceSearch: prefs.getBool(_voiceSearch) ?? true,
@@ -60,6 +62,7 @@ class SharedPreferencesAppSettingsStorage implements AppSettingsStorage {
       await prefs.setString(_contrastMode, state.contrastMode.name);
       await prefs.setBool(_largeTouchTargets, state.largeTouchTargets);
       await prefs.setBool(_reduceAnimations, state.reduceAnimations);
+      await prefs.setBool(_hapticFeedback, state.hapticFeedback);
       await prefs.setBool(_voiceAssistance, state.voiceAssistance);
       await prefs.setBool(_spokenNotifications, state.spokenNotifications);
       await prefs.setBool(_voiceSearch, state.voiceSearch);

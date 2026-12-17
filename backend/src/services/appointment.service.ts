@@ -355,28 +355,6 @@ export class AppointmentService {
       );
     }
 
-    if (
-      input.nextStatus === 'Confirmed' &&
-      this.paymentRepo
-    ) {
-      const requirement = await this.paymentRepo.getDepositRequirement({
-        facilityId: existing.facilityId,
-        doctorId: existing.doctorId,
-      });
-      if (requirement.depositRequired && requirement.amountEtb > 0) {
-        const paid = await this.paymentRepo.hasSucceededPayment(
-          existing.appointmentId
-        );
-        if (!paid) {
-          throw new AppError(
-            409,
-            'Consultation deposit must be paid before this appointment can be confirmed',
-            'PAYMENT_REQUIRED'
-          );
-        }
-      }
-    }
-
     const qrTokenHash =
       input.nextStatus === 'Confirmed'
         ? hashSha256(`${existing.referenceCode}:${existing.slotId}`)
@@ -802,10 +780,10 @@ export class AppointmentService {
         'FORBIDDEN_APPOINTMENT'
       );
     }
-    if (existing.status !== 'Confirmed') {
+    if (existing.status !== 'Confirmed' && existing.status !== 'Pending') {
       throw new AppError(
         400,
-        'Only Confirmed appointments can be rescheduled',
+        'Only Pending or Confirmed appointments can be rescheduled',
         'INVALID_STATE_TRANSITION'
       );
     }
@@ -893,28 +871,41 @@ export class AppointmentService {
       );
     }
 
-    const updated = await this.repo.rescheduleAtomically({
-      appointmentId: existing.appointmentId,
-      newSlotId: request.newSlotId,
-      newReferenceQrHash: hashSha256(`${existing.referenceCode}:${request.newSlotId}`),
-      actorUserId: doctorUserId,
-    });
+    let updated;
+    try {
+      updated = await this.repo.rescheduleAtomically({
+        appointmentId: existing.appointmentId,
+        newSlotId: request.newSlotId,
+        newReferenceQrHash: hashSha256(`${existing.referenceCode}:${request.newSlotId}`),
+        actorUserId: doctorUserId,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {
+        throw new AppError(
+          409,
+          'The requested new time slot is no longer available.',
+          'SLOT_UNAVAILABLE'
+        );
+      }
+      throw err;
+    }
 
     await this.repo.approveRescheduleRequest(requestId, doctorUserId);
 
     if (this.repo.findPatientUserIdByPatientId) {
-      const patientUserId = await this.repo.findPatientUserIdByPatientId(
-        existing.patientId
-      );
-      if (patientUserId) {
-        await this.notifySafely({
-          userId: patientUserId,
-          titleEn: 'Reschedule approved',
-          titleAm: 'የቀጠሮ ቀይር ተረጋግጧል',
-          bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was approved. New time: ${updated.appointmentDate} ${updated.startTime}.`,
-          bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተረጋግጧል። አዲስ ሰዓት: ${updated.appointmentDate} ${updated.startTime}.`,
-        });
-      }
+      void this.repo
+        .findPatientUserIdByPatientId(existing.patientId)
+        .then((patientUserId) => {
+          if (!patientUserId) return;
+          return this.notifySafely({
+            userId: patientUserId,
+            titleEn: 'Reschedule approved',
+            titleAm: 'የቀጠሮ ቀይር ተረጋግጧል',
+            bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was approved. New time: ${updated.appointmentDate} ${updated.startTime}.`,
+            bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተረጋግጧል። አዲስ ሰዓት: ${updated.appointmentDate} ${updated.startTime}.`,
+          });
+        })
+        .catch(() => undefined);
     }
 
     return { appointment: updated, request };
@@ -960,24 +951,29 @@ export class AppointmentService {
       );
     }
 
-    await this.repo.rejectRescheduleRequest(requestId, doctorUserId, rejectionReason.trim());
+    const rejected = await this.repo.rejectRescheduleRequest(
+      requestId,
+      doctorUserId,
+      rejectionReason.trim()
+    );
 
     if (this.repo.findPatientUserIdByPatientId) {
-      const patientUserId = await this.repo.findPatientUserIdByPatientId(
-        existing.patientId
-      );
-      if (patientUserId) {
-        await this.notifySafely({
-          userId: patientUserId,
-          titleEn: 'Reschedule declined',
-          titleAm: 'የቀጠሮ ቀይር ተቀባይነት',
-          bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was declined: ${rejectionReason}`,
-          bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተቀባይነት አላገኘም: ${rejectionReason}`,
-        });
-      }
+      void this.repo
+        .findPatientUserIdByPatientId(existing.patientId)
+        .then((patientUserId) => {
+          if (!patientUserId) return;
+          return this.notifySafely({
+            userId: patientUserId,
+            titleEn: 'Reschedule declined',
+            titleAm: 'የቀጠሮ ቀይር ተቀባይነት',
+            bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was declined: ${rejectionReason}`,
+            bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተቀባይነት አላገኘም: ${rejectionReason}`,
+          });
+        })
+        .catch(() => undefined);
     }
 
-    return { appointment: existing, request: await this.repo.getRescheduleRequest(requestId) };
+    return { appointment: existing, request: rejected };
   }
 
   async submitReview(input: {

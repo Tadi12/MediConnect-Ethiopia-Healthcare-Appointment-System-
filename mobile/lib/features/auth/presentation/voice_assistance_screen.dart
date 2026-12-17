@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/app_services.dart';
+import '../../../core/services/voice_command_parser.dart';
 import '../../../core/services/voice_input_service.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -164,6 +165,14 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
         _state = _VoiceUiState.completed;
         _usingDevice = false;
       });
+      final settings = context.read<AppSettingsCubit>().state;
+      if (settings.voiceAssistance && settings.spokenNotifications) {
+        final action = VoiceCommandParser.parse(_spokenCommand);
+        final lang = settings.voiceLanguage == AppLanguage.am ? 'am' : 'en';
+        AppServices.maybeOf(
+          context,
+        )?.voiceOutput?.speak(action.summary, languageCode: lang);
+      }
     });
   }
 
@@ -281,6 +290,24 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
                   ),
                   const SizedBox(height: Space.s16),
                   _VoiceStatus(state: _state, command: _spokenCommand),
+                  if (_state == _VoiceUiState.completed) ...[
+                    const SizedBox(height: Space.s16),
+                    FilledButton.icon(
+                      onPressed: () {
+                        final action = VoiceCommandParser.parse(
+                          _spokenCommand,
+                        );
+                        VoiceCommandBus.dispatch(action);
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        }
+                      },
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: Text(
+                        VoiceCommandParser.parse(_spokenCommand).summary,
+                      ),
+                    ),
+                  ],
                   if (_state == _VoiceUiState.unavailable) ...[
                     const SizedBox(height: Space.s16),
                     OutlinedButton.icon(

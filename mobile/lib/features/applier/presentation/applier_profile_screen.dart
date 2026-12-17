@@ -14,7 +14,6 @@ import '../../auth/presentation/edit_profile_screen.dart';
 import '../../auth/presentation/settings_screen.dart';
 import '../../facility_registration/data/facility_application_api_client.dart';
 import '../../facility_registration/domain/facility_application.dart';
-import '../../facility_registration/presentation/facility_application_widgets.dart';
 import 'widgets/applier_status_widgets.dart';
 
 class ApplierProfileScreen extends StatefulWidget {

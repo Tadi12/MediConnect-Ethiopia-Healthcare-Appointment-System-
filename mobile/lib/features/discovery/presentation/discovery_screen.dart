@@ -5,11 +5,11 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/services/app_services.dart';
+import '../../../core/services/voice_input_service.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../auth/presentation/high_contrast_settings_screen.dart';
-import '../../auth/presentation/text_size_settings_screen.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../domain/discovery_models.dart';
@@ -51,11 +51,83 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   bool _locationPanelVisible = false;
   String _typeFilter = 'All';
   String? _specialtyFilter;
+  bool _listeningVoiceSearch = false;
+  VoiceInputService? _voiceInput;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _voiceInput = AppServices.maybeOf(context)?.voiceInput;
+  }
 
   @override
   void dispose() {
+    if (_listeningVoiceSearch) {
+      _voiceInput?.cancel();
+    }
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleVoiceSearch(AppSettingsState settings) async {
+    final service = _voiceInput;
+    if (service == null) return;
+    final isAm = settings.language == AppLanguage.am;
+    if (_listeningVoiceSearch) {
+      await service.stop();
+      if (mounted) setState(() => _listeningVoiceSearch = false);
+      return;
+    }
+    setState(() => _listeningVoiceSearch = true);
+    final localeId =
+        settings.voiceLanguage == AppLanguage.am ? 'am_ET' : 'en_US';
+    final ready = await service.initialize(localeId: localeId);
+    if (!mounted) return;
+    if (!ready) {
+      setState(() => _listeningVoiceSearch = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ማይክራፎን አይገኝም። የማይክራፎን ፈቃድ ይስጡ።'
+                : 'Microphone unavailable. Grant microphone access in settings.',
+          ),
+        ),
+      );
+      return;
+    }
+    await service.listen(
+      onPartial: (text) {
+        if (!mounted || !_listeningVoiceSearch) return;
+        final q = text.trim();
+        if (q.isEmpty) return;
+        setState(() {
+          _searchController.text = q;
+        });
+      },
+      onFinal: (text) {
+        if (!mounted) return;
+        final q = text.trim();
+        setState(() {
+          if (q.isNotEmpty) _searchController.text = q;
+          _listeningVoiceSearch = false;
+        });
+        if (q.isNotEmpty) _triggerSearch();
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() => _listeningVoiceSearch = false);
+      },
+      onDone: () {
+        if (!mounted) return;
+        if (_listeningVoiceSearch) {
+          setState(() => _listeningVoiceSearch = false);
+          if (_searchController.text.trim().isNotEmpty) {
+            _triggerSearch();
+          }
+        }
+      },
+    );
   }
 
   void _triggerSearch() {
@@ -112,10 +184,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         ),
       ),
     );
-  }
-
-  void _openAccessibility(Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   void _openFilters() {
@@ -502,15 +570,52 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   ? 'ተቋም፣ አገልግሎት ወይም አካባቢ ይፈልጉ'
                                   : 'Search facilities, specialties',
                               prefixIcon: const Icon(Icons.search_outlined),
-                              suffixIcon: _searchController.text.isNotEmpty
-                                  ? IconButton(
-                                      tooltip: isAm ? 'ፈልግ' : 'Search',
-                                      onPressed: _triggerSearch,
-                                      icon: const Icon(
-                                        Icons.arrow_forward_outlined,
-                                      ),
-                                    )
-                                  : null,
+                              suffixIcon:
+                                  (settings.voiceAssistance &&
+                                          settings.voiceSearch &&
+                                          _voiceInput != null)
+                                      ? Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              tooltip: _listeningVoiceSearch
+                                                  ? (isAm
+                                                        ? 'ማዳመጥ አቁም'
+                                                        : 'Stop listening')
+                                                  : (isAm
+                                                        ? 'በድምፅ ፈልግ'
+                                                        : 'Voice search'),
+                                              onPressed: () =>
+                                                  _toggleVoiceSearch(settings),
+                                              icon: Icon(
+                                                _listeningVoiceSearch
+                                                    ? Icons.mic
+                                                    : Icons.mic_none_outlined,
+                                                color: _listeningVoiceSearch
+                                                    ? c.brand
+                                                    : c.text2,
+                                              ),
+                                            ),
+                                            if (_searchController.text.isNotEmpty)
+                                              IconButton(
+                                                tooltip:
+                                                    isAm ? 'ፈልግ' : 'Search',
+                                                onPressed: _triggerSearch,
+                                                icon: const Icon(
+                                                  Icons.arrow_forward_outlined,
+                                                ),
+                                              ),
+                                          ],
+                                        )
+                                      : _searchController.text.isNotEmpty
+                                      ? IconButton(
+                                          tooltip: isAm ? 'ፈልግ' : 'Search',
+                                          onPressed: _triggerSearch,
+                                          icon: const Icon(
+                                            Icons.arrow_forward_outlined,
+                                          ),
+                                        )
+                                      : null,
                             ),
                           ),
                         ),
@@ -764,27 +869,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   color: c.text2,
                   fontFeatures: AppType.tabular,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.s8),
-          Wrap(
-            spacing: Space.s8,
-            runSpacing: Space.s8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () =>
-                    _openAccessibility(const HighContrastSettingsScreen()),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                icon: const Icon(Icons.contrast, size: 18),
-                label: Text(isAm ? 'ከፍተኛ ንፅፅር' : 'High contrast'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    _openAccessibility(const TextSizeSettingsScreen()),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                icon: const Icon(Icons.format_size, size: 18),
-                label: Text(isAm ? 'ትልቅ ጽሑፍ' : 'Large text'),
               ),
             ],
           ),
@@ -1075,10 +1159,22 @@ class _FacilityLogo extends StatelessWidget {
 }
 
 class _FacilityCoverImage extends StatelessWidget {
-  const _FacilityCoverImage({required this.url, this.height = 156});
+  const _FacilityCoverImage({
+    required this.url,
+    this.fallbackKey = '',
+    this.height = 156,
+  });
 
   final String? url;
+  final String fallbackKey;
   final double height;
+
+  static const _fallbackAssets = [
+    'assets/images/facilities/hospital_1.jpg',
+    'assets/images/facilities/hospital_2.jpg',
+    'assets/images/facilities/hospital_3.jpg',
+    'assets/images/facilities/hospital_4.jpg',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1089,6 +1185,11 @@ class _FacilityCoverImage extends StatelessWidget {
       alpha: 0.35,
     );
     final resolved = url == null ? '' : ApiConfig.resolveAssetUrl(url!);
+    final assetIndex = fallbackKey.isEmpty
+        ? 0
+        : fallbackKey.codeUnits.fold<int>(0, (a, b) => a + b) %
+              _fallbackAssets.length;
+    final fallbackAsset = _fallbackAssets[assetIndex];
 
     Widget placeholder() => ColoredBox(
       color: placeholderBg,
@@ -1101,15 +1202,21 @@ class _FacilityCoverImage extends StatelessWidget {
       ),
     );
 
+    Widget assetFallback() => Image.asset(
+      fallbackAsset,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => placeholder(),
+    );
+
     return SizedBox(
       height: height,
       width: double.infinity,
       child: resolved.isEmpty
-          ? placeholder()
+          ? assetFallback()
           : Image.network(
               resolved,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => placeholder(),
+              errorBuilder: (context, error, stackTrace) => assetFallback(),
             ),
     );
   }
@@ -1164,7 +1271,11 @@ class _FacilityCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                _FacilityCoverImage(url: facility.coverImageUrl, height: 156),
+                _FacilityCoverImage(
+                  url: facility.coverImageUrl,
+                  fallbackKey: facility.facilityId,
+                  height: 156,
+                ),
                 Positioned(
                   top: Space.s12,
                   left: Space.s12,

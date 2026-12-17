@@ -13,6 +13,7 @@ import 'core/services/error_tracking_service.dart';
 import 'core/services/location_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/services/voice_input_service.dart';
+import 'core/services/voice_output_service.dart';
 import 'core/storage/app_settings_storage.dart';
 import 'core/storage/secure_token_storage.dart';
 import 'design/theme.dart';
@@ -116,6 +117,7 @@ class MediConnectApp extends StatelessWidget {
     return AppServices(
       voiceInput: SpeechToTextVoiceInputService(),
       location: GeolocatorLocationService(),
+      voiceOutput: FlutterTtsVoiceOutputService(),
       child: MultiBlocProvider(
         providers: [
           BlocProvider(

@@ -21,7 +21,6 @@ class BookingsScreen extends StatefulWidget {
     this.onBrowseFacilities,
     this.onRescheduleAppointment,
     this.onSubmitReview,
-    this.onPayDeposit,
     this.onAcceptWaitlistOffer,
     this.onDeclineWaitlistOffer,
     this.onLeaveWaitlist,
@@ -38,7 +37,6 @@ class BookingsScreen extends StatefulWidget {
   final void Function(AppointmentItem appointment)? onRescheduleAppointment;
   final void Function(AppointmentItem appointment, int rating, String comment)?
   onSubmitReview;
-  final void Function(AppointmentItem appointment)? onPayDeposit;
   final void Function(WaitlistEntryItem entry)? onAcceptWaitlistOffer;
   final void Function(WaitlistEntryItem entry)? onDeclineWaitlistOffer;
   final void Function(WaitlistEntryItem entry)? onLeaveWaitlist;
@@ -311,22 +309,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   onLoad: () => widget.onLoadQueueStatus!(appt),
                 ),
               ],
-              if (appt.needsDeposit && widget.onPayDeposit != null) ...[
-                const SizedBox(height: Space.s8),
-                FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    widget.onPayDeposit!(appt);
-                  },
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('Pay deposit'),
-                ),
-              ],
               if (appt.status == 'Pending' || appt.status == 'Confirmed') ...[
                 const SizedBox(height: Space.s8),
                 Row(
                   children: [
-                    if (appt.status == 'Confirmed' &&
+                    if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
                         widget.onRescheduleAppointment != null)
                       Expanded(
                         child: OutlinedButton(
@@ -337,7 +324,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           child: const Text('Reschedule'),
                         ),
                       ),
-                    if (appt.status == 'Confirmed' &&
+                    if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
                         widget.onRescheduleAppointment != null)
                       const SizedBox(width: Space.s8),
                     Expanded(
@@ -668,9 +655,6 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 onReview: widget.onSubmitReview != null
                     ? () => _openReviewSheet(context, visible[i])
                     : null,
-                onPayDeposit: widget.onPayDeposit != null
-                    ? () => widget.onPayDeposit!(visible[i])
-                    : null,
                 onLoadQueueStatus: widget.onLoadQueueStatus,
               ),
             ),
@@ -688,7 +672,6 @@ class _AppointmentCard extends StatelessWidget {
     required this.onCancel,
     this.onReschedule,
     this.onReview,
-    this.onPayDeposit,
     this.onLoadQueueStatus,
   });
 
@@ -699,7 +682,6 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback? onReschedule;
   final VoidCallback? onReview;
-  final VoidCallback? onPayDeposit;
   final Future<QueueStatusItem> Function(AppointmentItem appointment)?
   onLoadQueueStatus;
 
@@ -884,12 +866,6 @@ class _AppointmentCard extends StatelessWidget {
             spacing: Space.s8,
             runSpacing: Space.s8,
             children: [
-              if (appt.needsDeposit && onPayDeposit != null)
-                FilledButton.icon(
-                  onPressed: onPayDeposit,
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: Text(isAm ? 'ክፍያ ይክፈሉ' : 'Pay deposit'),
-                ),
               if (appt.status == 'Confirmed')
                 FilledButton.icon(
                   onPressed: onOpenTicket,
@@ -900,7 +876,8 @@ class _AppointmentCard extends StatelessWidget {
                 onPressed: onTapDetails,
                 child: Text(isAm ? 'ዝርዝር' : 'Details'),
               ),
-              if (appt.status == 'Confirmed' && onReschedule != null)
+              if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
+                  onReschedule != null)
                 OutlinedButton(
                   onPressed: onReschedule,
                   child: Text(isAm ? 'ቀይር' : 'Reschedule'),

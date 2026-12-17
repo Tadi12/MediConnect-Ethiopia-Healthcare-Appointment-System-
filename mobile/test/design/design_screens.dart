@@ -167,7 +167,7 @@ class _PreviewBookingGateway implements BookingGateway {
     String? followUpRecommendation,
   }) async => throw UnimplementedError();
   @override
-  Future<AppointmentItem> requestReschedule({
+  Future<void> requestReschedule({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,

@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
-import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -341,6 +341,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     try {
       await widget.onConfirmBooking(_selected!, _reasonController.text.trim());
       if (!mounted) return;
+      AppHaptics.impact(context);
       setState(() {
         _success = true;
         _localSubmitting = false;

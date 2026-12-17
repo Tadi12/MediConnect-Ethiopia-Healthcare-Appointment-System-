@@ -28,6 +28,7 @@ class AppSettingsState extends Equatable {
     this.contrastMode = ContrastMode.standard,
     this.largeTouchTargets = false,
     this.reduceAnimations = false,
+    this.hapticFeedback = false,
     this.voiceAssistance = false,
     this.spokenNotifications = false,
     this.voiceSearch = true,
@@ -42,6 +43,7 @@ class AppSettingsState extends Equatable {
   final ContrastMode contrastMode;
   final bool largeTouchTargets;
   final bool reduceAnimations;
+  final bool hapticFeedback;
   final bool voiceAssistance;
   final bool spokenNotifications;
   final bool voiceSearch;
@@ -56,6 +58,7 @@ class AppSettingsState extends Equatable {
     ContrastMode? contrastMode,
     bool? largeTouchTargets,
     bool? reduceAnimations,
+    bool? hapticFeedback,
     bool? voiceAssistance,
     bool? spokenNotifications,
     bool? voiceSearch,
@@ -70,6 +73,7 @@ class AppSettingsState extends Equatable {
       contrastMode: contrastMode ?? this.contrastMode,
       largeTouchTargets: largeTouchTargets ?? this.largeTouchTargets,
       reduceAnimations: reduceAnimations ?? this.reduceAnimations,
+      hapticFeedback: hapticFeedback ?? this.hapticFeedback,
       voiceAssistance: voiceAssistance ?? this.voiceAssistance,
       spokenNotifications: spokenNotifications ?? this.spokenNotifications,
       voiceSearch: voiceSearch ?? this.voiceSearch,
@@ -87,6 +91,7 @@ class AppSettingsState extends Equatable {
     contrastMode,
     largeTouchTargets,
     reduceAnimations,
+    hapticFeedback,
     voiceAssistance,
     spokenNotifications,
     voiceSearch,
@@ -162,6 +167,9 @@ class AppSettingsCubit extends Cubit<AppSettingsState> {
   void setReduceAnimations(bool enabled) =>
       _commit(state.copyWith(reduceAnimations: enabled));
 
+  void setHapticFeedback(bool enabled) =>
+      _commit(state.copyWith(hapticFeedback: enabled));
+
   void setVoiceAssistance(bool enabled) =>
       _commit(state.copyWith(voiceAssistance: enabled));
 
@@ -186,6 +194,7 @@ class AppSettingsCubit extends Cubit<AppSettingsState> {
         contrastMode: ContrastMode.standard,
         largeTouchTargets: false,
         reduceAnimations: false,
+        hapticFeedback: false,
         voiceAssistance: false,
         spokenNotifications: false,
         voiceSearch: true,

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/app_services.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/notification_api_client.dart';
@@ -27,6 +29,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _loading = true;
   String? _error;
   bool _unreadOnly = false;
+  bool _spokeUnread = false;
+
+  void _speakNotification(String title, String body) {
+    final services = AppServices.maybeOf(context);
+    final settings = context.read<AppSettingsCubit>().state;
+    final lang = settings.voiceLanguage == AppLanguage.am ? 'am' : 'en';
+    services?.voiceOutput?.speak('$title. $body', languageCode: lang);
+  }
 
   @override
   void initState() {
@@ -53,6 +63,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _items = items;
         _loading = false;
       });
+      if (!_spokeUnread && mounted) {
+        final settings = context.read<AppSettingsCubit>().state;
+        final unread = items.where((n) => !n.isRead).toList();
+        if (unread.isNotEmpty) {
+          AppHaptics.impact(context);
+        }
+        if (settings.voiceAssistance && settings.spokenNotifications) {
+          if (unread.isNotEmpty) {
+            _spokeUnread = true;
+            final isAm = settings.language == AppLanguage.am;
+            final first = unread.first;
+            _speakNotification(
+              isAm ? first.titleAm : first.titleEn,
+              isAm ? first.bodyAm : first.bodyEn,
+            );
+          }
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -98,8 +126,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAm =
-        context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+    final settings = context.watch<AppSettingsCubit>().state;
+    final isAm = settings.language == AppLanguage.am;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
@@ -280,6 +308,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                         ),
                                       ),
                                     ),
+                                    if (settings.voiceAssistance &&
+                                        settings.spokenNotifications)
+                                      IconButton(
+                                        tooltip: isAm ? 'አንብብ' : 'Read aloud',
+                                        onPressed: () =>
+                                            _speakNotification(title, body),
+                                        icon: Icon(
+                                          Icons.volume_up_outlined,
+                                          size: 18,
+                                          color: c.brand,
+                                        ),
+                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: Space.s4),

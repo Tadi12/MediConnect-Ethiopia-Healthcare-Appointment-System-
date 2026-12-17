@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'location_service.dart';
 import 'voice_input_service.dart';
+import 'voice_output_service.dart';
 
 /// App-wide access to optional platform services.
 ///
@@ -12,16 +13,20 @@ class AppServices extends InheritedWidget {
     super.key,
     required this.voiceInput,
     required this.location,
+    this.voiceOutput,
     required super.child,
   });
 
   final VoiceInputService voiceInput;
   final LocationService location;
+  final VoiceOutputService? voiceOutput;
 
   static AppServices? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppServices>();
 
   @override
   bool updateShouldNotify(AppServices oldWidget) =>
-      voiceInput != oldWidget.voiceInput || location != oldWidget.location;
+      voiceInput != oldWidget.voiceInput ||
+      location != oldWidget.location ||
+      voiceOutput != oldWidget.voiceOutput;
 }

@@ -807,7 +807,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       referenceCode: String(row.reference_code),
       patientId: String(row.patient_id),
       patientName: row.patient_name ? String(row.patient_name) : null,
-      patientPhone: row.phone_e164 ? String(row.phone_e164) : null,
+      patientPhone: row.patient_phone ? String(row.patient_phone) : null,
       status: row.status as RescheduleRequestStatus,
       respondedAt: row.responded_at ? new Date(String(row.responded_at)) : null,
       rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,

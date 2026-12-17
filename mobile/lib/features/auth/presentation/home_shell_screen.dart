@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException;
 import 'dart:math';
@@ -11,6 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/network_status_service.dart';
+import '../../../core/services/voice_command_parser.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
@@ -20,10 +23,10 @@ import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
-import '../../booking/presentation/payment_screen.dart';
 import '../../booking/presentation/doctor_appointment_queue_screen.dart';
 import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
+import '../../booking/presentation/reschedule_requests_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
 import '../../booking/presentation/staff_approvals_screen.dart';
 import '../../discovery/data/discovery_api_client.dart';
@@ -141,6 +144,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final SyncCubit _syncCubit;
   bool _hasUnreadNotifications = false;
   String? _myFacilityId;
+  StreamSubscription<VoiceCommandAction>? _voiceSub;
 
   @override
   void initState() {
@@ -194,6 +198,42 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     if (widget.session.user.role == UserRole.facilityAdmin ||
         widget.session.user.role == UserRole.checkInStaff) {
       _loadMyFacility();
+    }
+    _voiceSub = VoiceCommandBus.stream.listen(_handleVoiceCommand);
+  }
+
+  void _handleVoiceCommand(VoiceCommandAction action) {
+    if (!mounted) return;
+    final settings = context.read<AppSettingsCubit>().state;
+    if (!settings.voiceAssistance) return;
+    final role = widget.session.user.role;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    switch (action.type) {
+      case VoiceActionType.openExplore:
+        if (!settings.voiceNavigation) return;
+        setState(() => _selectedIndex = 0);
+      case VoiceActionType.openAppointments:
+        if (!settings.voiceNavigation) return;
+        if (role == UserRole.patient || role == UserRole.doctor) {
+          setState(() => _selectedIndex = 1);
+        }
+      case VoiceActionType.openProfile:
+        if (!settings.voiceNavigation) return;
+        setState(() => _selectedIndex = 99);
+      case VoiceActionType.openNotifications:
+        if (!settings.voiceNavigation) return;
+        _openNotifications();
+      case VoiceActionType.openSettings:
+        if (!settings.voiceNavigation) return;
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+      case VoiceActionType.search:
+        if (!settings.voiceSearch) return;
+        if (role == UserRole.patient) {
+          _discoveryBloc.add(DiscoveryLoadRequested(query: action.searchQuery));
+          setState(() => _selectedIndex = 0);
+        }
     }
   }
 
@@ -265,6 +305,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
   @override
   void dispose() {
+    _voiceSub?.cancel();
     _discoveryBloc.close();
     _bookingBloc.close();
     _syncCubit.close();
@@ -879,7 +920,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             doctorApi: _doctorMgmtApi,
             onOpenRequests: () => setState(() => _selectedIndex = 1),
             onOpenSchedule: () => setState(() => _selectedIndex = 3),
-            onOpenRescheduleRequests: () => setState(() => _selectedIndex = 0),
+            onOpenRescheduleRequests: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RescheduleRequestsScreen(
+                  accessToken: widget.session.accessToken,
+                  api: _bookingApi,
+                ),
+              ),
+            ),
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
           ),
@@ -1059,24 +1107,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 builder: (_) => QrTicketScreen(appointment: appt),
               ),
             ),
-            onPayDeposit: (appt) => Navigator.of(context)
-                .push<bool>(
-                  MaterialPageRoute<bool>(
-                    builder: (_) => PaymentScreen(
-                      accessToken: widget.session.accessToken,
-                      appointmentId: appt.appointmentId,
-                      amountEtb: appt.depositAmountEtb ?? 0,
-                      referenceCode: appt.referenceCode,
-                    ),
-                  ),
-                )
-                .then((paid) {
-                  if (paid == true) {
-                    _bookingBloc.add(
-                      BookingLoadMyRequested(widget.session.accessToken),
-                    );
-                  }
-                }),
             onAcceptWaitlistOffer: (entry) => _bookingBloc.add(
               BookingWaitlistAcceptRequested(
                 accessToken: widget.session.accessToken,
@@ -1238,7 +1268,10 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                             ),
                           ),
                       ],
-                      onTap: (i) => setState(() => _selectedIndex = i),
+                      onTap: (i) {
+                        AppHaptics.selection(context);
+                        setState(() => _selectedIndex = i);
+                      },
                     ),
                   ),
           );

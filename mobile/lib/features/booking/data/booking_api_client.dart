@@ -46,7 +46,7 @@ abstract class BookingGateway {
     String? followUpRecommendation,
   });
 
-  Future<AppointmentItem> requestReschedule({
+  Future<void> requestReschedule({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
@@ -290,7 +290,7 @@ class BookingApiClient implements BookingGateway {
   }
 
   @override
-  Future<AppointmentItem> requestReschedule({
+  Future<void> requestReschedule({
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
@@ -303,11 +303,14 @@ class BookingApiClient implements BookingGateway {
       },
       body: jsonEncode({'newSlotId': newSlotId}),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final data = res.body.isNotEmpty
+        ? jsonDecode(res.body) as Map<String, dynamic>?
+        : null;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'Could not request reschedule.');
+      throw Exception(
+        (data?['error'] as String?) ?? 'Could not request reschedule.',
+      );
     }
-    return AppointmentItem.fromJson(data);
   }
 
   @override
@@ -315,7 +318,7 @@ class BookingApiClient implements BookingGateway {
     required String accessToken,
   }) async {
     final res = await _client.get(
-      Uri.parse('$_baseUrl/reschedule-requests'),
+      Uri.parse('$_baseUrl/appointments/reschedule-requests'),
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -362,7 +365,7 @@ class BookingApiClient implements BookingGateway {
     String? rejectionReason,
   }) async {
     final res = await _client.patch(
-      Uri.parse('$_baseUrl/reschedule-requests/$requestId'),
+      Uri.parse('$_baseUrl/appointments/reschedule-requests/$requestId'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessToken',

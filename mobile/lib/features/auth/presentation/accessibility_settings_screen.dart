@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -118,55 +119,6 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.s20),
-            const _SectionLabel(label: 'Live settings preview'),
-            const SizedBox(height: Space.s8),
-            StitchCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Dr. Dawit Tadesse', style: text.titleSmall),
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              'Cardiology · Black Lion Hospital',
-                              style: text.bodyMedium?.copyWith(
-                                color: colors.text2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: Space.s8),
-                      const StitchStatusBadge(
-                        label: 'Confirmed',
-                        tone: StitchBadgeTone.success,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.s16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.qr_code_2),
-                      label: const Text('View QR ticket'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: Size.fromHeight(
-                          settings.largeTouchTargets ? 56 : 48,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.s20),
             const _SectionLabel(label: 'Display & readability'),
             const SizedBox(height: Space.s8),
             _SettingsGroup(
@@ -204,6 +156,18 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                   subtitle: 'Minimize screen transitions and motion',
                   value: settings.reduceAnimations,
                   onChanged: cubit.setReduceAnimations,
+                ),
+                _SwitchSetting(
+                  icon: Icons.vibration_outlined,
+                  title: 'Vibration feedback',
+                  subtitle: 'Haptic vibration on taps, navigation, and alerts',
+                  value: settings.hapticFeedback,
+                  onChanged: (enabled) {
+                    cubit.setHapticFeedback(enabled);
+                    if (enabled) {
+                      HapticFeedback.mediumImpact();
+                    }
+                  },
                 ),
               ],
             ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/ethiopian_calendar.dart';
@@ -95,7 +97,14 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
       if (reason == null || reason.isEmpty) return;
     }
 
-    setState(() => _feedback = null);
+    final previous = List<RescheduleRequestItem>.from(_items);
+    setState(() {
+      _items = _items
+          .where((entry) => entry.requestId != item.requestId)
+          .toList();
+      _feedback = 'Reschedule request ${status.toLowerCase()}.';
+      _feedbackSuccess = true;
+    });
     try {
       if (status == 'Approved') {
         await widget.api.approveRescheduleRequest(
@@ -110,14 +119,11 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
         );
       }
       if (!mounted) return;
-      setState(() {
-        _feedback = 'Reschedule request ${status.toLowerCase()}.';
-        _feedbackSuccess = true;
-      });
-      await _load();
+      unawaited(_load());
     } catch (error) {
       if (!mounted) return;
       setState(() {
+        _items = previous;
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
