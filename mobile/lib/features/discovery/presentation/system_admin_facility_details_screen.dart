@@ -354,29 +354,41 @@ class _SystemAdminFacilityDetailsScreenState
     final overview = _overview;
     final facility = overview?.facility;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(tooltip: 'Back to facilities', onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, size: 20)),
-        title: const Text('Facility Details'),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh_outlined)), const MediConnectThemeToggle()],
-      ),
-      body: _loading && overview == null
-          ? const SingleChildScrollView(
-              padding: EdgeInsets.all(Space.s20),
-              child: Column(
-                children: [
-                  StitchSkeletonCard(height: 156),
-                  SizedBox(height: Space.s16),
-                  StitchSkeletonCard(height: 220),
-                  SizedBox(height: Space.s16),
-                  StitchSkeletonCard(height: 180),
-                ],
-              ),
-            )
-          : _message != null && overview == null
+      body: SafeArea(
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Facility Details',
+            onBack: () => Navigator.maybePop(context),
+            backTooltip: 'Back to facilities',
+            trailing: StitchIconButton(
+              icon: Icons.refresh_outlined,
+              tooltip: 'Refresh',
+              onPressed: _load,
+              onTeal: true,
+              visualSize: 38,
+              iconSize: 18,
+            ),
+          ),
+          body: _loading && overview == null
+              ? const Padding(
+                  padding: EdgeInsets.all(Space.s20),
+                  child: Column(
+                    children: [
+                      StitchSkeletonCard(height: 156),
+                      SizedBox(height: Space.s16),
+                      StitchSkeletonCard(height: 220),
+                      SizedBox(height: Space.s16),
+                      StitchSkeletonCard(height: 180),
+                    ],
+                  ),
+                )
+              : _message != null && overview == null
               ? Center(child: Padding(padding: const EdgeInsets.all(Space.s24), child: StitchErrorState(title: 'Could not load facility details', message: _message!, icon: Icons.wifi_off_rounded, retryLabel: 'Retry connection', onRetry: _load)))
               : LayoutBuilder(builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 980;
-                  return SingleChildScrollView(
+                  return Padding(
                     padding: const EdgeInsets.all(Space.s20),
                     child: Center(child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1220),
@@ -472,6 +484,8 @@ class _SystemAdminFacilityDetailsScreenState
                     )),
                   );
                 }),
+        ),
+      ),
     );
   }
 

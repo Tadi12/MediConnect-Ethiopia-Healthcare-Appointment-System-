@@ -14,10 +14,14 @@ class DoctorAppointmentQueueScreen extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.api,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final BookingGateway api;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<DoctorAppointmentQueueScreen> createState() =>
@@ -222,36 +226,33 @@ class _DoctorAppointmentQueueScreenState
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s16,
-          Space.s12,
-          Space.s16,
-          Space.s24,
+      child: MediConnectTealPage(
+        header: MediConnectTealHeader(
+          title: 'Appointment Queue',
+          subtitle: '${_todayLabel()}${facility == null ? '' : ' · $facility'} (${today.length})',
+          onOpenNotifications: widget.onOpenNotifications,
+          hasUnreadNotifications: widget.hasUnreadNotifications,
+          actions: [
+            StitchIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: _load,
+              onTeal: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ],
         ),
-        children: [
-          Text('Appointment Queue', style: text.headlineSmall),
-          const SizedBox(height: Space.s4),
-          Row(
-            children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 16,
-                color: colors.text2,
-              ),
-              const SizedBox(width: Space.s8),
-              Expanded(
-                child: Text(
-                  '${_todayLabel()}${facility == null ? '' : ' · $facility'}',
-                  style: text.bodyMedium?.copyWith(color: colors.text2),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text('${today.length}', style: text.titleMedium),
-            ],
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s20,
+            Space.s16,
+            Space.s24,
           ),
-          const SizedBox(height: Space.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -327,7 +328,9 @@ class _DoctorAppointmentQueueScreenState
                 ),
               ),
             ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

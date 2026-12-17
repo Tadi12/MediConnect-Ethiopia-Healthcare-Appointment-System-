@@ -252,9 +252,9 @@ export class PostgresNotificationRepository implements NotificationRepository {
   ): Promise<void> {
     await this.pool.query(
       `UPDATE notifications
-       SET delivery_status = $2,
+       SET delivery_status = $2::notification_delivery_status,
            retry_count = $3,
-           sent_at = CASE WHEN $2 = 'SENT' THEN NOW() ELSE sent_at END
+           sent_at = CASE WHEN $2::notification_delivery_status = 'SENT' THEN NOW() ELSE sent_at END
        WHERE notification_id = $1`,
       [notificationId, status, retryCount]
     );

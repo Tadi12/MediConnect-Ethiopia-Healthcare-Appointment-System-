@@ -110,66 +110,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            padding: const EdgeInsets.all(Space.s16),
-            children: [
-              // Stitch Header
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  StitchIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: 'Back',
-                    visualSize: 36,
-                    iconSize: 18,
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  const SizedBox(width: Space.s8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FitText(
-                          isAm ? 'ማሳወቂያዎች' : 'Notifications',
-                          style: t.headlineSmall,
-                        ),
-                        const SizedBox(height: Space.s2),
-                        Text(
-                          isAm
-                              ? 'የቀጠሮ ዝማኔዎች እና የክሊኒክ ማስታወሻዎች'
-                              : 'Appointment updates & clinic reminders',
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Loose-flexed so the header row cannot overflow at
-                  // narrow widths / large text scales; label scales down.
-                  Flexible(
-                    child: AnimatedSwitcher(
-                      duration: AppMotion.medium,
-                      switchInCurve: AppMotion.ease,
-                      switchOutCurve: AppMotion.ease,
-                      child: unreadCount > 0
-                          ? TextButton(
-                              key: const ValueKey('mark-all'),
-                              onPressed: _markAllRead,
-                              child: FitText(
-                                isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
-                              ),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('mark-all-idle'),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.s16),
-
-              // Filter Chips matching Stitch notifications/code.html
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
+            return RefreshIndicator(
+              onRefresh: _load,
+              child: MediConnectTealPage(
+                header: MediConnectTealHeader(
+                  centerTitle: true,
+                  title: isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                  onBack: () => Navigator.of(context).maybePop(),
+                  trailing: unreadCount > 0
+                      ? StitchIconButton(
+                          icon: Icons.done_all_rounded,
+                          tooltip: isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
+                          onTeal: true,
+                          visualSize: 38,
+                          iconSize: 20,
+                          onPressed: _markAllRead,
+                        )
+                      : null,
+                ),
+                bodyBackgroundColor: c.surface1,
+                body: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(edge, Space.s20, edge, Space.s32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Filter Chips matching Stitch notifications/code.html
               Wrap(
                 spacing: Space.s8,
                 runSpacing: Space.s8,
@@ -323,8 +295,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   );
                 }),
-            ],
-          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -153,7 +153,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             iconSize: 18,
                             onPressed: _busy ? null : widget.onDone,
                           ),
-                          const MediConnectThemeToggle(),
                         ],
                       ),
                       const SizedBox(height: Space.s24),

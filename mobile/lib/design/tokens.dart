@@ -51,29 +51,29 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warning, warningContainer, onWarningContainer;
   final Color overlay, scrim;
 
-  // Google Stitch MediConnect Ethiopia Design System — Light Tokens
+  // MediConnect Ethiopia Design System — Light Tokens
   static const light = AppColors(
-    brand: Color(0xFF008080),
+    brand: Color(0xFF00877F),
     onBrand: Color(0xFFFFFFFF),
-    brandNavy: Color(0xFF004D40),
+    brandNavy: Color(0xFF006F68),
     brandCyan: Color(0xFF26A69A),
     secondary: Color(0xFF14A89A),
     onSecondary: Color(0xFF00201D),
-    primaryContainer: Color(0xFFE0F2F1),
-    onPrimaryContainer: Color(0xFF004D40),
+    primaryContainer: Color(0xFFE6F4F2),
+    onPrimaryContainer: Color(0xFF006F68),
     secondaryContainer: Color(0xFFB3FFF3),
     onSecondaryContainer: Color(0xFF003732),
-    bg: Color(0xFFF5F8FC),
+    bg: Color(0xFFF4F6FB),
     surface1: Color(0xFFFFFFFF),
     surface2: Color(0xFFEBF1FE),
     surface3: Color(0xFFDCE3EF),
-    borderSubtle: Color(0xFFDCE3EF),
+    borderSubtle: Color(0xFFE5EAF0),
     borderStrong: Color(0xFFA0AEC0),
     borderControl: Color(0xFF717782),
-    text1: Color(0xFF172B4D),
-    text2: Color(0xFF414751),
-    text3: Color(0xFF717782),
-    selected: Color(0xFFE0F2F1),
+    text1: Color(0xFF192B45),
+    text2: Color(0xFF4B586E),
+    text3: Color(0xFF6B778C),
+    selected: Color(0xFFE6F4F2),
     danger: Color(0xFFBA1A1A),
     errorContainer: Color(0xFFFFDAD6),
     onErrorContainer: Color(0xFF410002),
@@ -262,11 +262,13 @@ abstract final class Radii {
       mdValue = 12,
       lgValue = 16,
       xlValue = 24,
+      xxlValue = 32,
       fullValue = 9999;
   static const sm = BorderRadius.all(Radius.circular(smValue));
   static const md = BorderRadius.all(Radius.circular(mdValue));
   static const lg = BorderRadius.all(Radius.circular(lgValue));
   static const xl = BorderRadius.all(Radius.circular(xlValue));
+  static const xxl = BorderRadius.all(Radius.circular(xxlValue));
   static const full = BorderRadius.all(Radius.circular(fullValue));
 }
 

@@ -17,11 +17,15 @@ class FacilityMonitorScreen extends StatefulWidget {
     required this.accessToken,
     this.client,
     this.baseUrl,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final http.Client? client;
   final String? baseUrl;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<FacilityMonitorScreen> createState() => _FacilityMonitorScreenState();
@@ -315,6 +319,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
@@ -322,6 +327,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                     style: t.titleMedium,
                   ),
                 ),
+                const SizedBox(width: Space.s8),
                 Text(
                   _statusLabel(item.status),
                   style: t.bodySmall?.copyWith(
@@ -332,7 +338,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
             ),
             const SizedBox(height: Space.s4),
             Text(
-              item.referenceCode,
+              allowBreaks(item.referenceCode),
               style: t.bodySmall?.copyWith(
                 color: c.text2,
                 fontFeatures: AppType.tabular,
@@ -521,46 +527,43 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                 },
                 icon: const Icon(Icons.close),
               );
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: ListView(
-              padding: EdgeInsets.all(edge),
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: 'Appointment monitoring',
+            subtitle:
+                'Track bookings, doctor approvals, and front-desk check-ins.',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                tooltip: 'Refresh appointments',
+                onPressed: _loading ? null : _load,
+                icon: Icons.refresh_rounded,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
+            ],
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: Padding(
+                padding: EdgeInsets.all(edge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Appointment monitoring',
-                            style: t.headlineSmall,
-                          ),
-                          const SizedBox(height: Space.s4),
-                          Text(
-                            'Track bookings, doctor approvals, and front-desk check-ins.',
-                            style: t.bodyMedium?.copyWith(color: c.text2),
-                          ),
-                        ],
-                      ),
-                    ),
                     if (wide && !_loading && _items.isNotEmpty) ...[
-                      OutlinedButton.icon(
-                        onPressed: _copyCsv,
-                        icon: const Icon(Icons.download_outlined),
-                        label: const Text('Export daily log'),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton.icon(
+                          onPressed: _copyCsv,
+                          icon: const Icon(Icons.download_outlined),
+                          label: const Text('Export daily log'),
+                        ),
                       ),
-                      const SizedBox(width: Space.s8),
+                      const SizedBox(height: Space.s12),
                     ],
-                    StitchIconButton(
-                      tooltip: 'Refresh appointments',
-                      onPressed: _loading ? null : _load,
-                      icon: Icons.refresh_rounded,
-                    ),
-                  ],
-                ),
                 if (!wide && !_loading && _items.isNotEmpty) ...[
                   const SizedBox(height: Space.s8),
                   Align(
@@ -616,39 +619,63 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                             ),
                           ),
                           const SizedBox(height: Space.s12),
-                          Wrap(
-                            spacing: Space.s8,
-                            runSpacing: Space.s8,
-                            children: [
-                              _CountTile(
-                                label: 'Pending review',
-                                value: _counts['pending'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Confirmed',
-                                value: _counts['confirmed'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Checked in',
-                                value: _counts['checkedIn'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Completed',
-                                value: _counts['completed'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Cancelled',
-                                value: _counts['cancelled'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Expired',
-                                value: _counts['expired'] ?? 0,
-                              ),
-                              _CountTile(
-                                label: 'Missed',
-                                value: _counts['missed'] ?? 0,
-                              ),
-                            ],
+                          LayoutBuilder(
+                            builder: (context, countBox) {
+                              final cols = countBox.maxWidth >= 600
+                                  ? 4
+                                  : countBox.maxWidth >= 240
+                                  ? 2
+                                  : 1;
+                              final tileWidth =
+                                  (countBox.maxWidth - Space.s8 * (cols - 1)) /
+                                  cols;
+                              final tiles = [
+                                _CountTile(
+                                  label: 'Pending review',
+                                  value: _counts['pending'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Confirmed',
+                                  value: _counts['confirmed'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Checked in',
+                                  value: _counts['checkedIn'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Completed',
+                                  value: _counts['completed'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Cancelled',
+                                  value: _counts['cancelled'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Expired',
+                                  value: _counts['expired'] ?? 0,
+                                ),
+                                _CountTile(
+                                  label: 'Missed',
+                                  value: _counts['missed'] ?? 0,
+                                ),
+                              ];
+                              return Wrap(
+                                spacing: Space.s8,
+                                runSpacing: Space.s8,
+                                children: [
+                                  for (var i = 0; i < tiles.length; i++)
+                                    SizedBox(
+                                      width:
+                                          (i == tiles.length - 1 &&
+                                              cols == 2 &&
+                                              tiles.length.isOdd)
+                                          ? countBox.maxWidth
+                                          : tileWidth,
+                                      child: tiles[i],
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -727,7 +754,9 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                     _appointmentCard(context, item),
                     const SizedBox(height: Space.s8),
                   ],
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         );

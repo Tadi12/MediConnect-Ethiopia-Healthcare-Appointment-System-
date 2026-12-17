@@ -272,29 +272,30 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to check-in queue',
-          onPressed: () =>
-              Navigator.of(context)
-                  .pop(<String, dynamic>{'checkedIn': _didCheckIn}),
-          icon: const Icon(Icons.arrow_back_outlined, size: 20),
-        ),
-        title: const Text('Scan QR Ticket'),
-        actions: const [MediConnectThemeToggle()],
-      ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                Space.s16,
-                Space.s8,
-                Space.s16,
-                Space.s24,
-              ),
-              children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Scan QR Ticket',
+            onBack: () => Navigator.of(
+              context,
+            ).pop(<String, dynamic>{'checkedIn': _didCheckIn}),
+            backTooltip: 'Back to check-in queue',
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                 Text(
                   '${facilityName ?? 'Healthcare facility'} · Reception desk',
                   style: text.bodyMedium?.copyWith(color: colors.text2),
@@ -427,7 +428,9 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                   icon: const Icon(Icons.groups_outlined),
                   label: const Text("View Today's Queue"),
                 ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

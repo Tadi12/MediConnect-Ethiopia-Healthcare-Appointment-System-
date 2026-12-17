@@ -17,6 +17,8 @@ class DoctorDashboardScreen extends StatefulWidget {
     required this.onOpenRequests,
     required this.onOpenSchedule,
     required this.onOpenRescheduleRequests,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
@@ -25,6 +27,8 @@ class DoctorDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenSchedule;
   final VoidCallback onOpenRescheduleRequests;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
@@ -318,39 +322,35 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s16,
-          Space.s12,
-          Space.s16,
-          Space.s24,
+      child: MediConnectTealPage(
+        header: MediConnectTealHeader(
+          greeting: (profile?.qualification?.trim().isNotEmpty ?? false)
+              ? profile!.qualification!
+              : 'MediConnect clinician',
+          title: profile?.fullName ?? 'Doctor',
+          onOpenNotifications: widget.onOpenNotifications,
+          hasUnreadNotifications: widget.hasUnreadNotifications,
+          actions: [
+            StitchIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: _load,
+              onTeal: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ],
         ),
-        children: [
-          Row(
-            children: [
-              StitchAvatar(name: profile?.fullName ?? 'Doctor', size: 52),
-              const SizedBox(width: Space.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(profile?.fullName ?? 'Doctor', style: text.titleLarge),
-                    const SizedBox(height: Space.s4),
-                    Text(
-                      (profile?.qualification?.trim().isNotEmpty ?? false)
-                          ? profile!.qualification!
-                          : 'MediConnect clinician',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: colors.text2),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.verified_outlined, color: colors.brand),
-            ],
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s20,
+            Space.s16,
+            Space.s24,
           ),
-          const SizedBox(height: Space.s20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           if (isCompact) ...[
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,7 +456,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 onReject: () => _setRescheduleRequestStatus(item, 'Rejected'),
               ),
             ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

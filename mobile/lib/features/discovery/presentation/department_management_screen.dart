@@ -43,12 +43,16 @@ class DepartmentManagementScreen extends StatefulWidget {
     required this.facilityId,
     this.client,
     this.baseUrl,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final String facilityId;
   final http.Client? client;
   final String? baseUrl;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<DepartmentManagementScreen> createState() => _DepartmentManagementScreenState();
@@ -209,33 +213,110 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
       final activeCount = _departments.where((department) => department.isActive).length;
       final pausedCount = _departments.length - activeCount;
       final doctorCount = _departments.fold<int>(0, (sum, department) => sum + department.doctorCount);
-      return Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1240),
-        child: ListView(padding: EdgeInsets.all(wide ? Space.s24 : Space.s16), children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Department management', style: t.headlineSmall),
-              const SizedBox(height: Space.s4),
-              Text('Organize clinical services and manage department availability.', style: t.bodyMedium?.copyWith(color: c.text2)),
-            ])),
-            IconButton(tooltip: 'Refresh departments', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined)),
-          ]),
+      return MediConnectTealPage(
+        header: MediConnectTealHeader(
+          title: 'Department management',
+          subtitle:
+              'Organize clinical services and manage department availability.',
+          onOpenNotifications: widget.onOpenNotifications,
+          hasUnreadNotifications: widget.hasUnreadNotifications,
+          actions: [
+            StitchIconButton(
+              tooltip: 'Refresh departments',
+              onPressed: _loading ? null : _load,
+              icon: Icons.refresh_outlined,
+              onTeal: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ],
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: Padding(
+              padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
           const SizedBox(height: Space.s20),
-          Wrap(spacing: Space.s12, runSpacing: Space.s12, children: [
-            _metric(context, 'Departments', _departments.length, Icons.domain_outlined),
-            _metric(context, 'Active', activeCount, Icons.check_circle_outline),
-            _metric(context, 'Paused', pausedCount, Icons.pause_circle_outline),
-            _metric(context, 'Doctors assigned', doctorCount, Icons.medical_services_outlined),
-          ]),
+          LayoutBuilder(
+            builder: (context, metricBox) {
+              final cols = metricBox.maxWidth >= 600
+                  ? 4
+                  : metricBox.maxWidth >= 260
+                  ? 2
+                  : 1;
+              final itemWidth =
+                  (metricBox.maxWidth - Space.s12 * (cols - 1)) / cols;
+              return Wrap(
+                spacing: Space.s12,
+                runSpacing: Space.s12,
+                children: [
+                  SizedBox(
+                    width: itemWidth,
+                    child: _metric(
+                      context,
+                      'Departments',
+                      _departments.length,
+                      Icons.domain_outlined,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _metric(
+                      context,
+                      'Active',
+                      activeCount,
+                      Icons.check_circle_outline,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _metric(
+                      context,
+                      'Paused',
+                      pausedCount,
+                      Icons.pause_circle_outline,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _metric(
+                      context,
+                      'Doctors assigned',
+                      doctorCount,
+                      Icons.medical_services_outlined,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: Space.s20),
-          Wrap(spacing: Space.s12, runSpacing: Space.s8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            SizedBox(width: wide ? 440 : constraints.maxWidth, child: TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Search departments', prefixIcon: Icon(Icons.search_outlined)),
-            )),
-            FilledButton.icon(onPressed: () => _editDepartment(), icon: const Icon(Icons.add_outlined), label: const Text('Add department')),
-          ]),
+          Wrap(
+            spacing: Space.s12,
+            runSpacing: Space.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: wide ? 440 : double.infinity,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Search departments',
+                    prefixIcon: Icon(Icons.search_outlined),
+                  ),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: () => _editDepartment(),
+                icon: const Icon(Icons.add_outlined),
+                label: const Text('Add department'),
+              ),
+            ],
+          ),
           const SizedBox(height: Space.s16),
           if (_error != null)
             StitchErrorState(title: 'Could not load departments', message: _error!, icon: Icons.wifi_off_rounded, retryLabel: 'Retry connection', onRetry: _load)
@@ -249,62 +330,72 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
               actionLabel: _departments.isEmpty ? 'Add department' : null,
               onAction: _departments.isEmpty ? () => _editDepartment() : null,
             )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: departments.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: wide ? 2 : 1,
-                mainAxisExtent: 220,
-                crossAxisSpacing: Space.s12,
-                mainAxisSpacing: Space.s12,
+          else if (wide)
+            for (var i = 0; i < departments.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: Space.s12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _departmentCard(context, departments[i])),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: i + 1 < departments.length
+                        ? _departmentCard(context, departments[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
-              itemBuilder: (context, index) => _departmentCard(context, departments[index]),
-            ),
+            ]
+          else
+            for (var i = 0; i < departments.length; i++) ...[
+              if (i > 0) const SizedBox(height: Space.s12),
+              _departmentCard(context, departments[i]),
+            ],
         ]),
-      ));
+      ))),);
     });
   }
 
   Widget _metric(BuildContext context, String label, int value, IconData icon) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
-    return ConstrainedBox(constraints: const BoxConstraints(minWidth: 168), child: DecoratedBox(
+    return DecoratedBox(
       decoration: BoxDecoration(color: c.surface1, borderRadius: Radii.md, border: Border.all(color: c.borderSubtle)),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12), child: Row(mainAxisSize: MainAxisSize.min, children: [
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s12), child: Row(children: [
         Icon(icon, color: c.brand, size: 20),
         const SizedBox(width: Space.s12),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(value.toString(), style: t.titleMedium?.copyWith(fontFeatures: AppType.tabular)),
           Text(label, style: t.bodySmall?.copyWith(color: c.text2)),
-        ]),
+        ])),
       ])),
-    ));
+    );
   }
 
   Widget _departmentCard(BuildContext context, _Department department) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
     return Card(child: Padding(padding: const EdgeInsets.all(Space.s16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(department.name, style: t.titleLarge)),
+        const SizedBox(width: Space.s8),
         Icon(department.isActive ? Icons.check_circle_outline : Icons.pause_circle_outline, color: department.isActive ? c.success : c.text3, size: 20),
         const SizedBox(width: Space.s4),
         Text(department.isActive ? 'Active' : 'Paused', style: t.bodySmall?.copyWith(color: department.isActive ? c.success : c.text2)),
       ]),
       if (department.description?.isNotEmpty == true) ...[
         const SizedBox(height: Space.s8),
-        Text(department.description!, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: c.text2)),
+        Text(department.description!, style: t.bodyMedium?.copyWith(color: c.text2)),
       ],
-      const Spacer(),
+      const SizedBox(height: Space.s12),
       Row(children: [
         Icon(Icons.medical_services_outlined, size: 18, color: c.text2),
         const SizedBox(width: Space.s8),
-        Text(department.doctorCount.toString() + (department.doctorCount == 1 ? ' doctor assigned' : ' doctors assigned'), style: t.bodySmall?.copyWith(color: c.text2)),
-        const Spacer(),
+        Expanded(child: Text(department.doctorCount.toString() + (department.doctorCount == 1 ? ' doctor assigned' : ' doctors assigned'), style: t.bodySmall?.copyWith(color: c.text2))),
+      ]),
+      const SizedBox(height: Space.s8),
+      Wrap(spacing: Space.s8, runSpacing: Space.s4, children: [
         TextButton(onPressed: () => _editDepartment(department: department), child: const Text('Edit')),
-        const SizedBox(width: Space.s4),
         TextButton(onPressed: () => _toggleActive(department), child: Text(department.isActive ? 'Pause' : 'Activate')),
       ]),
     ])));

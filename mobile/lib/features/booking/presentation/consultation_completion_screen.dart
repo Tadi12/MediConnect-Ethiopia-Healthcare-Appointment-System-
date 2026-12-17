@@ -142,19 +142,27 @@ class _ConsultationCompletionScreenState
     final appointment = widget.appointment;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Consultation'),
-        actions: const [MediConnectThemeToggle()],
-      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s12,
-            Space.s16,
-            Space.s24,
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Consultation',
+            onBack: () => Navigator.of(context).maybePop(),
           ),
-          children: [
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             StitchCard(
               child: Row(
                 children: [
@@ -299,7 +307,11 @@ class _ConsultationCompletionScreenState
               onPressed: _busy ? null : _markNoShow,
               child: const Text('Mark No-Show'),
             ),
-          ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

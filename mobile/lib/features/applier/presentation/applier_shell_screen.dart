@@ -5,6 +5,8 @@ import '../../../design/tokens.dart';
 import '../../auth/data/user_profile_api_client.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../facility_registration/data/facility_application_api_client.dart';
+import '../../notifications/data/notification_api_client.dart';
+import '../../notifications/presentation/notifications_screen.dart';
 import 'applier_apply_screen.dart';
 import 'applier_home_screen.dart';
 import 'applier_profile_screen.dart';
@@ -15,11 +17,13 @@ class ApplierShellScreen extends StatefulWidget {
     required this.session,
     required this.facilityApplicationGateway,
     required this.userProfileGateway,
+    this.notificationGateway,
   });
 
   final AuthSession session;
   final FacilityApplicationGateway facilityApplicationGateway;
   final UserProfileGateway userProfileGateway;
+  final NotificationGateway? notificationGateway;
 
   @override
   State<ApplierShellScreen> createState() => _ApplierShellScreenState();
@@ -29,6 +33,39 @@ class _ApplierShellScreenState extends State<ApplierShellScreen> {
   int _selectedIndex = 0;
   int _homeRevision = 0;
   int _applyRevision = 0;
+  late final NotificationGateway _notificationApi;
+  bool _hasUnreadNotifications = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _notificationApi = widget.notificationGateway ?? NotificationApiClient();
+    _refreshUnreadNotifications();
+  }
+
+  Future<void> _refreshUnreadNotifications() async {
+    try {
+      final items = await _notificationApi.listNotifications(
+        accessToken: widget.session.accessToken,
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasUnreadNotifications = items.any((n) => !n.isRead);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          accessToken: widget.session.accessToken,
+          api: _notificationApi,
+        ),
+      ),
+    );
+    _refreshUnreadNotifications();
+  }
 
   void _select(int index) {
     setState(() {
@@ -57,6 +94,8 @@ class _ApplierShellScreenState extends State<ApplierShellScreen> {
             gateway: widget.facilityApplicationGateway,
             profileGateway: widget.userProfileGateway,
             onStartApplication: () => _select(1),
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
           ApplierApplyScreen(
             key: ValueKey('applier-apply-$_applyRevision'),
@@ -68,6 +107,7 @@ class _ApplierShellScreenState extends State<ApplierShellScreen> {
             session: widget.session,
             gateway: widget.facilityApplicationGateway,
             profileGateway: widget.userProfileGateway,
+            onBack: () => _select(0),
           ),
         ],
       ),

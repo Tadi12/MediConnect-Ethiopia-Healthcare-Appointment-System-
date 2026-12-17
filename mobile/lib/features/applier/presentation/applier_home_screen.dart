@@ -21,12 +21,16 @@ class ApplierHomeScreen extends StatefulWidget {
     required this.gateway,
     this.profileGateway,
     required this.onStartApplication,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final AuthSession session;
   final FacilityApplicationGateway gateway;
   final UserProfileGateway? profileGateway;
   final VoidCallback onStartApplication;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<ApplierHomeScreen> createState() => _ApplierHomeScreenState();
@@ -128,27 +132,54 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
         : widget.session.user.email;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Application status')),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StitchErrorState(
-                title: 'Could not load application status',
-                message: _error!,
-                retryLabel: 'Try again',
-                onRetry: _load,
-              )
-            : ListView(
-                padding: const EdgeInsets.all(Space.s16),
-                children: [
-                  Text('Welcome, $name', style: t.headlineSmall),
-                  const SizedBox(height: Space.s4),
-                  Text(
-                    'Track your facility application here.',
-                    style: t.bodyMedium?.copyWith(color: c.text2),
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            greeting: 'Welcome, $name',
+            title: 'Application status',
+            subtitle: 'Track your facility application here.',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onPressed: _load,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
+            ],
+          ),
+          body: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(Space.s24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _error != null
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.s24),
+                  child: StitchErrorState(
+                    title: 'Could not load application status',
+                    message: _error!,
+                    retryLabel: 'Try again',
+                    onRetry: _load,
                   ),
-                  const SizedBox(height: Space.s16),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.s16,
+                        Space.s20,
+                        Space.s16,
+                        Space.s32,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   if (latest == null) ...[
                     StitchCard(
                       child: Column(
@@ -262,8 +293,12 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                     icon: const Icon(Icons.list_outlined),
                     label: const Text('All my applications'),
                   ),
-                ],
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        ),
       ),
     );
   }

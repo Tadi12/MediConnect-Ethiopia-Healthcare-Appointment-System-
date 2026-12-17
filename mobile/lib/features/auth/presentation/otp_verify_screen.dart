@@ -135,7 +135,6 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                 ],
                               ),
                             ),
-                            const MediConnectThemeToggle(),
                           ],
                         ),
                         const SizedBox(height: Space.s24),

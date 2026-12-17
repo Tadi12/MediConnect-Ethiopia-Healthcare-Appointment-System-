@@ -199,4 +199,19 @@ class AuthApiClient implements AuthGateway {
       'newPassword': newPassword,
     });
   }
+
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _post(
+      '/auth/change-password',
+      {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+      bearerToken: accessToken,
+    );
+  }
 }

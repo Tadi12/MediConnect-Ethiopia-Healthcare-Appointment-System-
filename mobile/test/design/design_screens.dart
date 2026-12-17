@@ -838,6 +838,29 @@ final Map<String, Widget Function()> designScreens = {
       ),
     ),
   ),
+  'patient_profile': () => _wrap(
+    HomeShellScreen(
+      session: const AuthSession(
+        accessToken: 'preview',
+        refreshToken: 'preview',
+        user: AuthUser(
+          userId: '1',
+          phoneE164: '+251955665543',
+          email: 'abebe@example.et',
+          role: UserRole.patient,
+        ),
+      ),
+      discoveryGateway: _PreviewDiscoveryGateway(),
+      bookingGateway: _PreviewBookingGateway(),
+      checkInGateway: _PreviewCheckInGateway(),
+      syncGateway: _PreviewSyncGateway(),
+      userProfileGateway: const _PreviewUserProfileGateway(
+        _PreviewUserProfileGateway.patient,
+      ),
+      cacheStore: InMemoryLocalCacheStore(),
+      initialIndex: 2,
+    ),
+  ),
   'slot_booking': () => _wrap(
     SlotBookingScreen(
       facility: const FacilitySummary(

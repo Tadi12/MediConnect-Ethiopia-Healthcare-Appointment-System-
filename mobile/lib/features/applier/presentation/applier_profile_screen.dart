@@ -9,7 +9,9 @@ import '../../auth/data/user_profile_api_client.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../auth/domain/user_profile.dart';
 import '../../auth/presentation/auth_bloc.dart';
+import '../../auth/presentation/change_password_screen.dart';
 import '../../auth/presentation/edit_profile_screen.dart';
+import '../../auth/presentation/settings_screen.dart';
 import '../../facility_registration/data/facility_application_api_client.dart';
 import '../../facility_registration/domain/facility_application.dart';
 import '../../facility_registration/presentation/facility_application_widgets.dart';
@@ -21,11 +23,13 @@ class ApplierProfileScreen extends StatefulWidget {
     required this.session,
     required this.gateway,
     required this.profileGateway,
+    this.onBack,
   });
 
   final AuthSession session;
   final FacilityApplicationGateway gateway;
   final UserProfileGateway profileGateway;
+  final VoidCallback? onBack;
 
   @override
   State<ApplierProfileScreen> createState() => _ApplierProfileScreenState();
@@ -111,92 +115,282 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
         : widget.session.user.email;
     final phone = profile?.phoneE164?.trim();
     final latest = _latest;
+    final photoUrl = profile?.profilePictureUrl;
+    final languageLabel = switch (settings.language) {
+      AppLanguage.en => 'English',
+      AppLanguage.am => 'አማርኛ',
+      AppLanguage.om => 'Afaan Oromoo',
+      AppLanguage.ti => 'ትግርኛ',
+    };
+
+    Widget infoField(String label, String value, {bool tabular = false}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s16,
+          vertical: Space.s12,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: t.bodySmall?.copyWith(color: c.text3)),
+            const SizedBox(height: Space.s4),
+            Text(
+              value,
+              style: t.titleSmall?.copyWith(
+                color: c.text1,
+                fontFeatures: tabular ? AppType.tabular : null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final avatarWidget = (photoUrl != null && photoUrl.isNotEmpty)
+        ? ClipOval(
+            child: SizedBox.square(
+              dimension: 88,
+              child: Image.network(
+                photoUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    StitchAvatar(name: displayName, size: 88),
+              ),
+            ),
+          )
+        : StitchAvatar(name: displayName, size: 88);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StitchErrorState(
-                title: 'Could not load profile',
-                message: _error!,
-                retryLabel: 'Try again',
-                onRetry: _load,
-              )
-            : ListView(
-                padding: const EdgeInsets.all(Space.s16),
-                children: [
-                  Center(child: StitchAvatar(name: displayName, size: 64)),
-                  const SizedBox(height: Space.s12),
-                  Text(
-                    displayName,
-                    textAlign: TextAlign.center,
-                    style: t.titleMedium,
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Profile',
+            onBack: widget.onBack,
+            trailing: StitchIconButton(
+              icon: Icons.edit_outlined,
+              tooltip: 'Edit Profile',
+              onPressed: _openEditProfile,
+              filledWhite: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ),
+          bodyBackgroundColor: c.surface1,
+          body: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(Space.s24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _error != null
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.s24),
+                  child: StitchErrorState(
+                    title: 'Could not load profile',
+                    message: _error!,
+                    retryLabel: 'Try again',
+                    onRetry: _load,
                   ),
-                  const SizedBox(height: Space.s4),
-                  Text(
-                    widget.session.user.email,
-                    textAlign: TextAlign.center,
-                    style: t.bodyMedium?.copyWith(color: c.text2),
-                  ),
-                  const SizedBox(height: Space.s4),
-                  Text(
-                    'Applier',
-                    textAlign: TextAlign.center,
-                    style: t.bodySmall?.copyWith(color: c.text3),
-                  ),
-                  const SizedBox(height: Space.s24),
-                  StitchCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FacilityApplicationKeyValueRow(
-                          label: 'Full name',
-                          value: displayName,
-                        ),
-                        FacilityApplicationKeyValueRow(
-                          label: 'Email',
-                          value: widget.session.user.email,
-                        ),
-                        FacilityApplicationKeyValueRow(
-                          label: 'Phone number',
-                          value: phone != null && phone.isNotEmpty
-                              ? phone
-                              : 'Not provided',
-                        ),
-                        FacilityApplicationKeyValueRow(
-                          label: 'Application reference',
-                          value: latest?.applicationReference ?? 'Not applied',
-                        ),
-                        const SizedBox(height: Space.s8),
-                        Text('Application status', style: t.labelLarge),
-                        const SizedBox(height: Space.s8),
-                        ApplierStatusChip(status: latest?.status, isAm: isAm),
-                      ],
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.s16,
+                        Space.s24,
+                        Space.s16,
+                        Space.s32,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Semantics(
+                              button: true,
+                              label: 'Change profile photo',
+                              child: InkWell(
+                                onTap: _openEditProfile,
+                                borderRadius: Radii.full,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    avatarWidget,
+                                    Positioned.fill(
+                                      child: Align(
+                                        alignment: Alignment.bottomRight,
+                                        child: SizedBox.square(
+                                          dimension: 32,
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: c.brand,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: c.surface1,
+                                                width: 2,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              Icons.camera_alt_outlined,
+                                              size: 16,
+                                              color: c.onBrand,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: Space.s16),
+                          Text(
+                            displayName,
+                            textAlign: TextAlign.center,
+                            style: t.titleLarge?.copyWith(color: c.text1),
+                          ),
+                          const SizedBox(height: Space.s4),
+                          Text(
+                            allowBreaks(widget.session.user.email),
+                            textAlign: TextAlign.center,
+                            style: t.bodyMedium?.copyWith(color: c.text2),
+                          ),
+                          const SizedBox(height: Space.s8),
+                          const Center(
+                            child: StitchStatusBadge(
+                              label: 'Applier',
+                              tone: StitchBadgeTone.info,
+                            ),
+                          ),
+                          const SizedBox(height: Space.s24),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: c.bg,
+                              borderRadius: Radii.lg,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                infoField(
+                                  'Phone',
+                                  phone != null && phone.isNotEmpty
+                                      ? phone
+                                      : 'Not provided',
+                                  tabular: true,
+                                ),
+                                const Divider(height: 1),
+                                infoField(
+                                  'Email',
+                                  allowBreaks(widget.session.user.email),
+                                ),
+                                const Divider(height: 1),
+                                infoField(
+                                  'Application reference',
+                                  latest?.applicationReference ?? 'Not applied',
+                                  tabular: true,
+                                ),
+                                const Divider(height: 1),
+                                infoField('Language', languageLabel),
+                                const Divider(height: 1),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Space.s16,
+                                    vertical: Space.s12,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Application status',
+                                        style: t.bodySmall?.copyWith(
+                                          color: c.text3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: Space.s8),
+                                      ApplierStatusChip(
+                                        status: latest?.status,
+                                        isAm: isAm,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: Space.s16),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: Space.s4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.bg,
+                              borderRadius: Radii.lg,
+                            ),
+                            child: Column(
+                              children: [
+                                ListTile(
+                                  leading: Icon(
+                                    Icons.settings_outlined,
+                                    size: 20,
+                                    color: c.brand,
+                                  ),
+                                  title: const Text('Settings'),
+                                  subtitle: const Text(
+                                    'Calendar, language, theme, and accessibility',
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_outlined,
+                                  ),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const SettingsScreen(),
+                                    ),
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                ListTile(
+                                  leading: Icon(
+                                    Icons.lock_outline,
+                                    size: 20,
+                                    color: c.brand,
+                                  ),
+                                  title: const Text('Change password'),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_outlined,
+                                  ),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ChangePasswordScreen(
+                                        accessToken: widget.session.accessToken,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: Space.s24),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.errorContainer,
+                              foregroundColor: c.danger,
+                              elevation: 0,
+                            ),
+                            onPressed: () => context.read<AuthBloc>().add(
+                              const AuthLogoutRequested(),
+                            ),
+                            icon: const Icon(Icons.logout_outlined, size: 20),
+                            label: const Text('Sign out'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: Space.s16),
-                  FilledButton.icon(
-                    onPressed: _openEditProfile,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit Profile'),
-                  ),
-                  const SizedBox(height: Space.s24),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: c.errorContainer,
-                      foregroundColor: c.onErrorContainer,
-                      side: BorderSide(color: c.danger),
-                    ),
-                    onPressed: () => context.read<AuthBloc>().add(
-                      const AuthLogoutRequested(),
-                    ),
-                    icon: const Icon(Icons.logout_outlined),
-                    label: const Text('Sign out'),
-                  ),
-                ],
-              ),
+                ),
+        ),
       ),
     );
   }

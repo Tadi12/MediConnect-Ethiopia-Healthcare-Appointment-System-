@@ -58,13 +58,26 @@ class FacilityRegistrationLandingScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isAm ? 'የተቋም ምዝገባ' : 'Register your healthcare facility'),
-      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: isAm ? 'የተቋም ምዝገባ' : 'Register your healthcare facility',
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             Text(
               isAm
                   ? 'የተቋምዎን ወደ MediConnect ያምጡ'
@@ -180,7 +193,11 @@ class FacilityRegistrationLandingScreen extends StatelessWidget {
                   : 'You must confirm you are authorized to represent the organization. Your documents are visible only to you and system administrators.',
               style: t.bodySmall?.copyWith(color: c.text3),
             ),
-          ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

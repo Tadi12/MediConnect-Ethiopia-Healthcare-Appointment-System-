@@ -364,7 +364,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             icon: const Icon(Icons.arrow_back, size: 20),
           ),
           title: const Text('Edit Profile'),
-          actions: const [MediConnectThemeToggle()],
+          actions: const [],
         ),
         body: SafeArea(
           top: false,

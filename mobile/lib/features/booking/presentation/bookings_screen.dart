@@ -26,6 +26,8 @@ class BookingsScreen extends StatefulWidget {
     this.onDeclineWaitlistOffer,
     this.onLeaveWaitlist,
     this.onLoadQueueStatus,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final void Function(AppointmentItem appointment) onOpenTicket;
@@ -42,6 +44,8 @@ class BookingsScreen extends StatefulWidget {
   final void Function(WaitlistEntryItem entry)? onLeaveWaitlist;
   final Future<QueueStatusItem> Function(AppointmentItem appointment)?
   onLoadQueueStatus;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -450,110 +454,114 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
+        final totalCount = state is BookingLoaded ? state.appointments.length : 0;
         final pendingCount = state is BookingLoaded
             ? state.appointments.where((a) => a.status == 'Pending').length
             : 0;
-        return ListView(
-          padding: EdgeInsets.all(edge),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FitText(
-                        isAm ? 'የእኔ ቀጠሮዎች' : 'My Appointments',
-                        style: t.headlineSmall,
-                      ),
-                      const SizedBox(height: Space.s2),
-                      Text(
-                        isAm
-                            ? 'ጥያቄዎችን፣ የተረጋገጡ ጉብኝቶችን እና QR ቲኬቶችን ይከታተሉ'
-                            : 'Track requests, confirmed visits & QR tickets',
-                        style: t.bodyMedium?.copyWith(color: c.text2),
-                      ),
-                    ],
-                  ),
-                ),
-                StitchIconButton(
-                  icon: Icons.refresh_rounded,
-                  tooltip: isAm ? 'አድስ' : 'Refresh',
-                  onPressed: widget.onRefresh,
-                ),
-              ],
-            ),
-            const SizedBox(height: Space.s16),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((f) {
-                  final active = _statusFilter == f;
-                  final label = f == 'Pending' && pendingCount > 0
-                      ? '$f ($pendingCount)'
-                      : f;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: Space.s8),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: active,
-                      onSelected: (_) => setState(() => _statusFilter = f),
-                      selectedColor: c.brand,
-                      backgroundColor: c.surface1,
-                      labelStyle: t.labelMedium?.copyWith(
-                        color: active ? c.onBrand : c.text1,
-                        fontFeatures: AppType.tabular,
-                      ),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(
-                        color: active ? c.brand : c.borderSubtle,
-                      ),
-                      showCheckmark: false,
-                    ),
-                  );
-                }).toList(),
+        return MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: isAm ? 'የእኔ ቀጠሮዎች' : 'My Appointments',
+            subtitle: isAm
+                ? 'ጥያቄዎችን፣ የተረጋገጡ ጉብኝቶችን እና QR ቲኬቶችን ይከታተሉ'
+                : 'Track requests, confirmed visits & QR tickets',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: isAm ? 'አድስ' : 'Refresh',
+                onPressed: widget.onRefresh,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
               ),
-            ),
-            if (_statusFilter == 'Pending') ...[
-              const SizedBox(height: Space.s12),
-              Container(
-                padding: const EdgeInsets.all(Space.s12),
-                decoration: BoxDecoration(
-                  color: c.warningContainer,
-                  borderRadius: Radii.md,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(edge, Space.s20, edge, Space.s32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.schedule_outlined,
-                      size: 18,
-                      color: c.onWarningContainer,
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: _filters.map((f) {
+                          final active = _statusFilter == f;
+                          final count = f == 'All'
+                              ? totalCount
+                              : f == 'Pending'
+                              ? pendingCount
+                              : 0;
+                          final label = count > 0 ? '$f ($count)' : f;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: Space.s8),
+                            child: ChoiceChip(
+                              label: Text(label),
+                              selected: active,
+                              onSelected: (_) =>
+                                  setState(() => _statusFilter = f),
+                              selectedColor: c.brand,
+                              backgroundColor: c.surface1,
+                              labelStyle: t.labelMedium?.copyWith(
+                                color: active ? c.onBrand : c.text1,
+                                fontFeatures: AppType.tabular,
+                              ),
+                              shape: const StadiumBorder(),
+                              side: BorderSide(
+                                color: active ? c.brand : c.borderSubtle,
+                              ),
+                              showCheckmark: false,
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     ),
-                    const SizedBox(width: Space.s8),
-                    Expanded(
-                      child: Text(
-                        isAm
-                            ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
-                            : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
-                        style: t.bodySmall?.copyWith(
-                          color: c.onWarningContainer,
+                    if (_statusFilter == 'Pending') ...[
+                      const SizedBox(height: Space.s12),
+                      Container(
+                        padding: const EdgeInsets.all(Space.s12),
+                        decoration: BoxDecoration(
+                          color: c.warningContainer,
+                          borderRadius: Radii.md,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.schedule_outlined,
+                              size: 18,
+                              color: c.onWarningContainer,
+                            ),
+                            const SizedBox(width: Space.s8),
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
+                                    : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
+                                style: t.bodySmall?.copyWith(
+                                  color: c.onWarningContainer,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                    ],
+                    const SizedBox(height: Space.s16),
+                    AnimatedSwitcher(
+                      duration: AppMotion.medium,
+                      switchInCurve: AppMotion.ease,
+                      switchOutCurve: AppMotion.ease,
+                      child: _buildStateBody(context, state, isAm, t, c),
                     ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: Space.s16),
-            AnimatedSwitcher(
-              duration: AppMotion.medium,
-              switchInCurve: AppMotion.ease,
-              switchOutCurve: AppMotion.ease,
-              child: _buildStateBody(context, state, isAm, t, c),
             ),
-          ],
+          ),
         );
       },
     );
@@ -718,13 +726,16 @@ class _AppointmentCard extends StatelessWidget {
                       appt.doctorName ?? 'Assigned doctor',
                       style: t.titleSmall,
                     ),
-                    if (appt.facilityName != null) ...[
-                      const SizedBox(height: Space.s2),
-                      Text(
-                        appt.facilityName!,
-                        style: t.bodyMedium?.copyWith(color: c.text2),
-                      ),
-                    ],
+                    const SizedBox(height: Space.s2),
+                    Text(
+                      appt.facilityName ??
+                          (appt.status == 'Confirmed'
+                              ? 'Ready for check-in'
+                              : appt.status == 'Pending'
+                              ? 'Awaiting approval'
+                              : 'Request reviewed'),
+                      style: t.bodyMedium?.copyWith(color: c.text2),
+                    ),
                     if (appt.dependentName != null) ...[
                       const SizedBox(height: Space.s2),
                       Text(
@@ -756,15 +767,27 @@ class _AppointmentCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isAm ? 'ቀን እና ሰዓት' : 'Date & Time',
+                        isAm ? 'ቀን እና ሰዓት' : 'Date & time',
                         style: t.labelSmall?.copyWith(color: c.text2),
                       ),
-                      const SizedBox(height: Space.s2),
-                      Text(
-                        '${appt.appointmentDate} · ${appt.startTime}',
-                        style: t.labelMedium?.copyWith(
-                          fontFeatures: AppType.tabular,
-                        ),
+                      const SizedBox(height: Space.s4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 16,
+                            color: c.brand,
+                          ),
+                          const SizedBox(width: Space.s4),
+                          Expanded(
+                            child: Text(
+                              '${appt.appointmentDate} · ${appt.startTime}',
+                              style: t.labelMedium?.copyWith(
+                                fontFeatures: AppType.tabular,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

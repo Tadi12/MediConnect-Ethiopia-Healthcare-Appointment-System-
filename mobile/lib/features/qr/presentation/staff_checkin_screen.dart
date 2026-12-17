@@ -14,11 +14,15 @@ class StaffCheckInScreen extends StatefulWidget {
     required this.accessToken,
     required this.api,
     this.facilityId,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final CheckInGateway api;
   final String? facilityId;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<StaffCheckInScreen> createState() => _StaffCheckInScreenState();
@@ -254,24 +258,36 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         );
     final verified = _verifiedAppointment;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s16,
-            Space.s16,
-            Space.s32,
+    return MediConnectTealPage(
+      header: MediConnectTealHeader(
+        title: 'Front Desk Check-In',
+        subtitle: '${facilityName ?? 'Reception desk'} · Reception',
+        onOpenNotifications: widget.onOpenNotifications,
+        hasUnreadNotifications: widget.hasUnreadNotifications,
+        actions: [
+          StitchIconButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh queue',
+            onPressed: _loadingQueue ? null : _loadQueue,
+            onTeal: true,
+            visualSize: 40,
+            iconSize: 20,
           ),
-          children: [
-            Text('Front Desk Check-In', style: text.headlineSmall),
-            const SizedBox(height: Space.s4),
-            Text(
-              '${facilityName ?? 'Reception desk'} · Reception',
-              style: text.bodyMedium?.copyWith(color: colors.text2),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.s16,
+              Space.s20,
+              Space.s16,
+              Space.s32,
             ),
-            const SizedBox(height: Space.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             Text('Check in a patient', style: text.titleMedium),
             const SizedBox(height: Space.s8),
             _panel(
@@ -453,7 +469,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                 if (index > 0) const SizedBox(height: Space.s8),
                 _queueRow(context, _queue[index]),
               ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -392,49 +392,43 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                 ? 'ጥያቄዎ ወደ ሐኪሙ ተልኳል። ሁኔታውን ከቀጠሮዎች ገጽ ይከታተሉ።'
                 : 'Your request was sent to the doctor. Track its status in Bookings.');
       return Scaffold(
-        appBar: AppBar(
-          title: Row(
-            children: [
-              const MediConnectLogo(size: 24),
-              const SizedBox(width: Space.s8),
-              Expanded(
-                child: Text(
-                  widget.isReschedule
-                      ? (isAm ? 'ቀጠሮ ይቀይሩ' : 'Reschedule appointment')
-                      : (isAm ? 'ቀጠሮ ይያዙ' : 'Book appointment'),
-                ),
-              ),
-            ],
-          ),
-          actions: const [MediConnectThemeToggle()],
-        ),
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Space.s24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 72,
-                      color: c.success,
-                    ),
-                    const SizedBox(height: Space.s16),
-                    Text(
-                      title,
-                      style: t.headlineSmall,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: Space.s8),
-                    Text(
-                      message,
-                      style: t.bodyMedium?.copyWith(color: c.text2),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+          top: false,
+          child: MediConnectTealPage(
+            header: MediConnectTealHeader(
+              centerTitle: true,
+              title: widget.isReschedule
+                  ? (isAm ? 'ቀጠሮ ይቀይሩ' : 'Reschedule appointment')
+                  : (isAm ? 'ቀጠሮ ይያዙ' : 'Book appointment'),
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 72,
+                        color: c.success,
+                      ),
+                      const SizedBox(height: Space.s16),
+                      Text(
+                        title,
+                        style: t.headlineSmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: Space.s8),
+                      Text(
+                        message,
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -444,34 +438,25 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const MediConnectLogo(size: 24),
-            const SizedBox(width: Space.s8),
-            Expanded(
-              child: FitText(isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot'),
-            ),
-          ],
-        ),
-        actions: const [MediConnectThemeToggle()],
-      ),
       body: SafeArea(
+        top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - edge * 2).clamp(
-                    0.0,
-                    double.infinity,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+            return MediConnectTealPage(
+              header: MediConnectTealHeader(
+                centerTitle: true,
+                title: isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot',
+                onBack: () => Navigator.of(context).maybePop(),
+              ),
+              body: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(edge, Space.s20, edge, Space.s32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                     LinearProgressIndicator(
                       value: 4 / 6,
                       backgroundColor: c.surface2,
@@ -909,6 +894,8 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       ),
                     ],
                   ],
+                    ),
+                  ),
                 ),
               ),
             );

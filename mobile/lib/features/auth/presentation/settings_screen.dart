@@ -23,91 +23,124 @@ class SettingsScreen extends StatelessWidget {
     final s = AppStrings(settings.language);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to Profile',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        title: const Text('Settings'),
-        actions: const [MediConnectThemeToggle()],
-      ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s8,
-            Space.s16,
-            Space.s32,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Settings',
+            onBack: () => Navigator.of(context).maybePop(),
+            backTooltip: 'Back to Profile',
           ),
-          children: [
-            StitchCard(
-              padding: const EdgeInsets.symmetric(vertical: Space.s4),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.event_outlined),
-                    title: Text(s.calendarLabel),
-                    subtitle: const Text('Gregorian or Ge\'ez calendar'),
-                    trailing: Text(
-                      settings.calendar == CalendarPreference.gc
-                          ? 'Gregorian'
-                          : "Ge'ez",
-                      style: t.labelMedium?.copyWith(color: c.brand),
-                    ),
-                    onTap: cubit.toggleCalendar,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.translate_outlined),
-                    title: Text(s.languageLabel),
-                    subtitle: const Text('Applied throughout the app'),
-                    trailing: DropdownButton<AppLanguage>(
-                        isDense: true,
-                        value: cubit.state.language,
-                        items: [
-                          DropdownMenuItem(
-                            value: AppLanguage.en,
-                            child: Text('en', style: Theme.of(context).textTheme.bodyMedium),
+          bodyBackgroundColor: c.surface1,
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StitchCard(
+                      padding: const EdgeInsets.symmetric(vertical: Space.s4),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.event_outlined),
+                            title: Text(s.calendarLabel),
+                            subtitle: const Text('Gregorian or Ge\'ez calendar'),
+                            trailing: Text(
+                              settings.calendar == CalendarPreference.gc
+                                  ? 'Gregorian'
+                                  : "Ge'ez",
+                              style: t.labelMedium?.copyWith(color: c.brand),
+                            ),
+                            onTap: cubit.toggleCalendar,
                           ),
-                          DropdownMenuItem(
-                            value: AppLanguage.am,
-                            child: Text('አማ', style: Theme.of(context).textTheme.bodyMedium),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.translate_outlined),
+                            title: Text(s.languageLabel),
+                            subtitle: const Text('Applied throughout the app'),
+                            onTap: cubit.toggleLanguage,
                           ),
-                          DropdownMenuItem(
-                            value: AppLanguage.om,
-                            child: Text('ኦሮ', style: Theme.of(context).textTheme.bodyMedium),
+                          for (final (lang, label) in const [
+                            (AppLanguage.en, 'English'),
+                            (AppLanguage.am, 'አማርኛ'),
+                            (AppLanguage.om, 'Afaan Oromoo'),
+                            (AppLanguage.ti, 'ትግርኛ'),
+                          ])
+                            RadioListTile<AppLanguage>(
+                              value: lang,
+                              groupValue: settings.language,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  cubit.setLanguage(value);
+                                }
+                              },
+                              title: Text(label, style: t.bodyMedium),
+                              dense: true,
+                              activeColor: c.brand,
+                              controlAffinity: ListTileControlAffinity.trailing,
+                            ),
+                          const Divider(height: 1),
+                          const ListTile(
+                            leading: Icon(Icons.brightness_6_outlined),
+                            title: Text('Theme'),
+                            subtitle: Text('Follow device theme or choose light/dark'),
                           ),
-                          DropdownMenuItem(
-                            value: AppLanguage.ti,
-                            child: Text('ትግ', style: Theme.of(context).textTheme.bodyMedium),
+                          for (final (mode, label) in const [
+                            (ThemeMode.system, 'System default'),
+                            (ThemeMode.light, 'Light'),
+                            (ThemeMode.dark, 'Dark'),
+                          ])
+                            RadioListTile<ThemeMode>(
+                              value: mode,
+                              groupValue: settings.themeMode,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  if (settings.contrastMode !=
+                                      ContrastMode.standard) {
+                                    cubit.setContrastMode(ContrastMode.standard);
+                                  }
+                                  cubit.setThemeMode(value);
+                                }
+                              },
+                              title: Text(label, style: t.bodyMedium),
+                              dense: true,
+                              activeColor: c.brand,
+                              controlAffinity: ListTileControlAffinity.trailing,
+                            ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(
+                              Icons.accessibility_new_outlined,
+                            ),
+                            title: const Text('Accessibility'),
+                            subtitle: const Text(
+                              'Text, contrast, and voice options',
+                            ),
+                            trailing: const Icon(Icons.chevron_right_outlined),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const AccessibilitySettingsScreen(),
+                              ),
+                            ),
                           ),
                         ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            cubit.setLanguage(value);
-                          }
-                        },
-                      ),
-                    onTap: cubit.toggleLanguage,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.accessibility_new_outlined),
-                    title: const Text('Accessibility'),
-                    subtitle: const Text('Text, contrast, and voice options'),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AccessibilitySettingsScreen(),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

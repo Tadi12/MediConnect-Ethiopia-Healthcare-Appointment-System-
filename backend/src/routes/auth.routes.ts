@@ -43,6 +43,11 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(8).max(128),
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+});
+
 const refreshTokenSchema = z.object({
   refreshToken: z.string().min(10),
 });
@@ -162,6 +167,24 @@ export function createAuthRouter(
         const result = await authService.resetPassword(
           body.email,
           body.otpCode,
+          body.newPassword
+        );
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/change-password',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const body = changePasswordSchema.parse(req.body);
+        const result = await authService.changePassword(
+          req.user!.sub,
+          body.currentPassword,
           body.newPassword
         );
         res.status(200).json(result);

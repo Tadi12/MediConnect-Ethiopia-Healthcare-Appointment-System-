@@ -186,6 +186,39 @@ export class AuthService {
     return { message: 'Password updated successfully.' };
   }
 
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ) {
+    const user = await this.repo.findUserById(userId);
+    if (!user || !user.isActive) {
+      throw new AppError(401, 'User account inactive', 'USER_INACTIVE');
+    }
+
+    const valid = await verifyPassword(currentPassword, user.passwordHash);
+    if (!valid) {
+      throw new AppError(
+        400,
+        'Current password is incorrect',
+        'INVALID_CURRENT_PASSWORD'
+      );
+    }
+
+    if (currentPassword === newPassword) {
+      throw new AppError(
+        400,
+        'New password must be different from your current password',
+        'SAME_PASSWORD'
+      );
+    }
+
+    const newHash = await hashPassword(newPassword);
+    await this.repo.updatePasswordHash(user.userId, newHash);
+
+    return { message: 'Password updated successfully.' };
+  }
+
   async refresh(refreshToken: string) {
     let payload;
     try {

@@ -95,39 +95,60 @@ class _ApplicantApplicationsScreenState
     final c = context.colors;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isAm ? 'የተቋም ማመልከቻዎቼ' : 'My facility applications'),
-      ),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StitchErrorState(
-                title: isAm
-                    ? 'ማመልከቻዎችን መጫን አልተቻለም'
-                    : 'Could not load applications',
-                message: _error!,
-                retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
-                onRetry: _load,
-              )
-            : _applications.isEmpty
-            ? StitchEmptyState(
-                icon: Icons.local_hospital_outlined,
-                title: isAm ? 'ምንም ማመልከቻ የለም' : 'No applications yet',
-                subtitle: isAm ? 'የተቋምዎን ምዝገባ ለመጀመር አዲስ ማመልከቻ ይፍጠሩ።' : 'Create a new application to register your healthcare facility.',
-                actionLabel: isAm ? 'አዲስ ማመልከቻ' : 'New application',
-                onAction: () => _openForm(),
-              )
-            : RefreshIndicator(
-                onRefresh: _load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(Space.s16),
-                  itemCount: _applications.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: Space.s12),
-                  itemBuilder: (context, index) {
-                    final app = _applications[index];
-                    final date = app.submittedAt ?? app.createdAt;
-                    return StitchCard(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: MediConnectTealPage(
+            header: MediConnectTealHeader(
+              centerTitle: true,
+              title: isAm ? 'የተቋም ማመልከቻዎቼ' : 'My facility applications',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            body: _loading
+                ? const Padding(
+                    padding: EdgeInsets.all(Space.s24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : _error != null
+                ? Padding(
+                    padding: const EdgeInsets.all(Space.s24),
+                    child: StitchErrorState(
+                      title: isAm
+                          ? 'ማመልከቻዎችን መጫን አልተቻለም'
+                          : 'Could not load applications',
+                      message: _error!,
+                      retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                      onRetry: _load,
+                    ),
+                  )
+                : _applications.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(Space.s24),
+                    child: StitchEmptyState(
+                      icon: Icons.local_hospital_outlined,
+                      title: isAm ? 'ምንም ማመልከቻ የለም' : 'No applications yet',
+                      subtitle: isAm
+                          ? 'የተቋምዎን ምዝገባ ለመጀመር አዲስ ማመልከቻ ይፍጠሩ።'
+                          : 'Create a new application to register your healthcare facility.',
+                      actionLabel: isAm ? 'አዲስ ማመልከቻ' : 'New application',
+                      onAction: () => _openForm(),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(Space.s16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var index = 0;
+                            index < _applications.length;
+                            index++) ...[
+                          if (index > 0) const SizedBox(height: Space.s12),
+                          Builder(
+                            builder: (context) {
+                              final app = _applications[index];
+                              final date = app.submittedAt ?? app.createdAt;
+                              return StitchCard(
                       onTap: () => _openDetails(app),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,9 +189,14 @@ class _ApplicantApplicationsScreenState
                         ],
                       ),
                     );
-                  },
-                ),
-              ),
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

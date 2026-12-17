@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/l10n/app_strings.dart';
+import 'mediconnect_logo.dart';
 import 'tokens.dart';
 
 /// Shared theme control for every MediConnect app bar.
@@ -9,7 +10,9 @@ import 'tokens.dart';
 /// Flips the theme that is actually on screen, so a single tap always changes
 /// the appearance even when the saved preference is still `system`.
 class MediConnectThemeToggle extends StatelessWidget {
-  const MediConnectThemeToggle({super.key});
+  const MediConnectThemeToggle({super.key, this.onTeal = false});
+
+  final bool onTeal;
 
   @override
   Widget build(BuildContext context) {
@@ -17,8 +20,9 @@ class MediConnectThemeToggle extends StatelessWidget {
     return StitchIconButton(
       icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
       tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-      visualSize: 34,
-      iconSize: 18,
+      visualSize: onTeal ? 38 : 34,
+      iconSize: onTeal ? 20 : 18,
+      onTeal: onTeal,
       onPressed: () {
         final cubit = context.read<AppSettingsCubit>();
         if (cubit.state.contrastMode != ContrastMode.standard) {
@@ -360,6 +364,8 @@ class StitchIconButton extends StatelessWidget {
     this.showUnreadDot = false,
     this.visualSize = 44,
     this.iconSize = 22,
+    this.onTeal = false,
+    this.filledWhite = false,
   });
 
   final IconData icon;
@@ -370,10 +376,30 @@ class StitchIconButton extends StatelessWidget {
   /// Diameter of the visible circle. The tap target stays 44×44.
   final double visualSize;
   final double iconSize;
+  final bool onTeal;
+  final bool filledWhite;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerBg = isDark ? c.brandNavy : c.brand;
+    final headerFg = isDark ? c.text1 : c.onBrand;
+    final bg = filledWhite
+        ? c.surface1
+        : onTeal
+        ? headerFg.withValues(alpha: 0.16)
+        : c.surface1;
+    final border = filledWhite
+        ? c.surface1
+        : onTeal
+        ? headerFg.withValues(alpha: 0.24)
+        : c.borderSubtle;
+    final fg = filledWhite
+        ? c.brand
+        : onTeal
+        ? headerFg
+        : c.text1;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -390,14 +416,14 @@ class StitchIconButton extends StatelessWidget {
               width: visualSize,
               height: visualSize,
               decoration: BoxDecoration(
-                color: c.surface1,
+                color: bg,
                 shape: BoxShape.circle,
-                border: Border.all(color: c.borderSubtle),
+                border: Border.all(color: border),
               ),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(icon, size: iconSize, color: c.text1),
+                  Icon(icon, size: iconSize, color: fg),
                   if (showUnreadDot)
                     Positioned(
                       top: visualSize * 0.2,
@@ -406,9 +432,12 @@ class StitchIconButton extends StatelessWidget {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: c.secondary,
+                          color: onTeal ? c.warning : c.secondary,
                           shape: BoxShape.circle,
-                          border: Border.all(color: c.surface1, width: 1.5),
+                          border: Border.all(
+                            color: onTeal ? headerBg : c.surface1,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -669,6 +698,239 @@ class StaticLoadingCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.primaryContainer,
         borderRadius: BorderRadius.circular(12),
+      ),
+    );
+  }
+}
+
+/// Reusable branded teal header shared across top-level and secondary screens.
+class MediConnectTealHeader extends StatelessWidget {
+  const MediConnectTealHeader({
+    super.key,
+    required this.title,
+    this.greeting,
+    this.subtitle,
+    this.actions = const [],
+    this.showBrandBar = true,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
+    this.centerTitle = false,
+    this.onBack,
+    this.backTooltip = 'Back',
+    this.trailing,
+  });
+
+  final String title;
+  final String? greeting;
+  final String? subtitle;
+  final List<Widget> actions;
+  final bool showBrandBar;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
+  final bool centerTitle;
+  final VoidCallback? onBack;
+  final String backTooltip;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? c.brandNavy : c.brand;
+    final fg = isDark ? c.text1 : c.onBrand;
+    final mutedFg = fg.withValues(alpha: 0.85);
+
+    return ColoredBox(
+      color: bg,
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
+            if (centerTitle) {
+              return Padding(
+                padding: EdgeInsets.fromLTRB(edge, Space.s12, edge, Space.s20),
+                child: Row(
+                  children: [
+                    if (onBack != null)
+                      StitchIconButton(
+                        icon: Icons.chevron_left,
+                        tooltip: backTooltip,
+                        onPressed: onBack,
+                        onTeal: true,
+                        visualSize: 40,
+                        iconSize: 22,
+                      )
+                    else
+                      const SizedBox(width: 44),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: t.titleLarge?.copyWith(color: fg),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (trailing != null)
+                      trailing!
+                    else
+                      const SizedBox(width: 44),
+                  ],
+                ),
+              );
+            }
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(edge, Space.s12, edge, Space.s24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (showBrandBar) ...[
+                    Row(
+                      children: [
+                        const MediConnectLogo(size: 28),
+                        const SizedBox(width: Space.s8),
+                        Expanded(
+                          child: FitText(
+                            'MediConnect',
+                            style: t.titleMedium?.copyWith(color: fg),
+                          ),
+                        ),
+                        if (onOpenNotifications != null) ...[
+                          const SizedBox(width: Space.s4),
+                          StitchIconButton(
+                            icon: Icons.notifications_outlined,
+                            tooltip: 'Notifications',
+                            showUnreadDot: hasUnreadNotifications,
+                            onPressed: onOpenNotifications,
+                            onTeal: true,
+                            visualSize: 38,
+                            iconSize: 20,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: Space.s16),
+                  ],
+                  if (greeting != null && greeting!.trim().isNotEmpty) ...[
+                    Text(
+                      greeting!,
+                      style: t.bodyMedium?.copyWith(color: mutedFg),
+                    ),
+                    const SizedBox(height: Space.s4),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: t.displaySmall?.copyWith(
+                                color: fg,
+                                height: 1.15,
+                              ),
+                            ),
+                            if (subtitle != null &&
+                                subtitle!.trim().isNotEmpty) ...[
+                              const SizedBox(height: Space.s4),
+                              Text(
+                                subtitle!,
+                                style: t.bodyMedium?.copyWith(color: mutedFg),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (actions.isNotEmpty) ...[
+                        const SizedBox(width: Space.s12),
+                        Wrap(
+                          spacing: Space.s4,
+                          runSpacing: Space.s4,
+                          children: actions,
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Curved content container creating the rounded transition below a teal header.
+class MediConnectCurvedBody extends StatelessWidget {
+  const MediConnectCurvedBody({
+    super.key,
+    required this.child,
+    this.backgroundColor,
+    this.padding,
+  });
+
+  final Widget child;
+  final Color? backgroundColor;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: backgroundColor ?? c.bg,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.xxlValue),
+        ),
+      ),
+      child: padding != null ? Padding(padding: padding!, child: child) : child,
+    );
+  }
+}
+
+/// Scroll-safe layout pairing [MediConnectTealHeader] with [MediConnectCurvedBody].
+class MediConnectTealPage extends StatelessWidget {
+  const MediConnectTealPage({
+    super.key,
+    required this.header,
+    required this.body,
+    this.bodyBackgroundColor,
+    this.bodyPadding,
+  });
+
+  final Widget header;
+  final Widget body;
+  final Color? bodyBackgroundColor;
+  final EdgeInsetsGeometry? bodyPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerBg = isDark ? c.brandNavy : c.brand;
+    final bodyBg = bodyBackgroundColor ?? c.bg;
+    return ColoredBox(
+      color: bodyBg,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          SliverToBoxAdapter(
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: headerBg),
+              child: MediConnectCurvedBody(
+                backgroundColor: bodyBg,
+                padding: bodyPadding,
+                child: body,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

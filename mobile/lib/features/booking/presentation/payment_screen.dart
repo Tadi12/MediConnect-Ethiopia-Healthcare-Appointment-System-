@@ -104,11 +104,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final c = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isAm ? 'የማማከር ክፍያ' : 'Consultation deposit')),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: isAm ? 'የማማከር ክፍያ' : 'Consultation deposit',
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             StitchCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,6 +239,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ],
             ],
           ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

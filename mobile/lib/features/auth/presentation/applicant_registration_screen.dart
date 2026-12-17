@@ -106,15 +106,6 @@ class _ApplicantRegistrationScreenState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            StitchIconButton(
-                              icon: Icons.arrow_back,
-                              tooltip: 'Go back',
-                              visualSize: 36,
-                              iconSize: 18,
-                              onPressed: isLoading
-                                  ? null
-                                  : widget.onBackToLogin,
-                            ),
                             Expanded(
                               child: Center(
                                 child: Row(
@@ -135,7 +126,6 @@ class _ApplicantRegistrationScreenState
                                 ),
                               ),
                             ),
-                            const MediConnectThemeToggle(),
                           ],
                         ),
                         const SizedBox(height: Space.s12),

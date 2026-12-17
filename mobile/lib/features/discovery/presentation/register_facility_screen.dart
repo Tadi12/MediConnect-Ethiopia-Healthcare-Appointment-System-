@@ -523,7 +523,6 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
         onPressed: () => Navigator.maybePop(context),
         icon: const Icon(Icons.arrow_back, size: 20),
       ),
-      actions: const [MediConnectThemeToggle()],
     ),
     body: LayoutBuilder(
       builder: (context, constraints) {

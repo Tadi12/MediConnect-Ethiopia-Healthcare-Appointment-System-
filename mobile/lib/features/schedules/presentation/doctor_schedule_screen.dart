@@ -20,6 +20,8 @@ class DoctorScheduleScreen extends StatefulWidget {
     this.managementApi,
     this.loadOwnProfile = true,
     this.allowSlotToggle = true,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
@@ -29,6 +31,8 @@ class DoctorScheduleScreen extends StatefulWidget {
   final DoctorManagementGateway? managementApi;
   final bool loadOwnProfile;
   final bool allowSlotToggle;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<DoctorScheduleScreen> createState() => _DoctorScheduleScreenState();
@@ -378,43 +382,60 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         await _loadDoctorProfile();
         await _loadSlots();
       },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s16,
-          Space.s12,
-          Space.s16,
-          Space.s24,
+      child: MediConnectTealPage(
+        header: MediConnectTealHeader(
+          title: 'Schedule & Availability',
+          subtitle: profile?.qualification ?? 'Set your weekly appointment hours',
+          onOpenNotifications: widget.onOpenNotifications,
+          hasUnreadNotifications: widget.hasUnreadNotifications,
+          actions: [
+            StitchIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: _loadSlots,
+              onTeal: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ],
         ),
-        children: [
-          Text('Schedule & Availability', style: text.headlineSmall),
-          const SizedBox(height: Space.s8),
-          Row(
-            children: [
-              StitchAvatar(name: profile?.fullName ?? 'Doctor', size: 44),
-              const SizedBox(width: Space.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile?.fullName ?? 'Your availability',
-                      style: text.titleMedium,
-                    ),
-                    Text(
-                      profile?.qualification ??
-                          'Set your weekly appointment hours',
-                      style: text.bodySmall?.copyWith(color: colors.text2),
-                    ),
-                  ],
-                ),
-              ),
-              if (_profileLoading)
-                const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s20,
+            Space.s16,
+            Space.s24,
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  StitchAvatar(name: profile?.fullName ?? 'Doctor', size: 44),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile?.fullName ?? 'Your availability',
+                          style: text.titleMedium,
+                        ),
+                        Text(
+                          profile?.qualification ??
+                              'Set your weekly appointment hours',
+                          style: text.bodySmall?.copyWith(color: colors.text2),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_profileLoading)
+                    const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
           if (_feedback != null) ...[
             const SizedBox(height: Space.s12),
             AuthFeedbackBanner(
@@ -642,7 +663,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
               ),
             ],
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

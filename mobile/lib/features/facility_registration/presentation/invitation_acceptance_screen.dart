@@ -162,17 +162,29 @@ class _InvitationAcceptanceScreenState
     final signedIn = widget.accessToken != null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isAm
-              ? 'የአስተዳዳሪ ግብዣን ይቀበሉ'
-              : 'Accept facility administrator invitation',
-        ),
-      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: isAm
+                ? 'የአስተዳዳሪ ግብዣን ይቀበሉ'
+                : 'Accept facility administrator invitation',
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             Text(
               isAm
                   ? 'ከተቋምዎ የተላከልዎትን የግብዣ ኮድ ያስገቡ።'
@@ -256,6 +268,10 @@ class _InvitationAcceptanceScreenState
               ],
             ],
           ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

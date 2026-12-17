@@ -36,42 +36,25 @@ class QrTicketScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
+        top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            return SingleChildScrollView(
-              padding: EdgeInsets.all(edge),
-              child: Center(
+            return MediConnectTealPage(
+              header: MediConnectTealHeader(
+                centerTitle: true,
+                title: isAm ? 'የQR ቀጠሮ ቲኬት' : 'QR Appointment Ticket',
+                onBack: () => Navigator.of(context).maybePop(),
+              ),
+              body: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 448),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Top Contextual Header matching Stitch qr_appointment_ticket
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          StitchIconButton(
-                            icon: Icons.arrow_back,
-                            tooltip: 'Go back',
-                            visualSize: 36,
-                            iconSize: 18,
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
-                          Expanded(
-                            child: FitText(
-                              isAm ? 'የQR ቀጠሮ ቲኬት' : 'QR Appointment Ticket',
-                              style: t.titleMedium,
-                              textAlign: TextAlign.center,
-                              alignment: Alignment.center,
-                            ),
-                          ),
-                          const MediConnectThemeToggle(),
-                        ],
-                      ),
-                      const SizedBox(height: Space.s20),
-
-                      // Digital QR Ticket Card
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: EdgeInsets.all(edge),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Digital QR Ticket Card
                       Container(
                         decoration: BoxDecoration(
                           color: c.surface1,
@@ -282,7 +265,8 @@ class QrTicketScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

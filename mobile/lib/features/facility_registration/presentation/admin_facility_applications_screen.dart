@@ -148,26 +148,46 @@ class _AdminFacilityApplicationsScreenState
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isAm ? 'የተቋም ማመልከቻዎች' : 'Facility applications'),
-      ),
       body: SafeArea(
-        child: _loading && _items.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null && _items.isEmpty
-            ? StitchErrorState(
-                title: isAm
-                    ? 'ማመልከቻዎችን መጫን አልተቻለም'
-                    : 'Could not load applications',
-                message: _error!,
-                retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
-                onRetry: () => _load(reset: true),
-              )
-            : RefreshIndicator(
-                onRefresh: () => _load(reset: true),
-                child: ListView(
-                  padding: const EdgeInsets.all(Space.s16),
-                  children: [
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: MediConnectTealPage(
+            header: MediConnectTealHeader(
+              title: isAm ? 'የተቋም ማመልከቻዎች' : 'Facility applications',
+              actions: [
+                StitchIconButton(
+                  icon: Icons.refresh_rounded,
+                  tooltip: isAm ? 'አድስ' : 'Refresh',
+                  onPressed: () => _load(reset: true),
+                  onTeal: true,
+                  visualSize: 40,
+                  iconSize: 20,
+                ),
+              ],
+            ),
+            body: _loading && _items.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(Space.s24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : _error != null && _items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(Space.s24),
+                    child: StitchErrorState(
+                      title: isAm
+                          ? 'ማመልከቻዎችን መጫን አልተቻለም'
+                          : 'Could not load applications',
+                      message: _error!,
+                      retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                      onRetry: () => _load(reset: true),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(Space.s16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                     Wrap(
                       spacing: Space.s8,
                       runSpacing: Space.s8,
@@ -362,9 +382,11 @@ class _AdminFacilityApplicationsScreenState
                         child: Text(isAm ? 'ተጨማሪ ጫን' : 'Load more'),
                       ),
                     ],
-                  ],
-                ),
-              ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
       ),
     );
   }

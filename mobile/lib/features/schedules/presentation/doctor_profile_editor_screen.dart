@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/doctor_management_api_client.dart';
+import '../../auth/presentation/change_password_screen.dart';
 import '../../auth/presentation/settings_screen.dart';
 import '../../../../core/utils/error_message.dart';
 
@@ -18,6 +19,7 @@ class DoctorProfileEditorScreen extends StatefulWidget {
     required this.onSignOut,
     this.standalone = false,
     this.onProfileChanged,
+    this.onBack,
   });
 
   final String accessToken;
@@ -32,6 +34,7 @@ class DoctorProfileEditorScreen extends StatefulWidget {
   /// Called after a standalone save returns, so the embedded tab editor
   /// reloads from the backend.
   final VoidCallback? onProfileChanged;
+  final VoidCallback? onBack;
 
   @override
   State<DoctorProfileEditorScreen> createState() =>
@@ -210,22 +213,22 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: 'Back to Profile',
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.arrow_back, size: 20),
-            ),
-            title: const Text('Edit Profile'),
-            actions: const [MediConnectThemeToggle()],
-          ),
           body: SafeArea(
-            child: DoctorProfileEditorScreen(
-              accessToken: widget.accessToken,
-              email: widget.email,
-              api: widget.api,
-              onSignOut: widget.onSignOut,
-              standalone: true,
+            top: false,
+            child: MediConnectTealPage(
+              header: MediConnectTealHeader(
+                centerTitle: true,
+                title: 'Edit Profile',
+                onBack: () => Navigator.of(context).maybePop(),
+                backTooltip: 'Back to Profile',
+              ),
+              body: DoctorProfileEditorScreen(
+                accessToken: widget.accessToken,
+                email: widget.email,
+                api: widget.api,
+                onSignOut: widget.onSignOut,
+                standalone: true,
+              ),
             ),
           ),
         ),
@@ -315,52 +318,161 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
       );
     }
 
-    return Center(
+    Widget infoField(String label, String value, {bool tabular = false}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s16,
+          vertical: Space.s12,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: text.bodySmall?.copyWith(color: colors.text3)),
+            const SizedBox(height: Space.s4),
+            Text(
+              value.trim().isNotEmpty ? value.trim() : 'Not set',
+              style: text.titleSmall?.copyWith(
+                color: colors.text1,
+                fontFeatures: tabular ? AppType.tabular : null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final avatarSize = widget.standalone ? 68.0 : 88.0;
+    final avatarWidget = ClipOval(
+      child: SizedBox.square(
+        dimension: avatarSize,
+        child: _localPreviewBytes != null
+            ? Image.memory(_localPreviewBytes!, fit: BoxFit.cover)
+            : avatarUrl.isNotEmpty
+            ? Image.network(
+                avatarUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    StitchAvatar(name: _nameController.text, size: avatarSize),
+              )
+            : StitchAvatar(name: _nameController.text, size: avatarSize),
+      ),
+    );
+
+    final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
+        child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.s16,
-            Space.s16,
+            Space.s24,
             Space.s16,
             Space.s32,
           ),
-          children: [
-            Text('Profile & Settings', style: text.headlineSmall),
-            const SizedBox(height: Space.s4),
-            Text(
-              'Manage your public profile and alerts.',
-              style: text.bodyMedium?.copyWith(color: colors.text2),
-            ),
-            const SizedBox(height: Space.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+            if (!widget.standalone) ...[
+              Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Change profile photo',
+                  child: InkWell(
+                    onTap: _openStandaloneEditor,
+                    borderRadius: Radii.full,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        avatarWidget,
+                        Positioned.fill(
+                          child: Align(
+                            alignment: Alignment.bottomRight,
+                            child: SizedBox.square(
+                              dimension: 32,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colors.brand,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colors.surface1,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt_outlined,
+                                  size: 16,
+                                  color: colors.onBrand,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.s16),
+              Text(
+                _nameController.text.trim().isNotEmpty
+                    ? _nameController.text.trim()
+                    : widget.email,
+                style: text.titleLarge?.copyWith(color: colors.text1),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: Space.s4),
+              Text(
+                allowBreaks(widget.email),
+                style: text.bodyMedium?.copyWith(color: colors.text2),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: Space.s8),
+              const Center(
+                child: StitchStatusBadge(
+                  label: 'Doctor',
+                  tone: StitchBadgeTone.info,
+                ),
+              ),
+              const SizedBox(height: Space.s24),
+              Container(
+                decoration: BoxDecoration(
+                  color: colors.bg,
+                  borderRadius: Radii.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    infoField('Clinical title', _qualificationController.text),
+                    const Divider(height: 1),
+                    infoField(
+                      'Experience',
+                      _yearsController.text.trim().isNotEmpty
+                          ? '${_yearsController.text.trim()} years'
+                          : '',
+                      tabular: true,
+                    ),
+                    const Divider(height: 1),
+                    infoField(
+                      'Consultation fee',
+                      _feeController.text.trim().isNotEmpty
+                          ? '${_feeController.text.trim()} ETB'
+                          : '',
+                      tabular: true,
+                    ),
+                    const Divider(height: 1),
+                    infoField('Languages', _languagesController.text),
+                    const Divider(height: 1),
+                    infoField('Email', allowBreaks(widget.email)),
+                  ],
+                ),
+              ),
+            ] else
             _sectionCard(
               child: Row(
                 children: [
                   Semantics(
                     label: 'Doctor profile picture',
                     image: true,
-                    child: ClipRRect(
-                      borderRadius: Radii.full,
-                      child: SizedBox.square(
-                        dimension: 68,
-                        child: _localPreviewBytes != null
-                            ? Image.memory(
-                                _localPreviewBytes!,
-                                fit: BoxFit.cover,
-                              )
-                            : avatarUrl.isNotEmpty
-                            ? Image.network(
-                                avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.person_outline),
-                              )
-                            : StitchAvatar(
-                                name: _nameController.text,
-                                size: 68,
-                              ),
-                      ),
-                    ),
+                    child: avatarWidget,
                   ),
                   const SizedBox(width: Space.s12),
                   Expanded(
@@ -384,14 +496,6 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 ],
               ),
             ),
-            if (!widget.standalone) ...[
-              const SizedBox(height: Space.s12),
-              FilledButton.icon(
-                onPressed: _openStandaloneEditor,
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit Profile'),
-              ),
-            ],
             if (widget.standalone) ...[
               const SizedBox(height: Space.s20),
               Text('Public doctor profile', style: text.titleMedium),
@@ -506,10 +610,16 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
               ),
             ],
             if (!widget.standalone) ...[
-              const SizedBox(height: Space.s20),
-              Text('Notifications', style: text.titleMedium),
-              const SizedBox(height: Space.s8),
-              _sectionCard(
+              const SizedBox(height: Space.s16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.s16,
+                  vertical: Space.s4,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.bg,
+                  borderRadius: Radii.lg,
+                ),
                 child: Column(
                   children: [
                     SwitchListTile.adaptive(
@@ -543,39 +653,85 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                     ),
                     if (_savingPreferences)
                       const Padding(
-                        padding: EdgeInsets.only(top: Space.s8),
+                        padding: EdgeInsets.only(bottom: Space.s8),
                         child: LinearProgressIndicator(),
                       ),
+                    const Divider(height: 1),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.settings_outlined,
+                        size: 20,
+                        color: colors.brand,
+                      ),
+                      title: const Text('Settings'),
+                      subtitle: const Text(
+                        'Calendar, language, theme, and accessibility',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SettingsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.lock_outline,
+                        size: 20,
+                        color: colors.brand,
+                      ),
+                      title: const Text('Change password'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ChangePasswordScreen(
+                            accessToken: widget.accessToken,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: Space.s20),
-              Text('Settings', style: text.titleMedium),
-              const SizedBox(height: Space.s8),
-              _sectionCard(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Settings'),
-                  subtitle: const Text('Calendar, language, and accessibility'),
-                  trailing: const Icon(Icons.chevron_right_outlined),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SettingsScreen(),
-                    ),
-                  ),
-                ),
-              ),
               const SizedBox(height: Space.s24),
-              OutlinedButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.errorContainer,
+                  foregroundColor: colors.danger,
+                  elevation: 0,
+                ),
                 onPressed: widget.onSignOut,
-                icon: const Icon(Icons.logout_outlined),
+                icon: const Icon(Icons.logout_outlined, size: 20),
                 label: const Text('Sign out'),
               ),
             ],
           ],
         ),
       ),
+    ),
+    );
+    if (widget.standalone) {
+      return SingleChildScrollView(child: content);
+    }
+    return MediConnectTealPage(
+      header: MediConnectTealHeader(
+        centerTitle: true,
+        title: 'Profile',
+        onBack: widget.onBack,
+        trailing: StitchIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: 'Edit Profile',
+          onPressed: _openStandaloneEditor,
+          filledWhite: true,
+          visualSize: 40,
+          iconSize: 20,
+        ),
+      ),
+      bodyBackgroundColor: colors.surface1,
+      body: content,
     );
   }
 }

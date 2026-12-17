@@ -130,19 +130,29 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reschedule Requests'),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s12,
-            Space.s16,
-            Space.s24,
-          ),
-          children: [
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: MediConnectTealPage(
+            header: MediConnectTealHeader(
+              centerTitle: true,
+              title: 'Reschedule Requests',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.s16,
+                    Space.s20,
+                    Space.s16,
+                    Space.s24,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
             if (_feedback != null) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: Space.s12),
@@ -180,7 +190,12 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
                   onReject: () => _decide(item, 'Rejected'),
                 ),
               ),
-          ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

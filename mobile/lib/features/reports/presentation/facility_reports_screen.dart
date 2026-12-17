@@ -23,6 +23,8 @@ class FacilityReportsScreen extends StatefulWidget {
     this.facilities,
     this.initialSummary,
     this.onOpenExportedFile,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
@@ -31,6 +33,8 @@ class FacilityReportsScreen extends StatefulWidget {
   final List<FacilitySummary>? facilities;
   final FacilityReportSummary? initialSummary;
   final Future<void> Function(ReportExportFile file)? onOpenExportedFile;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<FacilityReportsScreen> createState() => _FacilityReportsScreenState();
@@ -308,24 +312,13 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
         final medium = constraints.maxWidth >= 600;
         final edge = medium ? Space.s24 : Space.s16;
         final summary = _summary;
-        final headerCopy = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Facility Reports & Analytics', style: t.headlineSmall),
-            const SizedBox(height: Space.s4),
-            Text(
-              'Appointment volume and visit outcomes for your facility.',
-              style: t.bodyMedium?.copyWith(color: context.colors.text2),
-            ),
-          ],
-        );
+        final t = Theme.of(context).textTheme;
         final exportAction = Wrap(
           spacing: Space.s8,
           runSpacing: Space.s8,
@@ -352,27 +345,32 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
             ),
           ],
         );
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(edge),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1240),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (constraints.maxWidth < 520) ...[
-                    headerCopy,
-                    const SizedBox(height: Space.s12),
+        return MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: 'Facility Reports & Analytics',
+            subtitle: 'Appointment volume and visit outcomes for your facility.',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onPressed: _load,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
+            ],
+          ),
+          body: Padding(
+            padding: EdgeInsets.all(edge),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Align(alignment: Alignment.centerLeft, child: exportAction),
-                  ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: headerCopy),
-                        const SizedBox(width: Space.s12),
-                        exportAction,
-                      ],
-                    ),
                   if (widget.facilities != null &&
                       widget.facilities!.length > 1) ...[
                     const SizedBox(height: Space.s16),
@@ -606,6 +604,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
               ),
             ),
           ),
+        ),
         );
       },
     );

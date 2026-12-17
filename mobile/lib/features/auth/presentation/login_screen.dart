@@ -142,16 +142,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            if (widget.onBack != null) ...[
-                              StitchIconButton(
-                                icon: Icons.arrow_back,
-                                tooltip: 'Back',
-                                visualSize: 36,
-                                iconSize: 18,
-                                onPressed: widget.onBack,
-                              ),
-                              const SizedBox(width: Space.s8),
-                            ],
                             Expanded(
                               child: Row(
                                 children: [
@@ -168,38 +158,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: Space.s8),
-                            const MediConnectThemeToggle(),
-                            const SizedBox(width: Space.s4),
-                            DropdownButton<AppLanguage>(
-                              isDense: true,
-                              value: s.lang,
-                              items: [
-                                DropdownMenuItem(
-                                  value: AppLanguage.en,
-                                  child: Text('en', style: t.bodyMedium),
-                                ),
-                                DropdownMenuItem(
-                                  value: AppLanguage.am,
-                                  child: Text('አማ', style: t.bodyMedium),
-                                ),
-                                DropdownMenuItem(
-                                  value: AppLanguage.om,
-                                  child: Text('ኦሮ', style: t.bodyMedium),
-                                ),
-                                DropdownMenuItem(
-                                  value: AppLanguage.ti,
-                                  child: Text('ትግ', style: t.bodyMedium),
-                                ),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  context
-                                      .read<AppSettingsCubit>()
-                                      .setLanguage(value);
-                                }
-                              },
                             ),
                           ],
                         ),

@@ -46,62 +46,28 @@ class AccessibilitySettingsScreen extends StatelessWidget {
     final contrastLabel = _contrastLabel(settings.contrastMode);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to Profile and Settings',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        title: const Text('Accessibility Settings'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: Space.s12),
-            child: Semantics(
-              button: true,
-              label: settings.language == AppLanguage.en
-                  ? 'Switch language to Amharic'
-                  : 'Switch language to English',
-              child: DropdownButton<AppLanguage>(
-                isDense: true,
-                value: settings.language,
-                items: [
-                  DropdownMenuItem(
-                    value: AppLanguage.en,
-                    child: Text('en', style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                  DropdownMenuItem(
-                    value: AppLanguage.am,
-                    child: Text('አማ', style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                  DropdownMenuItem(
-                    value: AppLanguage.om,
-                    child: Text('ኦሮ', style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                  DropdownMenuItem(
-                    value: AppLanguage.ti,
-                    child: Text('ትግ', style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    context.read<AppSettingsCubit>().setLanguage(value);
-                  }
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s8,
-            Space.s16,
-            Space.s32,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Accessibility Settings',
+            onBack: () => Navigator.of(context).maybePop(),
+            backTooltip: 'Back to Profile and Settings',
           ),
-          children: [
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             Semantics(
               container: true,
               label:
@@ -300,7 +266,11 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               style: text.bodySmall?.copyWith(color: colors.text2),
             ),
-          ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

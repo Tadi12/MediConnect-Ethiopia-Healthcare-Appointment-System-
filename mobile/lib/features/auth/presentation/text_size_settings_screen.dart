@@ -45,24 +45,28 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
     final previewScaler = TextScaler.linear(_scales[_selected]);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to Accessibility Settings',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        title: const Text('Text Size Settings'),
-      ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s8,
-            Space.s16,
-            Space.s16,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Text Size Settings',
+            onBack: () => Navigator.of(context).maybePop(),
+            backTooltip: 'Back to Accessibility Settings',
           ),
-          children: [
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             Row(
               children: [
                 Expanded(
@@ -182,6 +186,10 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
               ),
             ),
           ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(

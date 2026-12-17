@@ -114,8 +114,22 @@ class _CheckInResultScreenState extends State<CheckInResultScreen> {
     final appt = widget.appointment ?? const <String, dynamic>{};
     final isSuccess = _type == CheckInResultType.valid || _type == CheckInResultType.completed;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket Verification'), leading: IconButton(onPressed: () => _close(checkedIn: _type == CheckInResultType.completed), icon: const Icon(Icons.close, size: 20)), actions: const [MediConnectThemeToggle()]),
-      body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: ListView(padding: const EdgeInsets.all(Space.s20), children: [
+      body: SafeArea(
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: 'Ticket Verification',
+            onBack: () => _close(checkedIn: _type == CheckInResultType.completed),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
         Text('Reception desk', style: text.bodyMedium?.copyWith(color: colors.text2)),
         const SizedBox(height: Space.s20),
         Center(child: Container(width: 76, height: 76, decoration: BoxDecoration(color: colors.surface1, shape: BoxShape.circle, border: Border.all(color: colors.borderSubtle)), child: Icon(content.icon, size: 38, color: content.color))),
@@ -156,7 +170,13 @@ class _CheckInResultScreenState extends State<CheckInResultScreen> {
         ],
         const SizedBox(height: Space.s8),
         TextButton(onPressed: () => _close(checkedIn: _type == CheckInResultType.completed), child: const Text('Return to Queue')),
-      ])))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

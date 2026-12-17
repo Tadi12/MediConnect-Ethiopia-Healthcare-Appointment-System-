@@ -15,12 +15,16 @@ class FacilityDoctorsScreen extends StatefulWidget {
     required this.facilityId,
     required this.api,
     this.scheduleApi,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final String facilityId;
   final DoctorManagementGateway api;
   final ScheduleGateway? scheduleApi;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<FacilityDoctorsScreen> createState() => _FacilityDoctorsScreenState();
@@ -453,69 +457,85 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
             .length;
         final active = _staff.where((member) => member.isActive).length;
         final members = _filteredStaff;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1240),
-            child: ListView(
-              padding: EdgeInsets.all(edge),
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: 'Staff management',
+            subtitle:
+                'Manage doctor and front-desk accounts for your facility.',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                tooltip: 'Refresh',
+                onPressed: _loading ? null : _load,
+                icon: Icons.refresh_outlined,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
+            ],
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1240),
+              child: Padding(
+                padding: EdgeInsets.all(edge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Staff management', style: t.headlineSmall),
-                          const SizedBox(height: Space.s4),
-                          Text(
-                            'Manage doctor and front-desk accounts for your facility.',
-                            style: t.bodyMedium?.copyWith(color: c.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Semantics(
-                      label: 'Refresh staff list',
-                      button: true,
-                      child: IconButton(
-                        tooltip: 'Refresh',
-                        onPressed: _loading ? null : _load,
-                        icon: const Icon(Icons.refresh_outlined),
-                      ),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: Space.s20),
-                Wrap(
-                  spacing: Space.s12,
-                  runSpacing: Space.s12,
-                  children: [
-                    _metric(
-                      context,
-                      'Team members',
-                      _staff.length.toString(),
-                      Icons.groups_outlined,
-                    ),
-                    _metric(
-                      context,
-                      'Doctors',
-                      doctors.toString(),
-                      Icons.medical_services_outlined,
-                    ),
-                    _metric(
-                      context,
-                      'Receptionists',
-                      receptionists.toString(),
-                      Icons.badge_outlined,
-                    ),
-                    _metric(
-                      context,
-                      'Active accounts',
-                      '$active / ${_staff.length}',
-                      Icons.verified_user_outlined,
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, metricBox) {
+                    final cols = metricBox.maxWidth >= 600
+                        ? 4
+                        : metricBox.maxWidth >= 260
+                        ? 2
+                        : 1;
+                    final itemWidth =
+                        (metricBox.maxWidth - Space.s12 * (cols - 1)) / cols;
+                    return Wrap(
+                      spacing: Space.s12,
+                      runSpacing: Space.s12,
+                      children: [
+                        SizedBox(
+                          width: itemWidth,
+                          child: _metric(
+                            context,
+                            'Team members',
+                            _staff.length.toString(),
+                            Icons.groups_outlined,
+                          ),
+                        ),
+                        SizedBox(
+                          width: itemWidth,
+                          child: _metric(
+                            context,
+                            'Doctors',
+                            doctors.toString(),
+                            Icons.medical_services_outlined,
+                          ),
+                        ),
+                        SizedBox(
+                          width: itemWidth,
+                          child: _metric(
+                            context,
+                            'Receptionists',
+                            receptionists.toString(),
+                            Icons.badge_outlined,
+                          ),
+                        ),
+                        SizedBox(
+                          width: itemWidth,
+                          child: _metric(
+                            context,
+                            'Active accounts',
+                            '$active / ${_staff.length}',
+                            Icons.verified_user_outlined,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: Space.s20),
                 Wrap(
@@ -653,7 +673,9 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                     _staffCard(context, member),
                     const SizedBox(height: Space.s8),
                   ],
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -669,25 +691,23 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
   ) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 168),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.surface1,
-          borderRadius: Radii.md,
-          border: Border.all(color: c.borderSubtle),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface1,
+        borderRadius: Radii.md,
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s12,
+          vertical: Space.s12,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.s16,
-            vertical: Space.s12,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20, color: c.brand),
-              const SizedBox(width: Space.s12),
-              Column(
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: c.brand),
+            const SizedBox(width: Space.s12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -699,8 +719,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   Text(label, style: t.bodySmall?.copyWith(color: c.text2)),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -741,6 +761,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 StitchAvatar(
                   name: member.fullName.isNotEmpty
@@ -767,11 +788,12 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(width: Space.s8),
                 _activeLabel(context, member.isActive),
               ],
             ),
             const SizedBox(height: Space.s12),
-            Text(member.email, style: t.bodyMedium),
+            Text(allowBreaks(member.email), style: t.bodyMedium),
             if (member.phoneE164.isNotEmpty) ...[
               const SizedBox(height: Space.s4),
               Text(
@@ -910,22 +932,24 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => Scaffold(
-                  appBar: AppBar(
-                    title: Text(
-                      member.fullName.isNotEmpty
-                          ? '${member.fullName} schedule'
-                          : 'Doctor schedule',
-                    ),
-                    actions: const [MediConnectThemeToggle()],
-                  ),
                   body: SafeArea(
-                    child: DoctorScheduleScreen(
-                      accessToken: widget.accessToken,
-                      doctorId: member.doctorId!,
-                      api: widget.scheduleApi ?? ScheduleApiClient(),
-                      managementApi: widget.api,
-                      loadOwnProfile: false,
-                      allowSlotToggle: false,
+                    top: false,
+                    child: MediConnectTealPage(
+                      header: MediConnectTealHeader(
+                        centerTitle: true,
+                        title: member.fullName.isNotEmpty
+                            ? '${member.fullName} schedule'
+                            : 'Doctor schedule',
+                        onBack: () => Navigator.of(context).maybePop(),
+                      ),
+                      body: DoctorScheduleScreen(
+                        accessToken: widget.accessToken,
+                        doctorId: member.doctorId!,
+                        api: widget.scheduleApi ?? ScheduleApiClient(),
+                        managementApi: widget.api,
+                        loadOwnProfile: false,
+                        allowSlotToggle: false,
+                      ),
                     ),
                   ),
                 ),

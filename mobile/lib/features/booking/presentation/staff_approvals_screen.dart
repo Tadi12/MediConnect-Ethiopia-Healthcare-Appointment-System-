@@ -16,11 +16,15 @@ class StaffApprovalsScreen extends StatefulWidget {
     required this.accessToken,
     required this.api,
     this.initialItems,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final BookingGateway api;
   final List<AppointmentItem>? initialItems;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<StaffApprovalsScreen> createState() => _StaffApprovalsScreenState();
@@ -222,21 +226,33 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.s16,
-          Space.s12,
-          Space.s16,
-          Space.s24,
+      child: MediConnectTealPage(
+        header: MediConnectTealHeader(
+          title: 'Appointment Requests',
+          subtitle: 'Approve to issue the patient’s QR ticket.',
+          onOpenNotifications: widget.onOpenNotifications,
+          hasUnreadNotifications: widget.hasUnreadNotifications,
+          actions: [
+            StitchIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: _load,
+              onTeal: true,
+              visualSize: 40,
+              iconSize: 20,
+            ),
+          ],
         ),
-        children: [
-          FitText('Appointment Requests', style: text.headlineSmall),
-          const SizedBox(height: Space.s4),
-          Text(
-            'Approve to issue the patient’s QR ticket.',
-            style: text.bodyMedium?.copyWith(color: colors.text2),
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s20,
+            Space.s16,
+            Space.s24,
           ),
-          const SizedBox(height: Space.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -322,7 +338,9 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 ),
               ),
             ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -18,11 +18,15 @@ class SystemAdminFacilitiesScreen extends StatefulWidget {
     required this.accessToken,
     this.client,
     this.baseUrl,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final http.Client? client;
   final String? baseUrl;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<SystemAdminFacilitiesScreen> createState() =>
@@ -623,45 +627,37 @@ class _SystemAdminFacilitiesScreenState
           ('PENDING', 'Pending approval', _countStatus('PENDING')),
           ('SUSPENDED', 'Suspended', _countStatus('SUSPENDED')),
         ];
-        return ListView(
-          padding: EdgeInsets.all(edge),
-          children: [
-            Row(
+        return MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: 'Healthcare Facilities',
+            subtitle:
+                'Verify, monitor, and manage registered facilities across Ethiopia.',
+            onOpenNotifications: widget.onOpenNotifications,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
+            actions: [
+              StitchIconButton(
+                tooltip: 'Refresh',
+                onPressed: _load,
+                icon: Icons.refresh_outlined,
+                onTeal: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
+            ],
+          ),
+          body: Padding(
+            padding: EdgeInsets.all(edge),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Healthcare Facilities', style: t.headlineSmall),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        'Verify, monitor, and manage registered facilities across Ethiopia.',
-                        style: t.bodySmall?.copyWith(color: c.text2),
-                      ),
-                    ],
-                  ),
-                ),
-                if (medium)
-                  FilledButton.icon(
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
                     onPressed: _openRegisterFacilityWizard,
                     icon: const Icon(Icons.add_business_outlined),
                     label: const Text('Register facility'),
                   ),
-                IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh_outlined),
                 ),
-              ],
-            ),
-            if (!medium) ...[
-              const SizedBox(height: Space.s12),
-              FilledButton.icon(
-                onPressed: _openRegisterFacilityWizard,
-                icon: const Icon(Icons.add_business_outlined),
-                label: const Text('Register facility'),
-              ),
-            ],
             if (_feedback != null) ...[
               const SizedBox(height: Space.s12),
               AuthFeedbackBanner(
@@ -866,7 +862,9 @@ class _SystemAdminFacilitiesScreenState
                   ],
                 ),
               ),
-          ],
+              ],
+            ),
+          ),
         );
       },
     );

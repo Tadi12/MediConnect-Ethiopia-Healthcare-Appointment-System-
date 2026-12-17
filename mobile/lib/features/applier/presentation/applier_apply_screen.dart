@@ -70,17 +70,39 @@ class _ApplierApplyScreenState extends State<ApplierApplyScreen> {
       if (_error != null) {
         return Scaffold(
           body: SafeArea(
-            child: StitchErrorState(
-              title: 'Could not load application',
-              message: _error!,
-              retryLabel: 'Try again',
-              onRetry: _load,
+            top: false,
+            child: MediConnectTealPage(
+              header: const MediConnectTealHeader(
+                centerTitle: true,
+                title: 'Facility registration',
+              ),
+              body: Padding(
+                padding: const EdgeInsets.all(24),
+                child: StitchErrorState(
+                  title: 'Could not load application',
+                  message: _error!,
+                  retryLabel: 'Try again',
+                  onRetry: _load,
+                ),
+              ),
             ),
           ),
         );
       }
       return const Scaffold(
-        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+        body: SafeArea(
+          top: false,
+          child: MediConnectTealPage(
+            header: MediConnectTealHeader(
+              centerTitle: true,
+              title: 'Facility registration',
+            ),
+            body: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+        ),
       );
     }
     return FacilityRegistrationScreen(

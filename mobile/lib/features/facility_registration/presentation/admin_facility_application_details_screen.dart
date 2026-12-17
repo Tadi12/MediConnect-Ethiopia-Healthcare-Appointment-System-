@@ -637,31 +637,47 @@ class _AdminFacilityApplicationDetailsScreenState
     final app = _application;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isAm ? 'የማመልከቻ ግምገማ' : 'Application review'),
-        actions: [
-          IconButton(
-            tooltip: isAm ? 'አድስ' : 'Refresh',
-            onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh_outlined),
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null || app == null
-            ? StitchErrorState(
-                title: isAm
-                    ? 'ማመልከቻውን መጫን አልተቻለም'
-                    : 'Could not load the application',
-                message: _error ?? '',
-                retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
-                onRetry: _load,
-              )
-            : ListView(
-                padding: const EdgeInsets.all(Space.s16),
-                children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: isAm ? 'የማመልከቻ ግምገማ' : 'Application review',
+            onBack: () => Navigator.of(context).maybePop(),
+            trailing: StitchIconButton(
+              icon: Icons.refresh_outlined,
+              tooltip: isAm ? 'አድስ' : 'Refresh',
+              onPressed: _busy ? null : _load,
+              onTeal: true,
+              visualSize: 38,
+              iconSize: 18,
+            ),
+          ),
+          body: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(Space.s24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _error != null || app == null
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.s24),
+                  child: StitchErrorState(
+                    title: isAm
+                        ? 'ማመልከቻውን መጫን አልተቻለም'
+                        : 'Could not load the application',
+                    message: _error ?? '',
+                    retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                    onRetry: _load,
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   Text(app.facilityName, style: t.headlineSmall),
                   const SizedBox(height: Space.s4),
                   Text(
@@ -1002,8 +1018,12 @@ class _AdminFacilityApplicationDetailsScreenState
                             ],
                           ),
                   ),
-                ],
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        ),
       ),
     );
   }

@@ -54,6 +54,7 @@ import '../data/user_profile_api_client.dart';
 import '../domain/auth_models.dart';
 import '../domain/user_profile.dart';
 import 'auth_bloc.dart';
+import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import '../../../core/utils/error_message.dart';
@@ -101,6 +102,7 @@ class HomeShellScreen extends StatefulWidget {
     this.facilityApplicationGateway,
     this.cacheStore,
     this.initialSyncState,
+    this.initialIndex = 0,
   });
 
   final AuthSession session;
@@ -116,13 +118,14 @@ class HomeShellScreen extends StatefulWidget {
   final FacilityApplicationGateway? facilityApplicationGateway;
   final LocalCacheStore? cacheStore;
   final SyncState? initialSyncState;
+  final int initialIndex;
 
   @override
   State<HomeShellScreen> createState() => _HomeShellScreenState();
 }
 
 class _HomeShellScreenState extends State<HomeShellScreen> {
-  int _selectedIndex = 0;
+  late int _selectedIndex;
   late final DiscoveryBloc _discoveryBloc;
   late final BookingBloc _bookingBloc;
   late final BookingGateway _bookingApi;
@@ -142,6 +145,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedIndex = widget.initialIndex;
     final isApplier = widget.session.user.role == UserRole.applier;
     _discoveryBloc = DiscoveryBloc(
       api: widget.discoveryGateway ?? DiscoveryApiClient(),
@@ -184,13 +188,25 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         _syncCubit.startListening(widget.session.accessToken);
       }
     }
-    if (widget.session.user.role == UserRole.patient) {
+    if (!isApplier && widget.session.user.role != UserRole.doctor) {
       _loadMyProfile();
     }
     if (widget.session.user.role == UserRole.facilityAdmin ||
         widget.session.user.role == UserRole.checkInStaff) {
       _loadMyFacility();
     }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          accessToken: widget.session.accessToken,
+          api: _notificationApi,
+        ),
+      ),
+    );
+    _refreshUnreadNotifications();
   }
 
   Future<void> _openEditProfile() async {
@@ -516,6 +532,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           api: _doctorMgmtApi,
           onSignOut: () =>
               context.read<AuthBloc>().add(const AuthLogoutRequested()),
+          onBack: () => setState(() => _selectedIndex = 0),
           onProfileChanged: () {
             if (mounted) {
               setState(() => _doctorProfileRevision++);
@@ -525,126 +542,312 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       }
       final edited = _editedProfile;
       final displayName = (edited?.fullName?.trim().isNotEmpty ?? false)
-          ? edited!.fullName!
+          ? edited!.fullName!.trim()
           : widget.session.user.email;
-      final displayPhone = edited?.phoneE164 ?? widget.session.user.phoneE164;
+      final rawPhone = edited?.phoneE164 ?? widget.session.user.phoneE164;
+      final displayPhone = (rawPhone != null && rawPhone.trim().isNotEmpty)
+          ? rawPhone.trim()
+          : 'Not set';
       final displayEmail = edited?.email ?? widget.session.user.email;
+      final displayLocation = (edited?.address?.trim().isNotEmpty ?? false)
+          ? edited!.address!.trim()
+          : 'Not set';
+      final languageLabel = switch (settings.language) {
+        AppLanguage.en => 'English',
+        AppLanguage.am => 'አማርኛ',
+        AppLanguage.om => 'Afaan Oromoo',
+        AppLanguage.ti => 'ትግርኛ',
+      };
       final photoUrl = edited?.profilePictureUrl;
-      return ListView(
-        padding: const EdgeInsets.all(Space.s16),
-        children: [
-          StitchCard(
-            child: Row(
-              children: [
-                if (photoUrl != null && photoUrl.isNotEmpty)
-                  ClipOval(
-                    child: SizedBox.square(
-                      dimension: 56,
-                      child: Image.network(
-                        photoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            StitchAvatar(name: displayName, size: 56),
-                      ),
-                    ),
-                  )
-                else
-                  StitchAvatar(name: displayName, size: 56),
-                const SizedBox(width: Space.s16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(displayName, style: t.titleSmall),
-                      if (displayPhone != null &&
-                          displayPhone.trim().isNotEmpty) ...[
-                        const SizedBox(height: Space.s4),
-                        Text(
-                          displayPhone,
-                          style: t.bodySmall?.copyWith(
-                            color: c.text2,
-                            fontFeatures: AppType.tabular,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        displayEmail,
-                        style: t.bodySmall?.copyWith(color: c.text3),
-                      ),
-                      const SizedBox(height: Space.s8),
-                      StitchStatusBadge(
-                        label: widget.session.user.role.displayName,
-                        tone: StitchBadgeTone.info,
-                      ),
-                    ],
-                  ),
+
+      Widget infoField(String label, String value, {bool tabular = false}) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16,
+            vertical: Space.s12,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: t.bodySmall?.copyWith(color: c.text3)),
+              const SizedBox(height: Space.s4),
+              Text(
+                value,
+                style: t.titleSmall?.copyWith(
+                  color: c.text1,
+                  fontFeatures: tabular ? AppType.tabular : null,
                 ),
-              ],
+              ),
+            ],
+          ),
+        );
+      }
+
+      final avatarWidget = (photoUrl != null && photoUrl.isNotEmpty)
+          ? ClipOval(
+              child: SizedBox.square(
+                dimension: 88,
+                child: Image.network(
+                  photoUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      StitchAvatar(name: displayName, size: 88),
+                ),
+              ),
+            )
+          : StitchAvatar(name: displayName, size: 88);
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final edge = constraints.maxWidth < 600 ? Space.s16 : Space.s24;
+          return MediConnectTealPage(
+            header: MediConnectTealHeader(
+              centerTitle: true,
+              title: s.profileTab,
+              onBack: () => setState(() => _selectedIndex = 0),
+              trailing: StitchIconButton(
+                icon: Icons.edit_outlined,
+                tooltip: 'Edit Profile',
+                onPressed: _openEditProfile,
+                filledWhite: true,
+                visualSize: 40,
+                iconSize: 20,
+              ),
             ),
-          ),
-          const SizedBox(height: Space.s12),
-          FilledButton.icon(
-            onPressed: _openEditProfile,
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit Profile'),
-          ),
-          const SizedBox(height: Space.s16),
-          StitchCard(
-            padding: const EdgeInsets.symmetric(vertical: Space.s4),
-            child: Column(
-              children: [
-                if (widget.session.user.role == UserRole.facilityAdmin) ...[
-                  ListTile(
-                    leading: const Icon(Icons.settings_outlined),
-                    title: const Text('Facility profile'),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(
-                            title: const Text('Facility profile'),
-                            actions: const [MediConnectThemeToggle()],
-                          ),
-                          body: SafeArea(
-                            child: FacilitySettingsScreen(
-                              accessToken: widget.session.accessToken,
-                              facilityId: assignedFacilityId,
+            bodyBackgroundColor: c.surface1,
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(edge, Space.s24, edge, Space.s32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Semantics(
+                          button: true,
+                          label: 'Change profile photo',
+                          child: InkWell(
+                            onTap: _openEditProfile,
+                            borderRadius: Radii.full,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                avatarWidget,
+                                Positioned.fill(
+                                  child: Align(
+                                    alignment: Alignment.bottomRight,
+                                    child: SizedBox.square(
+                                      dimension: 32,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: c.brand,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: c.surface1,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.camera_alt_outlined,
+                                          size: 16,
+                                          color: c.onBrand,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                ],
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Settings'),
-                  subtitle: const Text('Calendar, language, and accessibility'),
-                  trailing: const Icon(Icons.chevron_right_outlined),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SettingsScreen(),
-                    ),
+                      const SizedBox(height: Space.s16),
+                      Text(
+                        displayName,
+                        style: t.titleLarge?.copyWith(color: c.text1),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        allowBreaks(displayEmail),
+                        style: t.bodyMedium?.copyWith(color: c.text2),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: Space.s8),
+                      Center(
+                        child: StitchStatusBadge(
+                          label: widget.session.user.role.displayName,
+                          tone: StitchBadgeTone.info,
+                        ),
+                      ),
+                      const SizedBox(height: Space.s24),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: c.bg,
+                          borderRadius: Radii.lg,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            infoField('Phone', displayPhone, tabular: true),
+                            const Divider(height: 1),
+                            infoField('Email', allowBreaks(displayEmail)),
+                            const Divider(height: 1),
+                            if (widget.session.user.role ==
+                                UserRole.patient) ...[
+                              infoField('Location', displayLocation),
+                              const Divider(height: 1),
+                            ],
+                            infoField('Language', languageLabel),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: Space.s16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.s4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.bg,
+                          borderRadius: Radii.lg,
+                        ),
+                        child: Column(
+                          children: [
+                            if (widget.session.user.role ==
+                                UserRole.facilityAdmin) ...[
+                              ListTile(
+                                leading: Icon(
+                                  Icons.business_outlined,
+                                  size: 20,
+                                  color: c.brand,
+                                ),
+                                title: const Text('Facility profile'),
+                                trailing: const Icon(
+                                  Icons.chevron_right_outlined,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (routeContext) {
+                                      final isDark =
+                                          Theme.of(routeContext).brightness ==
+                                          Brightness.dark;
+                                      final headerBg = isDark
+                                          ? c.brandNavy
+                                          : c.brand;
+                                      return Scaffold(
+                                        body: SafeArea(
+                                          top: false,
+                                          child: ColoredBox(
+                                            color: headerBg,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                MediConnectTealHeader(
+                                                  centerTitle: true,
+                                                  title: 'Facility profile',
+                                                  onBack: () => Navigator.of(
+                                                    routeContext,
+                                                  ).maybePop(),
+                                                ),
+                                                Expanded(
+                                                  child: MediConnectCurvedBody(
+                                                    child:
+                                                        FacilitySettingsScreen(
+                                                          accessToken: widget
+                                                              .session
+                                                              .accessToken,
+                                                          facilityId:
+                                                              assignedFacilityId,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const Divider(height: 1),
+                            ],
+                            ListTile(
+                              leading: Icon(
+                                Icons.settings_outlined,
+                                size: 20,
+                                color: c.brand,
+                              ),
+                              title: const Text('Settings'),
+                              subtitle: const Text(
+                                'Calendar, language, theme, and accessibility',
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_outlined,
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const SettingsScreen(),
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: Icon(
+                                Icons.lock_outline,
+                                size: 20,
+                                color: c.brand,
+                              ),
+                              title: const Text('Change password'),
+                              trailing: const Icon(
+                                Icons.chevron_right_outlined,
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ChangePasswordScreen(
+                                    accessToken: widget.session.accessToken,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: Icon(
+                                Icons.notifications_outlined,
+                                size: 20,
+                                color: c.brand,
+                              ),
+                              title: const Text('Notifications'),
+                              trailing: const Icon(
+                                Icons.chevron_right_outlined,
+                              ),
+                              onTap: _openNotifications,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: Space.s24),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.errorContainer,
+                          foregroundColor: c.danger,
+                          elevation: 0,
+                        ),
+                        onPressed: () => context.read<AuthBloc>().add(
+                          const AuthLogoutRequested(),
+                        ),
+                        icon: const Icon(Icons.logout_outlined, size: 20),
+                        label: Text(s.signOut),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: Space.s24),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: c.errorContainer,
-              foregroundColor: c.onErrorContainer,
-              side: BorderSide(color: c.danger),
-            ),
-            onPressed: () =>
-                context.read<AuthBloc>().add(const AuthLogoutRequested()),
-            icon: const Icon(Icons.logout_outlined),
-            label: Text(s.signOut),
-          ),
-        ],
+          );
+        },
       );
     }
 
@@ -660,6 +863,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             api: _checkInApi,
             facilityId: assignedFacilityId,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         )
       else if (role == UserRole.doctor) ...[
@@ -675,6 +880,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             onOpenRequests: () => setState(() => _selectedIndex = 1),
             onOpenSchedule: () => setState(() => _selectedIndex = 3),
             onOpenRescheduleRequests: () => setState(() => _selectedIndex = 0),
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -685,6 +892,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => StaffApprovalsScreen(
             accessToken: widget.session.accessToken,
             api: _bookingApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -695,6 +904,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => DoctorAppointmentQueueScreen(
             accessToken: widget.session.accessToken,
             api: _bookingApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -708,6 +919,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             api: _scheduleApi,
             bookingApi: _bookingApi,
             managementApi: _doctorMgmtApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
       ] else if (role == UserRole.facilityAdmin) ...[
@@ -716,8 +929,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             icon: Icon(Icons.monitor_heart_outlined),
             label: 'Monitor',
           ),
-          build: () =>
-              FacilityMonitorScreen(accessToken: widget.session.accessToken),
+          build: () => FacilityMonitorScreen(
+            accessToken: widget.session.accessToken,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
+          ),
         ),
         (
           nav: const NavigationDestination(
@@ -729,6 +945,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             facilityId: assignedFacilityId,
             api: _doctorMgmtApi,
             scheduleApi: _scheduleApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -739,6 +957,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => DepartmentManagementScreen(
             accessToken: widget.session.accessToken,
             facilityId: assignedFacilityId,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -750,6 +970,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             facilityId: assignedFacilityId,
             api: _reportApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
       ] else if (role == UserRole.systemAdmin) ...[
@@ -760,6 +982,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
           build: () => SystemAdminFacilitiesScreen(
             accessToken: widget.session.accessToken,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -784,6 +1008,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 ? discState.facilities
                 : null,
             api: _reportApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
       ] else ...[
@@ -796,6 +1022,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             onSelectDoctor: _openSlotBooking,
             onOpenBookings: () => setState(() => _selectedIndex = 1),
             patientName: _editedProfile?.firstName,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
           ),
         ),
         (
@@ -806,6 +1034,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => BookingsScreen(
             onBookAppointment: () => setState(() => _selectedIndex = 0),
             onBrowseFacilities: () => setState(() => _selectedIndex = 0),
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
             onRefresh: () => _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
             ),
@@ -914,38 +1144,35 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               ),
             ],
           );
+          final isProfileTab = activeIndex == tabs.length - 1;
+          final hideOuterAppBar =
+              role == UserRole.patient ||
+              role == UserRole.doctor ||
+              role == UserRole.checkInStaff ||
+              role == UserRole.facilityAdmin ||
+              role == UserRole.systemAdmin ||
+              isProfileTab;
           return Scaffold(
-            appBar: AppBar(
-              title: const HomeShellAppBarTitle(),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: Space.s8),
-                  child: const MediConnectThemeToggle(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: Space.s8),
-                  child: StitchIconButton(
-                    icon: Icons.notifications_outlined,
-                    tooltip: 'Notifications',
-                    showUnreadDot: _hasUnreadNotifications,
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => NotificationsScreen(
-                            accessToken: widget.session.accessToken,
-                            api: _notificationApi,
-                          ),
+            appBar: hideOuterAppBar
+                ? null
+                : AppBar(
+                    title: const HomeShellAppBarTitle(),
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: Space.s8),
+                        child: StitchIconButton(
+                          icon: Icons.notifications_outlined,
+                          tooltip: 'Notifications',
+                          showUnreadDot: _hasUnreadNotifications,
+                          onPressed: _openNotifications,
+                          visualSize: 36,
+                          iconSize: 18,
                         ),
-                      );
-                      _refreshUnreadNotifications();
-                    },
-                    visualSize: 36,
-                    iconSize: 18,
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
             body: SafeArea(
+              top: !hideOuterAppBar,
               child: isExpanded
                   ? Row(
                       children: [

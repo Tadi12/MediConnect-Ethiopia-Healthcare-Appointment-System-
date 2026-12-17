@@ -1261,14 +1261,14 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       }>(
         `UPDATE appointments a
          SET status = 'Missed', updated_at = NOW()
-         FROM appointment_slots s
-         JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+         FROM appointment_slots s, healthcare_facilities f
          WHERE a.slot_id = s.slot_id
+           AND f.facility_id = a.facility_id
            AND a.status = 'Confirmed'
-           AND s.slot_start_utc < NOW() - (COALESCE(f.missed_grace_minutes, $1) || ' minutes')::interval
+           AND s.slot_start_utc < NOW() - (COALESCE(f.missed_grace_minutes, $1::int) || ' minutes')::interval
          RETURNING a.appointment_id,
-                   COALESCE(f.missed_grace_minutes, $1)::int AS grace_minutes`,
-        [String(Math.trunc(graceMinutes))]
+                   COALESCE(f.missed_grace_minutes, $1::int)::int AS grace_minutes`,
+        [Math.trunc(graceMinutes)]
       );
       for (const row of res.rows) {
         await client.query(

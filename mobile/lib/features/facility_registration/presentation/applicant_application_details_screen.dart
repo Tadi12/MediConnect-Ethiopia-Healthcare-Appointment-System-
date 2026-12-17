@@ -244,29 +244,40 @@ class _ApplicantApplicationDetailsScreenState
     final app = _application;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: isAm ? 'ተመለስ' : 'Back',
-          onPressed: () => Navigator.of(context).pop(_changed),
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        title: Text(isAm ? 'የማመልከቻ ዝርዝር' : 'Application details'),
-      ),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null || app == null
-            ? StitchErrorState(
-                title: isAm
-                    ? 'ማመልከቻውን መጫን አልተቻለም'
-                    : 'Could not load the application',
-                message: _error ?? '',
-                retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
-                onRetry: _load,
-              )
-            : ListView(
-                padding: const EdgeInsets.all(Space.s16),
-                children: [
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: isAm ? 'የማመልከቻ ዝርዝር' : 'Application details',
+            onBack: () => Navigator.of(context).pop(_changed),
+            backTooltip: isAm ? 'ተመለስ' : 'Back',
+          ),
+          body: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(Space.s24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _error != null || app == null
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.s24),
+                  child: StitchErrorState(
+                    title: isAm
+                        ? 'ማመልከቻውን መጫን አልተቻለም'
+                        : 'Could not load the application',
+                    message: _error ?? '',
+                    retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                    onRetry: _load,
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   Text(app.facilityName, style: t.headlineSmall),
                   const SizedBox(height: Space.s4),
                   Text(
@@ -551,8 +562,12 @@ class _ApplicantApplicationDetailsScreenState
                             ],
                           ),
                   ),
-                ],
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        ),
       ),
       bottomNavigationBar: app == null || _loading
           ? null

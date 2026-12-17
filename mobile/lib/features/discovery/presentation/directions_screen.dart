@@ -176,24 +176,28 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     String tr(String en, String am) => isAm ? am : en;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: tr('Back', 'ተመለስ'),
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        title: Text(tr('Hospital Directions', 'የሆስፒታል አቅጣጫዎች')),
-      ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s16,
-            Space.s8,
-            Space.s16,
-            Space.s32,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            title: tr('Hospital Directions', 'የሆስፒታል አቅጣጫዎች'),
+            onBack: () => Navigator.of(context).maybePop(),
+            backTooltip: tr('Back', 'ተመለስ'),
           ),
-          children: [
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.s16,
+                  Space.s20,
+                  Space.s16,
+                  Space.s32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
             StitchCard(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,6 +320,10 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
               ],
             ),
           ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

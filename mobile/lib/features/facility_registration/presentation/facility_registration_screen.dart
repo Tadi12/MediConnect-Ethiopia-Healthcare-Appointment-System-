@@ -854,25 +854,28 @@ class _FacilityRegistrationScreenState
     final c = context.colors;
     final titles = _stepTitles(isAm);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerBg = isDark ? c.brandNavy : c.brand;
+
     return Scaffold(
-      appBar: AppBar(
-        leading: widget.onSubmitted == null
-            ? IconButton(
-                tooltip: isAm ? 'ተመለስ' : 'Back',
-                onPressed: _busy
-                    ? null
-                    : () => Navigator.of(context).pop(_changed),
-                icon: const Icon(Icons.arrow_back, size: 20),
-              )
-            : null,
-        title: Text(isAm ? 'የተቋም ምዝገባ' : 'Facility registration'),
-      ),
       body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+        top: false,
+        child: ColoredBox(
+          color: headerBg,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MediConnectTealHeader(
+                centerTitle: true,
+                title: isAm ? 'የተቋም ምዝገባ' : 'Facility registration',
+              ),
+              Expanded(
+                child: MediConnectCurvedBody(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       Space.s16,
@@ -950,8 +953,13 @@ class _FacilityRegistrationScreenState
                       ],
                     ),
                   ),
-                ],
+                          ],
+                        ),
+                ),
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
