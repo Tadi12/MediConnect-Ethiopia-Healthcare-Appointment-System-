@@ -399,12 +399,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    profile?.fullName ?? '',
-                                    style: t.titleMedium,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                          Text(
+                            profile?.fullName ?? '',
+                            style: t.labelLarge?.copyWith(
+                              color: c.brand,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                                   const SizedBox(height: Space.s4),
                                   Text(
                                     profile?.phoneE164 ?? '',
