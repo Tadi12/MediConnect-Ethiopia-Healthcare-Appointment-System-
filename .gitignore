@@ -19,6 +19,7 @@ backend/node_modules/
 backend/dist/
 backend/coverage/
 backend/private-uploads/
+backend/uploads/
 *.log
 
 # Flutter / Mobile
@@ -26,6 +27,7 @@ mobile/.dart_tool/
 mobile/.flutter-plugins*
 mobile/.packages
 mobile/build/
+build/
 mobile/.metadata
 mobile/doc/
 mobile/android/.gradle/
