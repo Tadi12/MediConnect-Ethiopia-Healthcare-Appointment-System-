@@ -50,7 +50,6 @@ import '../../schedules/presentation/facility_doctors_screen.dart';
 import '../../sync/data/local_cache_store.dart';
 import '../../sync/data/sync_api_client.dart';
 import '../../sync/presentation/sync_cubit.dart';
-import '../../sync/presentation/sync_status_banner.dart';
 import '../data/user_profile_api_client.dart';
 import '../domain/auth_models.dart';
 import '../domain/user_profile.dart';
@@ -897,10 +896,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           final isExpanded = constraints.maxWidth >= 840;
           final mainPane = Column(
             children: [
-              SyncStatusBanner(
-                compact: constraints.maxHeight < 420,
-                onSyncNow: () => _syncCubit.syncNow(widget.session.accessToken),
-              ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: AppMotion.fast,
