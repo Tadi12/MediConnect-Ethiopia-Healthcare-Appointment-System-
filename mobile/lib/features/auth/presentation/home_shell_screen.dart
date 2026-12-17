@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show SocketException;
 import 'dart:math';
 
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/network_status_service.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
@@ -169,9 +171,20 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _syncCubit = SyncCubit(
       store: widget.cacheStore ?? defaultStore,
       api: widget.syncGateway ?? SyncApiClient(),
+      networkStatus: PeriodicNetworkStatusService(),
+      onSyncApplied: () {
+        if (!mounted) return;
+        _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+      },
       initialState: widget.initialSyncState,
     );
-    if (!isApplier) _refreshUnreadNotifications();
+    if (!isApplier) {
+      _refreshUnreadNotifications();
+      if (widget.session.user.role == UserRole.patient ||
+          widget.session.user.role == UserRole.doctor) {
+        _syncCubit.startListening(widget.session.accessToken);
+      }
+    }
     if (widget.session.user.role == UserRole.patient) {
       _loadMyProfile();
     }
@@ -343,6 +356,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
 
     List<TimeSlotItem> slots = const [];
+    List<DependentItem> dependents = const [];
     String? initialError;
     try {
       slots = await _bookingApi.getDoctorSlots(
@@ -353,8 +367,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     } catch (e) {
       initialError = errorMessageOf(e);
     }
+    try {
+      dependents = await _bookingApi.getMyDependents(
+        accessToken: widget.session.accessToken,
+      );
+    } catch (_) {}
 
     var selectedVisitType = 'INITIAL';
+    String? selectedDependentId;
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -362,33 +382,108 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           facility: facility,
           doctor: doctor,
           slots: slots,
+          dependents: dependents,
           initialDateYmd: dateYmd,
           errorMessage: initialError,
           onVisitTypeChanged: (v) => selectedVisitType = v,
+          onDependentChanged: (id) => selectedDependentId = id,
+          onAddDependent: ({
+            required fullName,
+            required dateOfBirth,
+            required relationship,
+            gender,
+          }) => _bookingApi.createDependent(
+            accessToken: widget.session.accessToken,
+            fullName: fullName,
+            dateOfBirth: dateOfBirth,
+            relationship: relationship,
+            gender: gender,
+          ),
           onLoadSlots: (d) => _bookingApi.getDoctorSlots(
             accessToken: widget.session.accessToken,
             doctorId: doctor.doctorId,
             dateYmd: d,
           ),
-          onConfirmBooking: (slot, reason) async {
-            await _bookingApi.createAppointment(
+          onJoinWaitlist: (reason) async {
+            await _bookingApi.joinWaitlist(
               accessToken: widget.session.accessToken,
               doctorId: doctor.doctorId,
               facilityId: facility.facilityId,
-              slotId: slot.slotId,
-              idempotencyKey: _uuidV4(),
               visitType: selectedVisitType,
               reasonForVisit: reason,
             );
-            if (!mounted) return;
             _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
             );
-            if (!mounted) return;
-            setState(() => _selectedIndex = 1);
+          },
+          onConfirmBooking: (slot, reason) async {
+            final key = _uuidV4();
+            try {
+              await _bookingApi.createAppointment(
+                accessToken: widget.session.accessToken,
+                doctorId: doctor.doctorId,
+                facilityId: facility.facilityId,
+                slotId: slot.slotId,
+                idempotencyKey: key,
+                visitType: selectedVisitType,
+                reasonForVisit: reason,
+                dependentId: selectedDependentId,
+              );
+              if (!mounted) return;
+              _bookingBloc.add(
+                BookingLoadMyRequested(widget.session.accessToken),
+              );
+              if (!mounted) return;
+              setState(() => _selectedIndex = 1);
+            } on SocketException {
+              await _queueOfflineBooking(
+                key: key,
+                doctorId: doctor.doctorId,
+                facilityId: facility.facilityId,
+                slotId: slot.slotId,
+                visitType: selectedVisitType,
+                reason: reason,
+                dependentId: selectedDependentId,
+              );
+            } on http.ClientException {
+              await _queueOfflineBooking(
+                key: key,
+                doctorId: doctor.doctorId,
+                facilityId: facility.facilityId,
+                slotId: slot.slotId,
+                visitType: selectedVisitType,
+                reason: reason,
+                dependentId: selectedDependentId,
+              );
+            }
           },
         ),
       ),
+    );
+  }
+
+  Future<void> _queueOfflineBooking({
+    required String key,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String visitType,
+    required String reason,
+    String? dependentId,
+  }) async {
+    await _syncCubit.setOnline(false);
+    await _syncCubit.enqueueOfflineAction(
+      idempotencyKey: key,
+      actionType: 'BOOKING_DRAFT',
+      payload: {
+        'doctorId': doctorId,
+        'facilityId': facilityId,
+        'slotId': slotId,
+        'visitType': visitType,
+        if (reason.isNotEmpty) 'reasonForVisit': reason,
+        if (dependentId != null && dependentId.isNotEmpty)
+          'dependentId': dependentId,
+      },
     );
   }
 
@@ -753,6 +848,28 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                     );
                   }
                 }),
+            onAcceptWaitlistOffer: (entry) => _bookingBloc.add(
+              BookingWaitlistAcceptRequested(
+                accessToken: widget.session.accessToken,
+                waitlistId: entry.waitlistId,
+              ),
+            ),
+            onDeclineWaitlistOffer: (entry) => _bookingBloc.add(
+              BookingWaitlistDeclineRequested(
+                accessToken: widget.session.accessToken,
+                waitlistId: entry.waitlistId,
+              ),
+            ),
+            onLeaveWaitlist: (entry) => _bookingBloc.add(
+              BookingWaitlistLeaveRequested(
+                accessToken: widget.session.accessToken,
+                waitlistId: entry.waitlistId,
+              ),
+            ),
+            onLoadQueueStatus: (appt) => _bookingApi.getQueueStatus(
+              accessToken: widget.session.accessToken,
+              appointmentId: appt.appointmentId,
+            ),
           ),
         ),
       ],

@@ -51,12 +51,14 @@ export interface PendingRescheduleRequest {
 
 export type VisitType = 'INITIAL' | 'FOLLOW_UP';
 
+export type SupportedLanguage = 'en' | 'am' | 'om' | 'ti';
+
 export interface ReminderAppointmentRecord {
   appointmentId: string;
   referenceCode: string;
   patientUserId: string;
   patientName: string | null;
-  preferredLang: 'en' | 'am';
+  preferredLang: SupportedLanguage;
   doctorName: string | null;
   facilityName: string | null;
   slotStartUtc: Date;
@@ -93,6 +95,9 @@ export interface AppointmentRecord {
   depositRequired?: boolean;
   depositAmountEtb?: number;
   depositPaid?: boolean;
+  dependentId?: string | null;
+  dependentName?: string | null;
+  dependentRelationship?: string | null;
   checkedInAt?: string | null;
   createdAt: Date;
 }
@@ -116,6 +121,17 @@ export interface BookAppointmentInput {
   idempotencyKey: string;
   visitType: VisitType;
   reasonForVisit?: string;
+  dependentId?: string | null;
+}
+
+export interface AppointmentQueueStatus {
+  appointmentId: string;
+  status: AppointmentStatus;
+  queuePosition: number | null;
+  checkedInAhead: number;
+  avgConsultationMinutes: number;
+  estimatedWaitMinutes: number;
+  checkedInAt: string | null;
 }
 
 export interface AppointmentRepository {
@@ -154,6 +170,7 @@ export interface AppointmentRepository {
     items: AppointmentRecord[];
   }>;
   expirePendingNow?(): Promise<number>;
+  getQueueStatus?(appointmentId: string): Promise<AppointmentQueueStatus | null>;
   listDueReminders?(input: {
     fromUtc: Date;
     toUtc: Date;
@@ -262,6 +279,11 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         row.doctor_fee_etb == null ? undefined : Number(row.doctor_fee_etb),
       depositPaid:
         row.deposit_paid == null ? undefined : Boolean(row.deposit_paid),
+      dependentId: row.dependent_id ? String(row.dependent_id) : null,
+      dependentName: row.dependent_name ? String(row.dependent_name) : null,
+      dependentRelationship: row.dependent_relationship
+        ? String(row.dependent_relationship)
+        : null,
       checkedInAt: row.checked_in_at
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
@@ -344,12 +366,15 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
               EXISTS (
                 SELECT 1 FROM payments pay
                 WHERE pay.appointment_id = a.appointment_id AND pay.status = 'SUCCEEDED'
-              ) AS deposit_paid
+              ) AS deposit_paid,
+              pdep.full_name AS dependent_name,
+              pdep.relationship AS dependent_relationship
        FROM appointments a ${joinTable}
        LEFT JOIN qr_verification_records q
          ON q.appointment_id = a.appointment_id AND q.status = 'ACTIVE'
        LEFT JOIN healthcare_facilities fac ON fac.facility_id = a.facility_id
        LEFT JOIN doctors docfee ON docfee.doctor_id = a.doctor_id
+       LEFT JOIN patient_dependents pdep ON pdep.dependent_id = a.dependent_id
        WHERE ${where}
        ORDER BY a.appointment_date DESC, a.start_time DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -502,8 +527,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         `INSERT INTO appointments (
           appointment_id, patient_id, doctor_id, facility_id, slot_id, reference_code,
           idempotency_key, appointment_date, start_time, end_time,
-          visit_type, reason_for_visit, status, qr_token_hash
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          visit_type, reason_for_visit, status, qr_token_hash, dependent_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING *`,
         [
           appointmentId,
@@ -520,6 +545,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           input.reasonForVisit || null,
           outcome.status,
           qrTokenHash,
+          input.dependentId ?? null,
         ]
       );
 
@@ -1265,5 +1291,70 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     } finally {
       client.release();
     }
+  }
+
+  async getQueueStatus(
+    appointmentId: string
+  ): Promise<AppointmentQueueStatus | null> {
+    const res = await this.pool.query<{
+      appointment_id: string;
+      status: AppointmentStatus;
+      doctor_id: string;
+      appointment_date: string;
+      checked_in_at: string | null;
+      slot_minutes: number | null;
+      schedule_avg_minutes: number | null;
+      checked_in_ahead: string;
+    }>(
+      `SELECT
+         a.appointment_id,
+         a.status,
+         a.doctor_id,
+         a.appointment_date::text AS appointment_date,
+         cir.checked_in_at,
+         ROUND(EXTRACT(EPOCH FROM (a.end_time - a.start_time)) / 60.0)::int AS slot_minutes,
+         (
+           SELECT ROUND(AVG(ds.slot_duration_minutes))::int
+           FROM doctor_schedules ds
+           WHERE ds.doctor_id = a.doctor_id AND ds.is_active = TRUE
+         ) AS schedule_avg_minutes,
+         (
+           SELECT COUNT(*)::text
+           FROM appointments other
+           LEFT JOIN check_in_records ocir ON ocir.appointment_id = other.appointment_id
+           WHERE other.doctor_id = a.doctor_id
+             AND other.appointment_date = a.appointment_date
+             AND other.appointment_id <> a.appointment_id
+             AND other.status = 'Checked-In'
+             AND (
+               cir.checked_in_at IS NULL
+               OR COALESCE(ocir.checked_in_at, other.updated_at) < cir.checked_in_at
+             )
+         ) AS checked_in_ahead
+       FROM appointments a
+       LEFT JOIN check_in_records cir ON cir.appointment_id = a.appointment_id
+       WHERE a.appointment_id = $1
+       LIMIT 1`,
+      [appointmentId]
+    );
+    if (!res.rowCount) return null;
+    const row = res.rows[0];
+    const ahead = Number(row.checked_in_ahead ?? 0);
+    const avg = Math.max(
+      5,
+      Number(row.schedule_avg_minutes ?? row.slot_minutes ?? 20)
+    );
+    const active = row.status === 'Checked-In' || row.status === 'Confirmed';
+    return {
+      appointmentId: String(row.appointment_id),
+      status: row.status,
+      queuePosition: active ? ahead + 1 : null,
+      checkedInAhead: ahead,
+      avgConsultationMinutes: avg,
+      estimatedWaitMinutes: active ? ahead * avg : 0,
+      checkedInAt: row.checked_in_at
+        ? new Date(String(row.checked_in_at)).toISOString()
+        : null,
+    };
   }
 }

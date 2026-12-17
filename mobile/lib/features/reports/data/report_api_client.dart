@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
@@ -85,6 +86,18 @@ class FacilityDepartmentReport extends Equatable {
   List<Object?> get props => [name, appointmentCount];
 }
 
+class ReportExportFile {
+  const ReportExportFile({
+    required this.bytes,
+    required this.filename,
+    required this.contentType,
+  });
+
+  final Uint8List bytes;
+  final String filename;
+  final String contentType;
+}
+
 abstract class ReportGateway {
   Future<FacilityReportSummary> getFacilitySummary({
     required String accessToken,
@@ -94,6 +107,14 @@ abstract class ReportGateway {
   });
 
   Future<String> exportReport({
+    required String accessToken,
+    required String facilityId,
+    required String format, // 'csv' | 'pdf'
+    String? fromDate,
+    String? toDate,
+  });
+
+  Future<ReportExportFile> exportReportFile({
     required String accessToken,
     required String facilityId,
     required String format, // 'csv' | 'pdf'
@@ -148,5 +169,36 @@ class ReportApiClient implements ReportGateway {
       throw Exception('Could not export $format report.');
     }
     return res.body;
+  }
+
+  @override
+  Future<ReportExportFile> exportReportFile({
+    required String accessToken,
+    required String facilityId,
+    required String format,
+    String? fromDate,
+    String? toDate,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/reports/facility/$facilityId/export').replace(
+        queryParameters: {'format': format, 'from': ?fromDate, 'to': ?toDate},
+      ),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Could not export $format report.');
+    }
+    final disposition = res.headers['content-disposition'] ?? '';
+    final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);
+    final filename =
+        match?.group(1) ?? 'facility-report-$facilityId.$format';
+    final contentType =
+        res.headers['content-type'] ??
+        (format == 'pdf' ? 'application/pdf' : 'text/csv');
+    return ReportExportFile(
+      bytes: res.bodyBytes,
+      filename: filename,
+      contentType: contentType,
+    );
   }
 }

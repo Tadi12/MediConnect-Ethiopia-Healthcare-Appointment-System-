@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show VoidCallback;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/services/network_status_service.dart';
 import '../data/local_cache_store.dart';
 import '../data/sync_api_client.dart';
 
@@ -44,11 +47,52 @@ class SyncCubit extends Cubit<SyncState> {
   SyncCubit({
     required this.store,
     required this.api,
+    this.networkStatus,
+    this.onSyncApplied,
     SyncState? initialState,
   }) : super(initialState ?? const SyncState());
 
   final LocalCacheStore store;
   final SyncGateway api;
+  final NetworkStatusService? networkStatus;
+  final VoidCallback? onSyncApplied;
+  StreamSubscription<bool>? _connectivitySub;
+
+  Future<void> startListening(String accessToken) async {
+    final pending = await store.getPendingSyncItems();
+    if (pending.length != state.pendingCount) {
+      emit(state.copyWith(pendingCount: pending.length));
+    }
+
+    await _connectivitySub?.cancel();
+    final monitor = networkStatus;
+    if (monitor == null) return;
+
+    _connectivitySub = monitor.onConnectivityChanged.listen((online) async {
+      if (!online) {
+        if (state.isOnline) {
+          emit(state.copyWith(isOnline: false));
+        }
+        return;
+      }
+      final wasOffline = !state.isOnline;
+      if (wasOffline || state.pendingCount > 0) {
+        await setOnline(true, accessToken: accessToken);
+      }
+    });
+  }
+
+  void dismissConflicts() {
+    if (state.conflictMessages.isEmpty) return;
+    emit(state.copyWith(conflictMessages: const []));
+  }
+
+  @override
+  Future<void> close() async {
+    await _connectivitySub?.cancel();
+    networkStatus?.dispose();
+    return super.close();
+  }
 
   Future<void> setOnline(bool online, {String? accessToken}) async {
     emit(state.copyWith(isOnline: online));
@@ -87,13 +131,21 @@ class SyncCubit extends Cubit<SyncState> {
           accessToken: accessToken,
           items: pending,
         );
+        var appliedCount = 0;
         for (final r in results) {
           if (r.status == 'APPLIED' || r.status == 'ALREADY_APPLIED') {
             await store.removeSyncItem(r.id);
+            appliedCount++;
           } else if (r.status == 'CONFLICT') {
             await store.markSyncItemStatus(r.id, 'CONFLICT');
-            conflicts.add(r.reason ?? 'Slot was taken while offline.');
+            conflicts.add(
+              r.reason ??
+                  'A queued booking slot was taken while offline. Please choose another slot.',
+            );
           }
+        }
+        if (appliedCount > 0) {
+          onSyncApplied?.call();
         }
       }
 

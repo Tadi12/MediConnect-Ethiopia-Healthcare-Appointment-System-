@@ -178,31 +178,19 @@ class _LoginScreenState extends State<LoginScreen> {
                               items: [
                                 DropdownMenuItem(
                                   value: AppLanguage.en,
-                                  child: Text(
-                                    'EN',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
+                                  child: Text('en', style: t.bodyMedium),
                                 ),
                                 DropdownMenuItem(
                                   value: AppLanguage.am,
-                                  child: Text(
-                                    'አማ',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
+                                  child: Text('አማ', style: t.bodyMedium),
                                 ),
                                 DropdownMenuItem(
                                   value: AppLanguage.om,
-                                  child: Text(
-                                    'ኦሮ',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
+                                  child: Text('ኦሮ', style: t.bodyMedium),
                                 ),
                                 DropdownMenuItem(
                                   value: AppLanguage.ti,
-                                  child: Text(
-                                    'ትግ',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
+                                  child: Text('ትግ', style: t.bodyMedium),
                                 ),
                               ],
                               onChanged: (value) {

@@ -127,6 +127,9 @@ class AppointmentItem extends Equatable {
     this.depositRequired = false,
     this.depositAmountEtb,
     this.depositPaid = false,
+    this.dependentId,
+    this.dependentName,
+    this.dependentRelationship,
   });
 
   final String appointmentId;
@@ -153,6 +156,9 @@ class AppointmentItem extends Equatable {
   final bool depositRequired;
   final double? depositAmountEtb;
   final bool depositPaid;
+  final String? dependentId;
+  final String? dependentName;
+  final String? dependentRelationship;
 
   bool get needsDeposit =>
       status == 'Pending' &&
@@ -186,6 +192,9 @@ class AppointmentItem extends Equatable {
       depositRequired: (json['depositRequired'] as bool?) ?? false,
       depositAmountEtb: (json['depositAmountEtb'] as num?)?.toDouble(),
       depositPaid: (json['depositPaid'] as bool?) ?? false,
+      dependentId: json['dependentId'] as String?,
+      dependentName: json['dependentName'] as String?,
+      dependentRelationship: json['dependentRelationship'] as String?,
     );
   }
 
@@ -215,5 +224,183 @@ class AppointmentItem extends Equatable {
     depositRequired,
     depositAmountEtb,
     depositPaid,
+    dependentId,
+    dependentName,
+    dependentRelationship,
+  ];
+}
+
+class DependentItem extends Equatable {
+  const DependentItem({
+    required this.dependentId,
+    required this.fullName,
+    required this.dateOfBirth,
+    required this.relationship,
+    this.gender,
+  });
+
+  final String dependentId;
+  final String fullName;
+  final String dateOfBirth;
+  final String relationship;
+  final String? gender;
+
+  String get relationshipLabel => switch (relationship) {
+    'CHILD' => 'Child',
+    'PARENT' => 'Parent',
+    'SPOUSE' => 'Spouse',
+    _ => 'Family member',
+  };
+
+  factory DependentItem.fromJson(Map<String, dynamic> json) {
+    return DependentItem(
+      dependentId: json['dependentId'] as String,
+      fullName: json['fullName'] as String,
+      dateOfBirth: json['dateOfBirth'] as String,
+      relationship: json['relationship'] as String,
+      gender: json['gender'] as String?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    dependentId,
+    fullName,
+    dateOfBirth,
+    relationship,
+    gender,
+  ];
+}
+
+class QueueStatusItem extends Equatable {
+  const QueueStatusItem({
+    required this.appointmentId,
+    required this.status,
+    required this.checkedInAhead,
+    required this.avgConsultationMinutes,
+    required this.estimatedWaitMinutes,
+    this.queuePosition,
+    this.checkedInAt,
+  });
+
+  final String appointmentId;
+  final String status;
+  final int? queuePosition;
+  final int checkedInAhead;
+  final int avgConsultationMinutes;
+  final int estimatedWaitMinutes;
+  final DateTime? checkedInAt;
+
+  factory QueueStatusItem.fromJson(Map<String, dynamic> json) {
+    final checkedInRaw = json['checkedInAt'];
+    return QueueStatusItem(
+      appointmentId: json['appointmentId'] as String,
+      status: json['status'] as String,
+      queuePosition: (json['queuePosition'] as num?)?.toInt(),
+      checkedInAhead: (json['checkedInAhead'] as num?)?.toInt() ?? 0,
+      avgConsultationMinutes:
+          (json['avgConsultationMinutes'] as num?)?.toInt() ?? 20,
+      estimatedWaitMinutes:
+          (json['estimatedWaitMinutes'] as num?)?.toInt() ?? 0,
+      checkedInAt: checkedInRaw is String && checkedInRaw.isNotEmpty
+          ? DateTime.tryParse(checkedInRaw)
+          : null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    appointmentId,
+    status,
+    queuePosition,
+    checkedInAhead,
+    avgConsultationMinutes,
+    estimatedWaitMinutes,
+    checkedInAt,
+  ];
+}
+
+class WaitlistEntryItem extends Equatable {
+  const WaitlistEntryItem({
+    required this.waitlistId,
+    required this.doctorId,
+    required this.facilityId,
+    required this.patientId,
+    required this.status,
+    this.visitType = 'INITIAL',
+    this.reasonForVisit,
+    this.slotId,
+    this.appointmentId,
+    this.doctorName,
+    this.facilityName,
+    this.slotStartUtc,
+    this.slotEndUtc,
+    this.offeredAt,
+    this.offerExpiresAt,
+    this.createdAt,
+  });
+
+  final String waitlistId;
+  final String doctorId;
+  final String facilityId;
+  final String patientId;
+  final String status;
+  final String visitType;
+  final String? reasonForVisit;
+  final String? slotId;
+  final String? appointmentId;
+  final String? doctorName;
+  final String? facilityName;
+  final DateTime? slotStartUtc;
+  final DateTime? slotEndUtc;
+  final DateTime? offeredAt;
+  final DateTime? offerExpiresAt;
+  final DateTime? createdAt;
+
+  bool get isOffered => status == 'Offered';
+  bool get isWaiting => status == 'Waiting';
+
+  factory WaitlistEntryItem.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDt(dynamic value) =>
+        value is String && value.isNotEmpty ? DateTime.tryParse(value) : null;
+
+    return WaitlistEntryItem(
+      waitlistId: json['waitlistId'] as String,
+      doctorId: json['doctorId'] as String,
+      facilityId: json['facilityId'] as String,
+      patientId: (json['patientId'] as String?) ?? '',
+      status: json['status'] as String,
+      visitType: (json['visitType'] as String?) ?? 'INITIAL',
+      reasonForVisit: json['reasonForVisit'] as String?,
+      slotId: json['slotId'] as String?,
+      appointmentId: json['appointmentId'] as String?,
+      doctorName: json['doctorName'] as String?,
+      facilityName: json['facilityName'] as String?,
+      slotStartUtc: parseDt(json['slotStartUtc']),
+      slotEndUtc: parseDt(json['slotEndUtc']),
+      offeredAt: parseDt(json['offeredAt']),
+      offerExpiresAt: parseDt(json['offerExpiresAt']),
+      createdAt: parseDt(json['createdAt']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    waitlistId,
+    doctorId,
+    facilityId,
+    patientId,
+    status,
+    visitType,
+    reasonForVisit,
+    slotId,
+    appointmentId,
+    doctorName,
+    facilityName,
+    slotStartUtc,
+    slotEndUtc,
+    offeredAt,
+    offerExpiresAt,
+    createdAt,
   ];
 }

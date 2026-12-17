@@ -14,6 +14,10 @@ import {
 import { AuthRepository, PostgresAuthRepository } from './repositories/auth.repository';
 import { DoctorRepository, PostgresDoctorRepository } from './repositories/doctor.repository';
 import {
+  DependentRepository,
+  PostgresDependentRepository,
+} from './repositories/dependent.repository';
+import {
   FacilityApplicationRepository,
   PostgresFacilityApplicationRepository,
 } from './repositories/facilityApplication.repository';
@@ -25,6 +29,7 @@ import {
 } from './repositories/waitlist.repository';
 import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
+import { createDependentRouter } from './routes/dependent.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
 import {
   createAdminFacilityApplicationRouter,
@@ -127,6 +132,7 @@ export interface AppDependencies {
   authRepo?: AuthRepository;
   facilityRepo?: FacilityRepository;
   doctorRepo?: DoctorRepository;
+  dependentRepo?: DependentRepository;
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
   waitlistRepo?: WaitlistRepository;
@@ -238,16 +244,23 @@ export function createApp(deps?: AppDependencies) {
   const waitlistRepo: WaitlistRepository | undefined =
     deps?.waitlistRepo ??
     (deps?.appointmentRepo ? undefined : new PostgresWaitlistRepository(pool));
+  const dependentRepo: DependentRepository | undefined =
+    deps?.dependentRepo ??
+    (deps?.appointmentRepo ? undefined : new PostgresDependentRepository(pool));
   const appointmentService = new AppointmentService(
     appointmentRepo,
     notificationService,
     doctorRepo,
     deps?.paymentRepo ?? (deps?.appointmentRepo ? undefined : paymentRepo),
     waitlistRepo,
-    deps?.waitlistOfferTtlMinutes
+    deps?.waitlistOfferTtlMinutes,
+    dependentRepo
   );
   app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
   app.use('/api/v1/waitlist', createWaitlistRouter(appointmentService));
+  if (dependentRepo) {
+    app.use('/api/v1/dependents', createDependentRouter(dependentRepo));
+  }
   app.use('/api/v1', createPaymentRouter(paymentService));
 
   const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);

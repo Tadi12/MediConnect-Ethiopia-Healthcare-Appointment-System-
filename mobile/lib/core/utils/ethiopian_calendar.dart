@@ -43,6 +43,38 @@ class EthiopianDate {
     'ጳጉሜ',
   ];
 
+  static const List<String> monthNamesOm = [
+    'Fulbaana',
+    'Onkololeessa',
+    'Sadaasa',
+    'Muddee',
+    'Amajjii',
+    'Guraandhala',
+    'Bitooteessa',
+    'Elba',
+    'Caamsaa',
+    'Waxabajjii',
+    'Adooleessa',
+    'Hagayya',
+    'Qaammee',
+  ];
+
+  static const List<String> monthNamesTi = [
+    'መስከረም',
+    'ጥቅምቲ',
+    'ሕዳር',
+    'ታሕሳስ',
+    'ጥሪ',
+    'ለካቲት',
+    'መጋቢት',
+    'ሚያዝያ',
+    'ግንቦት',
+    'ሰነ',
+    'ሓምለ',
+    'ነሓሰ',
+    'ጳጉሜን',
+  ];
+
   /// Standard Julian Day Number conversion from Gregorian to Ethiopian Calendar.
   factory EthiopianDate.fromGregorian(DateTime date) {
     final gYear = date.year;
@@ -72,9 +104,15 @@ class EthiopianDate {
     return EthiopianDate(year: ecYear, month: ecMonth, day: ecDay);
   }
 
-  String format({bool amharic = false}) {
-    final name = amharic ? monthNamesAm[month - 1] : monthNamesEn[month - 1];
-    return '$name $day, $year';
+  String format({bool amharic = false, String? languageCode}) {
+    final code = languageCode ?? (amharic ? 'am' : 'en');
+    final names = switch (code) {
+      'am' => monthNamesAm,
+      'om' => monthNamesOm,
+      'ti' => monthNamesTi,
+      _ => monthNamesEn,
+    };
+    return '${names[month - 1]} $day, $year';
   }
 }
 

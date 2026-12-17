@@ -137,6 +137,7 @@ class _PreviewBookingGateway implements BookingGateway {
     required String idempotencyKey,
     String visitType = 'INITIAL',
     String? reasonForVisit,
+    String? dependentId,
   }) async => throw UnimplementedError();
   @override
   Future<List<TimeSlotItem>> getDoctorSlots({
@@ -188,6 +189,56 @@ class _PreviewBookingGateway implements BookingGateway {
     required String accessToken,
     required String requestId,
     required String rejectionReason,
+  }) async => throw UnimplementedError();
+  @override
+  Future<WaitlistEntryItem> joinWaitlist({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    String visitType = 'INITIAL',
+    String? reasonForVisit,
+    String? dependentId,
+  }) async => throw UnimplementedError();
+  @override
+  Future<List<WaitlistEntryItem>> getMyWaitlist({
+    required String accessToken,
+  }) async => const [];
+  @override
+  Future<AppointmentItem?> acceptWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  }) async => throw UnimplementedError();
+  @override
+  Future<WaitlistEntryItem> declineWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  }) async => throw UnimplementedError();
+  @override
+  Future<WaitlistEntryItem> leaveWaitlist({
+    required String accessToken,
+    required String waitlistId,
+  }) async => throw UnimplementedError();
+  @override
+  Future<List<DependentItem>> getMyDependents({
+    required String accessToken,
+  }) async => const [];
+  @override
+  Future<DependentItem> createDependent({
+    required String accessToken,
+    required String fullName,
+    required String dateOfBirth,
+    required String relationship,
+    String? gender,
+  }) async => throw UnimplementedError();
+  @override
+  Future<void> deleteDependent({
+    required String accessToken,
+    required String dependentId,
+  }) async => throw UnimplementedError();
+  @override
+  Future<QueueStatusItem> getQueueStatus({
+    required String accessToken,
+    required String appointmentId,
   }) async => throw UnimplementedError();
 
   @override
@@ -338,6 +389,14 @@ class _PreviewReportGateway implements ReportGateway {
     String? fromDate,
     String? toDate,
   }) async => 'csv';
+  @override
+  Future<ReportExportFile> exportReportFile({
+    required String accessToken,
+    required String facilityId,
+    required String format,
+    String? fromDate,
+    String? toDate,
+  }) async => throw UnimplementedError();
   @override
   Future<FacilityReportSummary> getFacilitySummary({
     required String accessToken,

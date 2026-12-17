@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../design/tokens.dart';
-import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import 'sync_cubit.dart';
 
 class SyncStatusBanner extends StatelessWidget {
@@ -134,8 +133,63 @@ class SyncStatusBanner extends StatelessWidget {
           ),
           if (state.conflictMessages.isNotEmpty) ...[
             const SizedBox(height: Space.s8),
-            AuthFeedbackBanner(message: state.conflictMessages.first),
+            _SyncConflictBanner(
+              messages: state.conflictMessages,
+              onDismiss: () => context.read<SyncCubit>().dismissConflicts(),
+            ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncConflictBanner extends StatelessWidget {
+  const _SyncConflictBanner({
+    required this.messages,
+    required this.onDismiss,
+  });
+
+  final List<String> messages;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(Space.s12),
+      decoration: BoxDecoration(
+        color: c.surface1,
+        borderRadius: Radii.md,
+        border: Border.all(color: c.warning),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_outlined, size: 20, color: c.warning),
+          const SizedBox(width: Space.s8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Booking conflict while offline',
+                  style: t.titleSmall?.copyWith(color: c.text1),
+                ),
+                const SizedBox(height: Space.s4),
+                for (final msg in messages)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s2),
+                    child: Text(
+                      msg,
+                      style: t.bodySmall?.copyWith(color: c.text2),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
         ],
       ),
     );

@@ -42,6 +42,39 @@ class BookingReviewRequested extends BookingEvent {
   List<Object?> get props => [accessToken, appointmentId, rating, comment];
 }
 
+class BookingWaitlistAcceptRequested extends BookingEvent {
+  const BookingWaitlistAcceptRequested({
+    required this.accessToken,
+    required this.waitlistId,
+  });
+  final String accessToken;
+  final String waitlistId;
+  @override
+  List<Object?> get props => [accessToken, waitlistId];
+}
+
+class BookingWaitlistDeclineRequested extends BookingEvent {
+  const BookingWaitlistDeclineRequested({
+    required this.accessToken,
+    required this.waitlistId,
+  });
+  final String accessToken;
+  final String waitlistId;
+  @override
+  List<Object?> get props => [accessToken, waitlistId];
+}
+
+class BookingWaitlistLeaveRequested extends BookingEvent {
+  const BookingWaitlistLeaveRequested({
+    required this.accessToken,
+    required this.waitlistId,
+  });
+  final String accessToken;
+  final String waitlistId;
+  @override
+  List<Object?> get props => [accessToken, waitlistId];
+}
+
 abstract class BookingState extends Equatable {
   const BookingState();
   @override
@@ -53,11 +86,16 @@ class BookingLoading extends BookingState {
 }
 
 class BookingLoaded extends BookingState {
-  const BookingLoaded(this.appointments, {this.feedback});
+  const BookingLoaded(
+    this.appointments, {
+    this.waitlist = const [],
+    this.feedback,
+  });
   final List<AppointmentItem> appointments;
+  final List<WaitlistEntryItem> waitlist;
   final String? feedback;
   @override
-  List<Object?> get props => [appointments, feedback];
+  List<Object?> get props => [appointments, waitlist, feedback];
 }
 
 class BookingFailure extends BookingState {
@@ -72,9 +110,20 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
     on<BookingLoadMyRequested>(_onLoadMy);
     on<BookingCancelRequested>(_onCancel);
     on<BookingReviewRequested>(_onReview);
+    on<BookingWaitlistAcceptRequested>(_onWaitlistAccept);
+    on<BookingWaitlistDeclineRequested>(_onWaitlistDecline);
+    on<BookingWaitlistLeaveRequested>(_onWaitlistLeave);
   }
 
   final BookingGateway api;
+
+  Future<List<WaitlistEntryItem>> _safeLoadWaitlist(String accessToken) async {
+    try {
+      return await api.getMyWaitlist(accessToken: accessToken);
+    } catch (_) {
+      return const [];
+    }
+  }
 
   Future<void> _onLoadMy(
     BookingLoadMyRequested event,
@@ -82,8 +131,16 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
   ) async {
     emit(const BookingLoading());
     try {
-      final list = await api.getMyAppointments(accessToken: event.accessToken);
-      emit(BookingLoaded(list));
+      final results = await Future.wait([
+        api.getMyAppointments(accessToken: event.accessToken),
+        _safeLoadWaitlist(event.accessToken),
+      ]);
+      emit(
+        BookingLoaded(
+          results[0] as List<AppointmentItem>,
+          waitlist: results[1] as List<WaitlistEntryItem>,
+        ),
+      );
     } catch (_) {
       emit(const BookingFailure(
         'Could not load your appointments. Check your connection and try again.',
@@ -99,6 +156,9 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
     final existing = current is BookingLoaded
         ? current.appointments
         : <AppointmentItem>[];
+    final existingWaitlist = current is BookingLoaded
+        ? current.waitlist
+        : <WaitlistEntryItem>[];
     try {
       final updated = await api.cancelAppointment(
         accessToken: event.accessToken,
@@ -107,9 +167,21 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
       final next = existing
           .map((a) => a.appointmentId == updated.appointmentId ? updated : a)
           .toList();
-      emit(BookingLoaded(next, feedback: 'Appointment cancelled.'));
+      emit(
+        BookingLoaded(
+          next,
+          waitlist: existingWaitlist,
+          feedback: 'Appointment cancelled.',
+        ),
+      );
     } catch (e) {
-      emit(BookingLoaded(existing, feedback: e.toString()));
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: e.toString(),
+        ),
+      );
     }
   }
 
@@ -121,6 +193,9 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
     final existing = current is BookingLoaded
         ? current.appointments
         : <AppointmentItem>[];
+    final existingWaitlist = current is BookingLoaded
+        ? current.waitlist
+        : <WaitlistEntryItem>[];
     try {
       await api.submitReview(
         accessToken: event.accessToken,
@@ -128,9 +203,133 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
         rating: event.rating,
         comment: event.comment,
       );
-      emit(BookingLoaded(existing, feedback: 'Thank you for your review.'));
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: 'Thank you for your review.',
+        ),
+      );
     } catch (e) {
-      emit(BookingLoaded(existing, feedback: e.toString()));
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onWaitlistAccept(
+    BookingWaitlistAcceptRequested event,
+    Emitter<BookingState> emit,
+  ) async {
+    final current = state;
+    final existing = current is BookingLoaded
+        ? current.appointments
+        : <AppointmentItem>[];
+    final existingWaitlist = current is BookingLoaded
+        ? current.waitlist
+        : <WaitlistEntryItem>[];
+    try {
+      await api.acceptWaitlistOffer(
+        accessToken: event.accessToken,
+        waitlistId: event.waitlistId,
+      );
+      final results = await Future.wait([
+        api.getMyAppointments(accessToken: event.accessToken),
+        _safeLoadWaitlist(event.accessToken),
+      ]);
+      emit(
+        BookingLoaded(
+          results[0] as List<AppointmentItem>,
+          waitlist: results[1] as List<WaitlistEntryItem>,
+          feedback: 'Waitlist offer accepted. Your booking is now pending.',
+        ),
+      );
+    } catch (e) {
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onWaitlistDecline(
+    BookingWaitlistDeclineRequested event,
+    Emitter<BookingState> emit,
+  ) async {
+    final current = state;
+    final existing = current is BookingLoaded
+        ? current.appointments
+        : <AppointmentItem>[];
+    final existingWaitlist = current is BookingLoaded
+        ? current.waitlist
+        : <WaitlistEntryItem>[];
+    try {
+      await api.declineWaitlistOffer(
+        accessToken: event.accessToken,
+        waitlistId: event.waitlistId,
+      );
+      final nextWaitlist = existingWaitlist
+          .where((w) => w.waitlistId != event.waitlistId)
+          .toList();
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: nextWaitlist,
+          feedback: 'Waitlist offer declined.',
+        ),
+      );
+    } catch (e) {
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onWaitlistLeave(
+    BookingWaitlistLeaveRequested event,
+    Emitter<BookingState> emit,
+  ) async {
+    final current = state;
+    final existing = current is BookingLoaded
+        ? current.appointments
+        : <AppointmentItem>[];
+    final existingWaitlist = current is BookingLoaded
+        ? current.waitlist
+        : <WaitlistEntryItem>[];
+    try {
+      await api.leaveWaitlist(
+        accessToken: event.accessToken,
+        waitlistId: event.waitlistId,
+      );
+      final nextWaitlist = existingWaitlist
+          .where((w) => w.waitlistId != event.waitlistId)
+          .toList();
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: nextWaitlist,
+          feedback: 'Removed from waitlist.',
+        ),
+      );
+    } catch (e) {
+      emit(
+        BookingLoaded(
+          existing,
+          waitlist: existingWaitlist,
+          feedback: e.toString(),
+        ),
+      );
     }
   }
 }

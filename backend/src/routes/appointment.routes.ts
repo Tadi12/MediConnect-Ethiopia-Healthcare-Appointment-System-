@@ -14,6 +14,7 @@ const bookSchema = z.object({
   idempotencyKey: z.string().uuid(),
   visitType: z.enum(['INITIAL', 'FOLLOW_UP']).default('INITIAL'),
   reasonForVisit: z.string().max(1000).optional(),
+  dependentId: z.string().uuid().optional(),
 });
 
 const myQuerySchema = z.object({
@@ -279,6 +280,23 @@ export function createAppointmentRouter(
           );
           res.status(200).json(result);
         }
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/:id/queue-status',
+    requireAuth,
+    requireRole('PATIENT'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const status = await appointmentService.getQueueStatus({
+          appointmentId: String(req.params.id),
+          userId: req.user!.sub,
+        });
+        res.status(200).json(status);
       } catch (err) {
         next(err);
       }

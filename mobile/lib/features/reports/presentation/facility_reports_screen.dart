@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -17,6 +22,7 @@ class FacilityReportsScreen extends StatefulWidget {
     required this.api,
     this.facilities,
     this.initialSummary,
+    this.onOpenExportedFile,
   });
 
   final String accessToken;
@@ -24,6 +30,7 @@ class FacilityReportsScreen extends StatefulWidget {
   final ReportGateway api;
   final List<FacilitySummary>? facilities;
   final FacilityReportSummary? initialSummary;
+  final Future<void> Function(ReportExportFile file)? onOpenExportedFile;
 
   @override
   State<FacilityReportsScreen> createState() => _FacilityReportsScreenState();
@@ -130,24 +137,40 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
     }
   }
 
-  Future<void> _exportCsv() async {
+  Future<void> _exportReport(String format) async {
     setState(() {
       _exporting = true;
       _feedback = null;
     });
     try {
-      final content = await widget.api.exportReport(
+      final file = await widget.api.exportReportFile(
         accessToken: widget.accessToken,
         facilityId: _selectedFacilityId,
-        format: 'csv',
+        format: format,
         fromDate: _isoDate(_fromDate),
         toDate: _isoDate(_toDate),
       );
-      await Clipboard.setData(ClipboardData(text: content));
+      if (format == 'csv') {
+        await Clipboard.setData(
+          ClipboardData(text: utf8.decode(file.bytes, allowMalformed: true)),
+        );
+      }
+      if (widget.onOpenExportedFile != null) {
+        await widget.onOpenExportedFile!(file);
+      } else {
+        final outFile = File(p.join(Directory.systemTemp.path, file.filename));
+        await outFile.writeAsBytes(file.bytes, flush: true);
+        await launchUrl(
+          Uri.file(outFile.path),
+          mode: LaunchMode.externalApplication,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _exporting = false;
-        _feedback = 'CSV report copied to clipboard.';
+        _feedback = format == 'csv'
+            ? 'Saved ${file.filename} and copied CSV to clipboard.'
+            : 'Saved ${file.filename} (${file.bytes.length} bytes).';
         _feedbackSuccess = true;
       });
     } catch (_) {
@@ -303,16 +326,31 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
             ),
           ],
         );
-        final exportAction = FilledButton.icon(
-          onPressed: _exporting || summary == null ? null : _exportCsv,
-          icon: _exporting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.download_outlined),
-          label: Text(_exporting ? 'Preparing…' : 'Export CSV'),
+        final exportAction = Wrap(
+          spacing: Space.s8,
+          runSpacing: Space.s8,
+          children: [
+            FilledButton.icon(
+              onPressed: _exporting || summary == null
+                  ? null
+                  : () => _exportReport('pdf'),
+              icon: _exporting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: Text(_exporting ? 'Preparing…' : 'Export PDF'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _exporting || summary == null
+                  ? null
+                  : () => _exportReport('csv'),
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: const Text('Export CSV'),
+            ),
+          ],
         );
         return SingleChildScrollView(
           padding: EdgeInsets.all(edge),

@@ -6,6 +6,7 @@ import {
 } from '../repositories/appointment.repository';
 import { hashSha256 } from '../utils/crypto';
 import { DoctorRepository } from '../repositories/doctor.repository';
+import { DependentRepository } from '../repositories/dependent.repository';
 import {
   WAITLIST_OFFER_TTL_MINUTES,
   WaitlistOffer,
@@ -26,7 +27,8 @@ export class AppointmentService {
     private readonly doctorRepo?: DoctorRepository,
     private readonly paymentRepo?: PaymentRepository,
     private readonly waitlistRepo?: WaitlistRepository,
-    private readonly waitlistOfferTtlMinutes: number = WAITLIST_OFFER_TTL_MINUTES
+    private readonly waitlistOfferTtlMinutes: number = WAITLIST_OFFER_TTL_MINUTES,
+    private readonly dependentRepo?: DependentRepository
   ) {}
 
   private async notifySafely(input: {
@@ -63,9 +65,31 @@ export class AppointmentService {
     idempotencyKey: string;
     visitType: VisitType;
     reasonForVisit?: string;
+    dependentId?: string;
   }) {
     const patientId =
       (await this.repo.findPatientIdByUserId(input.userId)) ?? input.userId;
+
+    let dependentName: string | null = null;
+    let dependentRelationship: string | null = null;
+    if (input.dependentId) {
+      if (!this.dependentRepo) {
+        throw new AppError(
+          501,
+          'Dependents are not configured',
+          'DEPENDENTS_NOT_CONFIGURED'
+        );
+      }
+      const dep = await this.dependentRepo.findByIdForPatient(
+        input.dependentId,
+        patientId
+      );
+      if (!dep) {
+        throw new AppError(404, 'Dependent not found', 'DEPENDENT_NOT_FOUND');
+      }
+      dependentName = dep.fullName;
+      dependentRelationship = dep.relationship;
+    }
 
     // OQ-03: repeat no-shows can trigger a temporary booking cooldown at
     // this facility (opt-in via noShowCooldownThreshold; NULL disables).
@@ -102,6 +126,7 @@ export class AppointmentService {
           idempotencyKey: input.idempotencyKey,
           visitType: input.visitType,
           reasonForVisit: input.reasonForVisit,
+          dependentId: input.dependentId ?? null,
         },
         () => {
           const referenceCode = `MC-${crypto
@@ -171,6 +196,10 @@ export class AppointmentService {
         result.appointment.appointmentId
       );
     }
+    if (dependentName) {
+      result.appointment.dependentName = dependentName;
+      result.appointment.dependentRelationship = dependentRelationship;
+    }
     return result;
   }
 
@@ -182,6 +211,36 @@ export class AppointmentService {
     limit: number;
   }) {
     return this.repo.listMyAppointments(input);
+  }
+
+  async getQueueStatus(input: { appointmentId: string; userId: string }) {
+    const appt = await this.repo.findById(input.appointmentId);
+    if (!appt) {
+      throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
+    }
+    const patientId =
+      (await this.repo.findPatientIdByUserId(input.userId)) ?? input.userId;
+    if (appt.patientId !== patientId) {
+      throw new AppError(
+        403,
+        'You can only view queue status for your own appointment',
+        'FORBIDDEN'
+      );
+    }
+    if (this.repo.getQueueStatus) {
+      const status = await this.repo.getQueueStatus(input.appointmentId);
+      if (status) return status;
+    }
+    const active = appt.status === 'Checked-In' || appt.status === 'Confirmed';
+    return {
+      appointmentId: appt.appointmentId,
+      status: appt.status,
+      queuePosition: active ? 1 : null,
+      checkedInAhead: 0,
+      avgConsultationMinutes: 20,
+      estimatedWaitMinutes: 0,
+      checkedInAt: appt.checkedInAt ?? null,
+    };
   }
 
   async listPendingRescheduleRequestsForDoctor(doctorUserId: string) {

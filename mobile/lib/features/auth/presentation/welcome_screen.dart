@@ -102,7 +102,7 @@ class WelcomeScreen extends StatelessWidget {
                                      },
                                      itemBuilder: (context) => [
                                        for (final entry in const [
-                                         (AppLanguage.en, 'EN'),
+                                         (AppLanguage.en, 'en'),
                                          (AppLanguage.am, 'አማ'),
                                          (AppLanguage.om, 'ኦሮ'),
                                          (AppLanguage.ti, 'ትግ'),
@@ -142,7 +142,7 @@ class WelcomeScreen extends StatelessWidget {
                                              ),
                                              child: Text(
                                                switch (s.lang) {
-                                                 AppLanguage.en => 'EN',
+                                                 AppLanguage.en => 'en',
                                                  AppLanguage.am => 'አማ',
                                                  AppLanguage.om => 'ኦሮ',
                                                  AppLanguage.ti => 'ትግ',

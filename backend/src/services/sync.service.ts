@@ -40,6 +40,9 @@ export class SyncService {
             reasonForVisit: item.payload.reasonForVisit
               ? String(item.payload.reasonForVisit)
               : undefined,
+            dependentId: item.payload.dependentId
+              ? String(item.payload.dependentId)
+              : undefined,
           });
           results.push({
             id: item.id,

@@ -197,8 +197,12 @@ export class SchedulerService {
           preferredLang: appt.preferredLang,
           titleEn: is24h ? 'Appointment tomorrow' : 'Appointment soon',
           titleAm: is24h ? 'ቀጠሮ ነገ' : 'ቀጠሮ በቅርቡ',
+          titleOm: is24h ? 'Beellama boru' : 'Beellama dhihoo',
+          titleTi: is24h ? 'ቆጸራ ጽባሕ' : 'ቆጸራ ኣብ ቀረባ',
           bodyEn: `Reminder: your appointment (${appt.referenceCode}) with ${doctor} at ${facility} is ${is24h ? 'tomorrow' : 'in about 2 hours'} (${when} EAT). Please arrive 15 minutes early.`,
           bodyAm: `ማሳሰቢያ፦ የ${appt.referenceCode} ቀጠሮዎ ከ${doctor} ጋር በ${facility} ${is24h ? 'ነገ' : 'በ2 ሰዓት ውስጥ'} ነው (${when} EAT)። እባክዎ 15 ደቂቃ ቀድመው ይድረሱ።`,
+          bodyOm: `Yaadachiisa: beellamni keessan (${appt.referenceCode}) ${doctor} waliin ${facility} keessatti ${is24h ? 'boru' : "sa'aatii 2 keessatti"} (${when} EAT) jira. Maaloo daqiiqaa 15 dursee argamaa.`,
+          bodyTi: `መዘኻኸሪ፦ ናይ ${appt.referenceCode} ቆጸራኹም ምስ ${doctor} ኣብ ${facility} ${is24h ? 'ጽባሕ' : 'ኣብ ውሽጢ 2 ሰዓት'} (${when} EAT) እዩ። በጃኹም 15 ደቒቕ ቀዲምኩም ብጽሑ።`,
         });
         await this.repo.markReminderSent(appt.appointmentId, input.kind);
         sent += 1;
@@ -253,8 +257,12 @@ export class SchedulerService {
           appointmentId: null,
           titleEn: 'Appointment slot available',
           titleAm: 'የቀጠሮ ቦታ አለ',
+          titleOm: 'Iddoon beellamaa argameera',
+          titleTi: 'ናይ ቆጸራ ቦታ ተረኺቡ',
           bodyEn: `Good news: a slot with ${doctor} at ${facility} opened on ${when} EAT. Reply within ${minutes} minutes to book it from your waitlist.`,
           bodyAm: `ደስታ ዜና፦ ከ${doctor} ጋር በ${facility} ${when} EAT ላይ የቀጠሮ ቦታ ተፈትቷል። ቦታውን ለመያዝ ከ${minutes} ደቂቃ ውስጥ ከwaitlist ይመልሱ።`,
+          bodyOm: `Oduu gammachiisaa: ${doctor} waliin ${facility} keessatti ${when} EAT irratti iddoon beellamaa banameera. Qabachuuf daqiiqaa ${minutes} keessatti tarree eeggannoo keessaa deebii kennaa.`,
+          bodyTi: `ብስራት፦ ምስ ${doctor} ኣብ ${facility} ${when} EAT ናይ ቆጸራ ቦታ ተኸፊቱ ኣሎ። ንምሓዝ ኣብ ውሽጢ ${minutes} ደቒቕ ካብ ዝርዝር ተጸበይቲ መልሱ።`,
         });
         created += 1;
       } catch (err) {

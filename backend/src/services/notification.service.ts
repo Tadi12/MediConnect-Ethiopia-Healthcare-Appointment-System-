@@ -311,13 +311,34 @@ export class NotificationService {
     titleAm: string;
     bodyEn: string;
     bodyAm: string;
-    preferredLang?: 'en' | 'am';
+    titleOm?: string;
+    bodyOm?: string;
+    titleTi?: string;
+    bodyTi?: string;
+    preferredLang?: 'en' | 'am' | 'om' | 'ti';
     maxRetries?: number;
   }): Promise<NotificationRecord> {
     const record = await this.repo.create({
       ...input,
       channel: 'FCM',
     });
+
+    const resolvedTitle =
+      input.preferredLang === 'am'
+        ? input.titleAm
+        : input.preferredLang === 'om'
+          ? (input.titleOm ?? input.titleEn)
+          : input.preferredLang === 'ti'
+            ? (input.titleTi ?? input.titleEn)
+            : input.titleEn;
+    const resolvedBody =
+      input.preferredLang === 'am'
+        ? input.bodyAm
+        : input.preferredLang === 'om'
+          ? (input.bodyOm ?? input.bodyEn)
+          : input.preferredLang === 'ti'
+            ? (input.bodyTi ?? input.bodyEn)
+            : input.bodyEn;
 
     const maxRetries = input.maxRetries ?? 3;
     let attempts = 0;
@@ -328,8 +349,8 @@ export class NotificationService {
       try {
         await this.pushProvider.sendPush({
           userId: input.recipientUserId,
-          title: input.preferredLang === 'am' ? input.titleAm : input.titleEn,
-          body: input.preferredLang === 'am' ? input.bodyAm : input.bodyEn,
+          title: resolvedTitle,
+          body: resolvedBody,
         });
         sent = true;
       } catch {

@@ -67,31 +67,19 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                 items: [
                   DropdownMenuItem(
                     value: AppLanguage.en,
-                    child: Text(
-                      'EN',
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                    child: Text('en', style: Theme.of(context).textTheme.bodyMedium),
                   ),
                   DropdownMenuItem(
                     value: AppLanguage.am,
-                    child: Text(
-                      'አማ',
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                    child: Text('አማ', style: Theme.of(context).textTheme.bodyMedium),
                   ),
                   DropdownMenuItem(
                     value: AppLanguage.om,
-                    child: Text(
-                      'ኦሮ',
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                    child: Text('ኦሮ', style: Theme.of(context).textTheme.bodyMedium),
                   ),
                   DropdownMenuItem(
                     value: AppLanguage.ti,
-                    child: Text(
-                      'ትግ',
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                    child: Text('ትግ', style: Theme.of(context).textTheme.bodyMedium),
                   ),
                 ],
                 onChanged: (value) {

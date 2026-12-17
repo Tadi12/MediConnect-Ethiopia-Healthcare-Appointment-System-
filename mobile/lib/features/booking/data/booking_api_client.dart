@@ -20,6 +20,7 @@ abstract class BookingGateway {
     required String idempotencyKey,
     String visitType = 'INITIAL',
     String? reasonForVisit,
+    String? dependentId,
   });
 
   Future<List<AppointmentItem>> getMyAppointments({
@@ -72,6 +73,55 @@ abstract class BookingGateway {
     required int rating,
     String? comment,
   });
+
+  Future<WaitlistEntryItem> joinWaitlist({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    String visitType = 'INITIAL',
+    String? reasonForVisit,
+  });
+
+  Future<List<WaitlistEntryItem>> getMyWaitlist({
+    required String accessToken,
+  });
+
+  Future<AppointmentItem?> acceptWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  });
+
+  Future<WaitlistEntryItem> declineWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  });
+
+  Future<WaitlistEntryItem> leaveWaitlist({
+    required String accessToken,
+    required String waitlistId,
+  });
+
+  Future<List<DependentItem>> getMyDependents({
+    required String accessToken,
+  });
+
+  Future<DependentItem> createDependent({
+    required String accessToken,
+    required String fullName,
+    required String dateOfBirth,
+    required String relationship,
+    String? gender,
+  });
+
+  Future<void> deleteDependent({
+    required String accessToken,
+    required String dependentId,
+  });
+
+  Future<QueueStatusItem> getQueueStatus({
+    required String accessToken,
+    required String appointmentId,
+  });
 }
 
 class BookingApiClient implements BookingGateway {
@@ -112,6 +162,7 @@ class BookingApiClient implements BookingGateway {
     required String idempotencyKey,
     String visitType = 'INITIAL',
     String? reasonForVisit,
+    String? dependentId,
   }) async {
     final res = await _client.post(
       Uri.parse('$_baseUrl/appointments'),
@@ -127,6 +178,8 @@ class BookingApiClient implements BookingGateway {
         'visitType': visitType,
         if (reasonForVisit != null && reasonForVisit.isNotEmpty)
           'reasonForVisit': reasonForVisit,
+        if (dependentId != null && dependentId.isNotEmpty)
+          'dependentId': dependentId,
       }),
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -348,5 +401,191 @@ class BookingApiClient implements BookingGateway {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       throw Exception((data['error'] as String?) ?? 'Could not submit review.');
     }
+  }
+
+  @override
+  Future<WaitlistEntryItem> joinWaitlist({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    String visitType = 'INITIAL',
+    String? reasonForVisit,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/waitlist'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'doctorId': doctorId,
+        'facilityId': facilityId,
+        'visitType': visitType,
+        if (reasonForVisit != null && reasonForVisit.isNotEmpty)
+          'reasonForVisit': reasonForVisit,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not join waitlist.');
+    }
+    return WaitlistEntryItem.fromJson(data);
+  }
+
+  @override
+  Future<List<WaitlistEntryItem>> getMyWaitlist({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/waitlist/my'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Could not load waitlist entries.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(WaitlistEntryItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem?> acceptWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/waitlist/$waitlistId/accept'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not accept waitlist offer.',
+      );
+    }
+    final appt = data['appointment'];
+    if (appt is Map<String, dynamic>) {
+      return AppointmentItem.fromJson(appt);
+    }
+    return null;
+  }
+
+  @override
+  Future<WaitlistEntryItem> declineWaitlistOffer({
+    required String accessToken,
+    required String waitlistId,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/waitlist/$waitlistId/decline'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not decline waitlist offer.',
+      );
+    }
+    return WaitlistEntryItem.fromJson(data);
+  }
+
+  @override
+  Future<WaitlistEntryItem> leaveWaitlist({
+    required String accessToken,
+    required String waitlistId,
+  }) async {
+    final res = await _client.delete(
+      Uri.parse('$_baseUrl/waitlist/$waitlistId'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not leave waitlist.',
+      );
+    }
+    return WaitlistEntryItem.fromJson(data);
+  }
+
+  @override
+  Future<List<DependentItem>> getMyDependents({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/dependents'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Could not load family members.');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final items = (data['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(DependentItem.fromJson).toList();
+  }
+
+  @override
+  Future<DependentItem> createDependent({
+    required String accessToken,
+    required String fullName,
+    required String dateOfBirth,
+    required String relationship,
+    String? gender,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/dependents'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'fullName': fullName,
+        'dateOfBirth': dateOfBirth,
+        'relationship': relationship,
+        if (gender != null && gender.isNotEmpty) 'gender': gender,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not add family member.',
+      );
+    }
+    return DependentItem.fromJson(data);
+  }
+
+  @override
+  Future<void> deleteDependent({
+    required String accessToken,
+    required String dependentId,
+  }) async {
+    final res = await _client.delete(
+      Uri.parse('$_baseUrl/dependents/$dependentId'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not remove family member.',
+      );
+    }
+  }
+
+  @override
+  Future<QueueStatusItem> getQueueStatus({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/queue-status'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not load queue status.',
+      );
+    }
+    return QueueStatusItem.fromJson(data);
   }
 }
