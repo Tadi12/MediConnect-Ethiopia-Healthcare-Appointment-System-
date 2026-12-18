@@ -64,6 +64,7 @@ void main() {
       MediConnectApp(
         authGateway: _NoopAuthGateway(),
         tokenStorage: MemoryTokenStorage(),
+        showSplash: false,
       ),
     );
     expect(find.text('MediConnect'), findsOneWidget);

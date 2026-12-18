@@ -57,6 +57,7 @@ dependencies:
   firebase_messaging: ^17.2.0
   sentry_flutter: ^10.8.0
   url_launcher: ^6.3.3
+  lottie: ^3.8.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -83,6 +84,7 @@ flutter:
     - assets/images/mediconnect_logo.png
     - assets/images/welcome_bg.jpg
     - assets/images/facilities/
+    - assets/animations/mediconnect_splash.json
   fonts:
     - family: Inter
       fonts:

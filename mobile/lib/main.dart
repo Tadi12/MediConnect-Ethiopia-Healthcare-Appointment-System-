@@ -17,6 +17,7 @@ import 'core/services/voice_output_service.dart';
 import 'core/storage/app_settings_storage.dart';
 import 'core/storage/secure_token_storage.dart';
 import 'design/theme.dart';
+import 'design/tokens.dart';
 import 'features/auth/data/auth_api_client.dart';
 import 'features/auth/presentation/auth_bloc.dart';
 import 'features/auth/presentation/forgot_password_screen.dart';
@@ -24,6 +25,7 @@ import 'features/auth/presentation/home_shell_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/otp_verify_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
+import 'features/auth/presentation/splash_screen.dart';
 import 'features/auth/presentation/welcome_screen.dart';
 import 'features/facility_registration/data/facility_application_api_client.dart';
 import 'features/notifications/data/notification_api_client.dart';
@@ -105,12 +107,14 @@ class MediConnectApp extends StatelessWidget {
     this.tokenStorage,
     this.facilityApplicationGateway,
     this.pushService,
+    this.showSplash = true,
   });
 
   final AuthGateway? authGateway;
   final TokenStorage? tokenStorage;
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +174,7 @@ class MediConnectApp extends StatelessWidget {
               home: _AuthGate(
                 facilityApplicationGateway: facilityApplicationGateway,
                 pushService: pushService,
+                showSplash: showSplash,
               ),
             );
           },
@@ -180,16 +185,22 @@ class MediConnectApp extends StatelessWidget {
 }
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate({this.facilityApplicationGateway, this.pushService});
+  const _AuthGate({
+    this.facilityApplicationGateway,
+    this.pushService,
+    this.showSplash = true,
+  });
 
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
+  final bool showSplash;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<_AuthGate> {
+  late bool _showSplash = widget.showSplash;
   bool _showWelcome = true;
   bool _showRegister = false;
   bool _showForgotPassword = false;
@@ -267,8 +278,22 @@ class _AuthGateState extends State<_AuthGate> {
           unawaited(_pushService.clearForSession(accessToken));
         }
       },
-      child: BlocBuilder<AuthBloc, AuthState>(
-        builder: (context, state) {
+      child: AnimatedSwitcher(
+        duration: AppMotion.medium,
+        switchInCurve: AppMotion.ease,
+        switchOutCurve: AppMotion.ease,
+        child: _showSplash
+            ? MediConnectSplashScreen(
+                key: const ValueKey('mediconnect-splash'),
+                onComplete: () {
+                  if (mounted) {
+                    setState(() => _showSplash = false);
+                  }
+                },
+              )
+            : BlocBuilder<AuthBloc, AuthState>(
+                key: const ValueKey('mediconnect-auth-gate'),
+                builder: (context, state) {
           if (state is AuthAuthenticated) {
             return HomeShellScreen(
               session: state.session,
@@ -330,6 +355,7 @@ class _AuthGateState extends State<_AuthGate> {
           );
         },
       ),
-    );
+    ),
+  );
   }
 }
