@@ -4,24 +4,25 @@ import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 const _envDsn = String.fromEnvironment('SENTRY_DSN');
+const _defaultFlutterDsn =
+    'https://96073e931228d231ea4fb780bbd68a8c@o4512622380974080.ingest.us.sentry.io/4512622588788736';
 const _envEnvironment = String.fromEnvironment('SENTRY_ENVIRONMENT');
 
 /// Crash/error reporting via Sentry (FR-050).
 ///
-/// The DSN is supplied at build time with
-/// `--dart-define=SENTRY_DSN=...`. Without it the service is disabled and
-/// every method is a no-op ([run] simply executes the app runner), so
-/// local development and tests behave exactly as before.
+/// Uses `--dart-define=SENTRY_DSN=...` when provided, or falls back to the
+/// configured `mediconnect-mobile` Sentry project DSN.
 ///
 /// Only uncaught framework/platform errors are reported here. Expected,
 /// user-facing failures (validation, offline, auth) stay in the UI layer
 /// and are never sent to Sentry.
 class ErrorTrackingService {
   ErrorTrackingService({
-    this.dsn = _envDsn,
+    String? dsn,
     String? environment,
     this.tracesSampleRate = 0,
-  }) : _environment =
+  }) : dsn = dsn ?? (_envDsn.isNotEmpty ? _envDsn : _defaultFlutterDsn),
+       _environment =
            environment ??
            (_envEnvironment.isNotEmpty
                ? _envEnvironment

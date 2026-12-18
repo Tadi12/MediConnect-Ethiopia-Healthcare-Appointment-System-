@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
@@ -80,240 +79,187 @@ class _ApplicantRegistrationScreenState
 
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: edge,
-                vertical: Space.s12,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 448,
-                    minHeight: (constraints.maxHeight - Space.s40).clamp(
-                      0.0,
-                      double.infinity,
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: s.createApplicantAccountTitle,
+            subtitle: s.isAm
+                ? 'የጤና ተቋም ማመልከቻዎን ለማስገባት መለያ ይፍጠሩ።'
+                : 'Create an applicant account to submit and track facility applications.',
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: AppMotion.medium,
+                      switchInCurve: AppMotion.ease,
+                      switchOutCurve: AppMotion.ease,
+                      child: errorMsg != null
+                          ? Padding(
+                              key: ValueKey(errorMsg),
+                              padding: const EdgeInsets.only(bottom: Space.s16),
+                              child: AuthFeedbackBanner(message: errorMsg),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Top bar matching Stitch applicant registration
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const MediConnectLogo(
-                                      size: 24,
-                                      borderRadius: Radii.full,
-                                    ),
-                                    const SizedBox(width: Space.s8),
-                                    Flexible(
-                                      child: FitText(
-                                        'MediConnect',
-                                        style: t.titleSmall,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                    StitchCard(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(s.fullNameLabel, style: t.labelMedium),
+                          const SizedBox(height: Space.s2),
+                          TextFormField(
+                            controller: _fullNameController,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              hintText: 'Selamawit Tesfaye',
+                              prefixIcon: Icon(Icons.person_outline),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.s12),
-
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              s.createApplicantAccountTitle,
-                              style: t.headlineSmall,
-                            ),
-                          ],
-                        ),
-                        AnimatedSwitcher(
-                          duration: AppMotion.medium,
-                          switchInCurve: AppMotion.ease,
-                          switchOutCurve: AppMotion.ease,
-                          child: errorMsg != null
-                              ? Padding(
-                                  key: ValueKey(errorMsg),
-                                  padding: const EdgeInsets.only(
-                                    top: Space.s16,
-                                  ),
-                                  child: AuthFeedbackBanner(message: errorMsg),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        const SizedBox(height: Space.s12),
-
-                        StitchCard(
-                          padding: const EdgeInsets.all(Space.s12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(s.fullNameLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s2),
-                              TextFormField(
-                                controller: _fullNameController,
-                                textCapitalization: TextCapitalization.words,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  hintText: 'Selamawit Tesfaye',
-                                  prefixIcon: Icon(Icons.person_outline),
-                                ),
-                                validator: (v) =>
-                                    (v == null || v.trim().length < 2)
-                                    ? 'Enter your full name.'
-                                    : null,
-                              ),
-                              const SizedBox(height: Space.s12),
-                              Text(s.emailLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s2),
-                              TextFormField(
-                                controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  hintText: 'selamawit@example.et',
-                                  prefixIcon: Icon(Icons.mail_outline),
-                                ),
-                                validator: (v) =>
-                                    (v == null || !v.contains('@'))
-                                    ? 'Enter a valid email address.'
-                                    : null,
-                              ),
-                              const SizedBox(height: Space.s12),
-                              Text(s.passwordLabel, style: t.labelMedium),
-                              const SizedBox(height: Space.s2),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  hintText: 'At least 8 characters',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    tooltip: _obscurePassword
-                                        ? 'Show password'
-                                        : 'Hide password',
-                                    onPressed: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                    ),
-                                  ),
-                                ),
-                                validator: (v) => (v == null || v.length < 8)
-                                    ? 'Password must be at least 8 characters.'
-                                    : null,
-                              ),
-                              const SizedBox(height: Space.s12),
-                              Text(
-                                s.isAm ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password',
-                                style: t.labelMedium,
-                              ),
-                              const SizedBox(height: Space.s2),
-                              TextFormField(
-                                controller: _confirmPasswordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _submit(),
-                                decoration: const InputDecoration(
-                                  hintText: 'Re-enter password',
-                                  prefixIcon: Icon(Icons.lock_outline),
-                                ),
-                                validator: (v) => v != _passwordController.text
-                                    ? 'Passwords do not match.'
-                                    : null,
-                              ),
-                              const SizedBox(height: Space.s8),
-                              InkWell(
-                                borderRadius: Radii.sm,
-                                onTap: () => setState(
-                                  () => _acceptedTerms = !_acceptedTerms,
-                                ),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: Checkbox(
-                                        value: _acceptedTerms,
-                                        onChanged: (v) => setState(
-                                          () => _acceptedTerms = v ?? true,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: Space.s8),
-                                    Expanded(
-                                      child: Text(
-                                        s.isAm
-                                            ? 'የአገልግሎት ውሎችን እና የግላዊነት ፖሊሲን እቀበላለሁ።'
-                                            : 'I agree to the Terms of Service and Privacy Policy.',
-                                        style: t.bodySmall?.copyWith(
-                                          color: c.text2,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: Space.s12),
-                              FilledButton(
-                                onPressed: isLoading ? null : _submit,
-                                child: isLoading
-                                    ? const SizedBox.square(
-                                        dimension: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Text(s.registerAsApplicantButton),
-                              ),
-                            ],
+                            validator: (v) =>
+                                (v == null || v.trim().length < 2)
+                                ? 'Enter your full name.'
+                                : null,
                           ),
+                          const SizedBox(height: Space.s12),
+                          Text(s.emailLabel, style: t.labelMedium),
+                          const SizedBox(height: Space.s2),
+                          TextFormField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              hintText: 'selamawit@example.et',
+                              prefixIcon: Icon(Icons.mail_outline),
+                            ),
+                            validator: (v) => (v == null || !v.contains('@'))
+                                ? 'Enter a valid email address.'
+                                : null,
+                          ),
+                          const SizedBox(height: Space.s12),
+                          Text(s.passwordLabel, style: t.labelMedium),
+                          const SizedBox(height: Space.s2),
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                              hintText: 'At least 8 characters',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                              ),
+                            ),
+                            validator: (v) => (v == null || v.length < 8)
+                                ? 'Password must be at least 8 characters.'
+                                : null,
+                          ),
+                          const SizedBox(height: Space.s12),
+                          Text(
+                            s.isAm ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password',
+                            style: t.labelMedium,
+                          ),
+                          const SizedBox(height: Space.s2),
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: const InputDecoration(
+                              hintText: 'Re-enter password',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            validator: (v) => v != _passwordController.text
+                                ? 'Passwords do not match.'
+                                : null,
+                          ),
+                          const SizedBox(height: Space.s8),
+                          InkWell(
+                            borderRadius: Radii.sm,
+                            onTap: () => setState(
+                              () => _acceptedTerms = !_acceptedTerms,
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Checkbox(
+                                    value: _acceptedTerms,
+                                    onChanged: (v) => setState(
+                                      () => _acceptedTerms = v ?? true,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: Space.s8),
+                                Expanded(
+                                  child: Text(
+                                    s.isAm
+                                        ? 'የአገልግሎት ውሎችን እና የግላዊነት ፖሊሲን እቀበላለሁ።'
+                                        : 'I agree to the Terms of Service and Privacy Policy.',
+                                    style: t.bodySmall?.copyWith(
+                                      color: c.text2,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: Space.s12),
+                          FilledButton(
+                            onPressed: isLoading ? null : _submit,
+                            child: isLoading
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(s.registerAsApplicantButton),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.s16),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Space.s4,
+                      children: [
+                        Text(
+                          s.isAm
+                              ? 'ቀድሞውኑ መለያ አለዎት?'
+                              : 'Already have an account?',
+                          style: t.bodyMedium?.copyWith(color: c.text2),
+                          textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: Space.s12),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: Space.s4,
-                          children: [
-                            Text(
-                              s.isAm
-                                  ? 'ቀድሞውኑ መለያ አለዎት?'
-                                  : 'Already have an account?',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                              textAlign: TextAlign.center,
-                            ),
-                            TextButton(
-                              onPressed: isLoading
-                                  ? null
-                                  : widget.onBackToLogin,
-                              child: Text(s.signIn),
-                            ),
-                          ],
+                        TextButton(
+                          onPressed: isLoading ? null : widget.onBackToLogin,
+                          child: Text(s.signIn),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
