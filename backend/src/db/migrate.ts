@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pool, withTransaction } from './pool';
 
-const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+const DIST_MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+const MIGRATIONS_DIR = fs.existsSync(DIST_MIGRATIONS_DIR)
+  ? DIST_MIGRATIONS_DIR
+  : path.resolve(__dirname, '../../src/db/migrations');
 
 export async function runMigrations(): Promise<string[]> {
   await pool.query(`
