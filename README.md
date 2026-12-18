@@ -7,7 +7,7 @@
 [![Mobile](https://img.shields.io/badge/Mobile-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Monitoring](https://img.shields.io/badge/Monitoring-Sentry-362D59?logo=sentry&logoColor=white)](https://sentry.io)
 
-MediConnect Ethiopia connects patients with verified hospitals and clinics across Ethiopia while giving medical staff, facility administrators, and regulators unified tools for scheduling, QR check-in, queue management, and facility accreditation.
+MediConnect Ethiopia connects patients with verified hospitals and clinics across Ethiopia while giving doctors, reception staff, facility administrators, and system regulators unified tools for scheduling, QR check-in, live queue tracking, offline sync, reporting, and facility onboarding.
 
 ---
 
@@ -24,16 +24,17 @@ MediConnect Ethiopia connects patients with verified hospitals and clinics acros
 
 | Role | Core Capabilities |
 | --- | --- |
-| **Patient** | Discover verified facilities by specialty, rating, and map distance; book slots for self or dependents; request reschedules; join waitlists; receive QR tickets and live queue updates. |
-| **Doctor** | Manage appointment approvals, reschedule requests, and cancellations; run today's clinic queue; configure weekly schedules and exceptions; record consultation summaries. |
-| **Check-In Staff** | Scan and verify patient QR tickets at reception (`mobile_scanner`) and manage real-time arrival status. |
-| **Facility Admin** | Manage facility profile, departments, and staff; monitor appointments across departments; review operational reports. |
-| **Facility Applicant** | Submit facility accreditation applications, upload required documents, and track review status. |
-| **System Admin** | Verify submitted facility applications, issue admin invitations, register facilities, and oversee platform operations. |
+| **Patient** | Discover verified facilities by specialty, rating, and map distance; book slots for self or dependents; request reschedules; join waitlists; view QR tickets and live queue status; sync offline cache. |
+| **Doctor** | Review pending appointment requests, reschedule requests, and cancellations; manage today's clinic queue; configure weekly schedules and exceptions; record consultation summaries. |
+| **Check-In Staff** | Scan and verify patient QR tickets at reception (`mobile_scanner`) and update arrival/check-in status. |
+| **Facility Admin** | Manage facility profile, departments, and staff; monitor appointments across departments; generate and export facility reports. |
+| **Facility Applicant** | Register as an applicant, submit facility accreditation applications with documents, and track review decisions. |
+| **System Admin** | Review and verify facility applications, issue facility admin invitations, register facilities directly, and oversee platform operations. |
 
-### Localization & Accessibility
-- **Bilingual UI**: Full **English** and **Amharic (`አማርኛ`)** support with **Gregorian** and **Ethiopian Calendar** formatting.
-- **Accessibility First**: High-contrast light/dark modes, scalable typography, large touch targets, reduced motion, haptic/vibration feedback, spoken notifications (`flutter_tts`), and voice commands (`speech_to_text`).
+### Localization, Calendar & Accessibility
+- **4 Languages**: **English** (`en`), **Amharic** (`am` — አማርኛ), **Afaan Oromo** (`om` — Afaan Oromoo), and **Tigrigna** (`ti` — ትግርኛ).
+- **Dual Calendars**: **Gregorian** and **Ethiopian Calendar** date formatting.
+- **Accessibility**: Light, dark, and system theme modes; high-contrast light/dark modes; adjustable text scaling; large touch targets; reduced animations; haptic/vibration feedback; spoken notifications (`flutter_tts`); and voice commands (`speech_to_text`).
 
 ---
 
@@ -41,15 +42,16 @@ MediConnect Ethiopia connects patients with verified hospitals and clinics acros
 
 ```text
 Flutter Mobile App (Android / Windows)
-  ├── State & Offline: flutter_bloc, sqflite, flutter_secure_storage
+  ├── State & Offline: flutter_bloc, sqflite, flutter_secure_storage, shared_preferences
   ├── Maps & QR: flutter_map, geolocator, qr_flutter, mobile_scanner
+  ├── UX & Accessibility: lottie, flutter_tts, speech_to_text, image_picker, file_picker
   └── Telemetry: sentry_flutter
           │
           ▼ HTTPS (REST / JWT)
 Node.js + Express + TypeScript API (Render)
-  ├── Security: Helmet, CORS, rate limiting, bcryptjs, JWT rotation, HMAC QR verification
+  ├── Security: Helmet, CORS, rate limiting, bcryptjs, JWT rotation, HMAC QR tokens
   ├── Background Jobs: Appointment reminders (24h / 2h), waitlist expiry, no-show sweeps
-  ├── Integrations: Firebase Admin (FCM push), Brevo (Email OTP), Sentry (@sentry/node)
+  ├── Integrations: Firebase Admin (FCM push), Brevo (Email OTP), PDFKit (reports), Sentry (@sentry/node)
   └── Data Access: pg (node-postgres) with transactional SQL & versioned migrations
           │
           ▼ TLS (verify-full)
@@ -61,22 +63,24 @@ Neon Serverless PostgreSQL (Pooled)
 ## Repository Layout
 
 ```text
+├── .github/workflows/       # GitHub Actions CI (backend lint/test + mobile analyze/test)
 ├── backend/                 # Express + TypeScript REST API, SQL migrations, and tests
 │   ├── src/
-│   │   ├── config/          # Environment validation & defaults
-│   │   ├── db/              # Connection pool, SQL migrations, idempotent seed
+│   │   ├── config/          # Environment loading & configuration
+│   │   ├── db/              # pg.Pool setup, SQL migrations, idempotent seed
 │   │   ├── middleware/      # Auth, RBAC, and global error handler
 │   │   ├── repositories/    # Transactional PostgreSQL repositories
 │   │   ├── routes/          # Versioned /api/v1 REST endpoints
 │   │   └── services/        # Business logic, scheduler, notifications, Sentry
 │   └── tests/               # Automated API, schema, and security isolation tests
 └── mobile/                  # Flutter application (Android & Windows)
-    ├── android/             # Android Gradle & launch configuration
-    ├── assets/              # Logos, facility imagery, fonts, Lottie launch animation
+    ├── android/             # Android Gradle & launch splash configuration
+    ├── assets/              # App logos, facility images, fonts, Lottie launch animation
     ├── lib/
-    │   ├── core/            # API config, l10n, storage, haptics, voice, Sentry
+    │   ├── core/            # API config, l10n (en/am/om/ti), storage, haptics, voice, Sentry
     │   ├── design/          # Design tokens, theme, reusable UI components
-    │   └── features/        # Modular feature packages
+    │   └── features/        # applier, auth, booking, discovery, facility_registration,
+    │                        # notifications, patient, qr, reports, schedules, sync
     └── test/                # Flutter widget & unit tests
 ```
 
@@ -104,7 +108,7 @@ npm run dev                  # Start development server
 ```bash
 npm run lint                 # TypeScript check
 npm test                     # Run backend test suite
-npm run build                # Compile production bundle to dist/
+npm run build                # Compile production bundle + copy SQL migrations to dist/
 ```
 
 ### Mobile (`mobile/`)
