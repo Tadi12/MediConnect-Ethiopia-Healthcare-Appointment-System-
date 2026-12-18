@@ -1,5 +1,8 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/app_services.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../domain/facility_application.dart';
@@ -98,18 +101,26 @@ class FacilityApplicationStatusText extends StatelessWidget {
   const FacilityApplicationStatusText({
     super.key,
     required this.status,
-    required this.isAm,
+    this.isAm = false,
+    this.lang,
   });
 
   final FacilityApplicationStatus status;
   final bool isAm;
+  final AppLanguage? lang;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
+    AppLanguage resolved = lang ?? (isAm ? AppLanguage.am : AppLanguage.en);
+    if (lang == null && !isAm) {
+      try {
+        resolved = context.watch<AppSettingsCubit>().state.language;
+      } catch (_) {}
+    }
     return Text(
-      facilityApplicationStatusLabel(status, isAm),
+      facilityApplicationStatusLabel(status, resolved),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: t.labelMedium?.copyWith(
@@ -124,18 +135,26 @@ class FacilityDocumentStatusText extends StatelessWidget {
   const FacilityDocumentStatusText({
     super.key,
     required this.status,
-    required this.isAm,
+    this.isAm = false,
+    this.lang,
   });
 
   final DocumentVerificationStatus status;
   final bool isAm;
+  final AppLanguage? lang;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
+    AppLanguage resolved = lang ?? (isAm ? AppLanguage.am : AppLanguage.en);
+    if (lang == null && !isAm) {
+      try {
+        resolved = context.watch<AppSettingsCubit>().state.language;
+      } catch (_) {}
+    }
     return Text(
-      documentVerificationStatusLabel(status, isAm),
+      documentVerificationStatusLabel(status, resolved),
       style: t.labelMedium?.copyWith(color: c.text2),
     );
   }
@@ -143,12 +162,20 @@ class FacilityDocumentStatusText extends StatelessWidget {
 
 String facilityApplicationVerificationProgress(
   FacilityApplication application,
-  bool isAm,
+  Object langOrBool,
 ) {
   final requiredCount = application.requiredDocumentCount;
   final verifiedCount = application.verifiedDocumentCount;
   if (requiredCount == null || verifiedCount == null) return '';
-  return isAm
-      ? 'የተረጋገጡ ሰነዶች $verifiedCount/$requiredCount'
-      : '$verifiedCount of $requiredCount required documents verified';
+  final s = langOrBool is AppStrings
+      ? langOrBool
+      : langOrBool is AppLanguage
+      ? AppStrings(langOrBool)
+      : AppStrings(langOrBool == true ? AppLanguage.am : AppLanguage.en);
+  return s.pick(
+    en: '$verifiedCount of $requiredCount required documents verified',
+    am: 'የተረጋገጡ ሰነዶች $verifiedCount/$requiredCount',
+    om: 'Sanadoota barbaachisan $requiredCount keessaa $verifiedCount mirkanaa\'aniiru',
+    ti: 'ካብ $requiredCount ዘድልዩ ሰነዳት $verifiedCount ተረጋጊጾም',
+  );
 }

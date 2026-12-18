@@ -43,9 +43,9 @@ class _InvitationAcceptanceScreenState
     super.dispose();
   }
 
-  bool _isAm() {
+  AppStrings _strings() {
     final settings = context.read<AppSettingsCubit>().state;
-    return AppStrings(settings.language).isAm;
+    return AppStrings(settings.language);
   }
 
   Future<void> _verify() async {
@@ -76,14 +76,26 @@ class _InvitationAcceptanceScreenState
       );
       if (!mounted) return;
       setState(() => _busy = false);
-      final isAm = _isAm();
+      final s = _strings();
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          title: Text(isAm ? 'ግብዣው ተቀባይቷል' : 'Invitation accepted'),
+          title: Text(
+            s.pick(
+              en: 'Invitation accepted',
+              am: 'ግብዣው ተቀባይቷል',
+              om: 'Affeerraan fudhatameera',
+              ti: 'ዕድመ ተቐቢሉ',
+            ),
+          ),
           content: Text(
-            isAm ? 'አካውንትዎ ከተቋሙ ጋር ተገናኝቷል። እባክዎን እንደገና ይግቡ።' : 'Your account is now linked to the facility. Please sign in again to refresh your session.',
+            s.pick(
+              en: 'Your account is now linked to the facility. Please sign in again to refresh your session.',
+              am: 'አካውንትዎ ከተቋሙ ጋር ተገናኝቷል። እባክዎን እንደገና ይግቡ።',
+              om: 'Herregni keessan dhaabbata waliin walqabateera. Maaloo tamsa\'ina keessan haaromsuuf irra deebi\'aa seenaa.',
+              ti: 'ኣካውንትኩም ምስ ትካል ተተኣሳሲሩ ኣሎ። በጃኹም ደጊምኩም እተዉ።',
+            ),
           ),
           actions: [
             FilledButton(
@@ -94,7 +106,7 @@ class _InvitationAcceptanceScreenState
                 } catch (_) {}
                 Navigator.of(context).pop();
               },
-              child: Text(isAm ? 'እሺ' : 'OK'),
+              child: Text(s.t('OK')),
             ),
           ],
         ),
@@ -108,15 +120,18 @@ class _InvitationAcceptanceScreenState
   }
 
   Future<void> _acceptSignup() async {
-    final isAm = _isAm();
+    final s = _strings();
     if (_fullName.text.trim().isEmpty ||
         _phone.text.trim().isEmpty ||
         _password.text.isEmpty) {
       showFacilityApplicationMessage(
         context,
-        isAm
-            ? 'ሙሉ ስም፣ ስልክ እና የይለፍ ቃል ያስፈልጋሉ።'
-            : 'Full name, phone, and password are required.',
+        s.pick(
+          en: 'Full name, phone, and password are required.',
+          am: 'ሙሉ ስም፣ ስልክ እና የይለፍ ቃል ያስፈልጋሉ።',
+          om: 'Maqaa guutuu, bilbilaa fi jechi iccitii barbaachisu.',
+          ti: 'ምሉእ ስም፣ ስልክን መሕለፊ ቃልን የድልዩ።',
+        ),
       );
       return;
     }
@@ -139,9 +154,12 @@ class _InvitationAcceptanceScreenState
         } catch (_) {
           showFacilityApplicationMessage(
             context,
-            isAm
-                ? 'አካውንትዎ ተፈጥሯል። እባክዎን ይግቡ።'
-                : 'Your facility administrator account was created (${result.facilityId}). Please sign in.',
+            s.pick(
+              en: 'Your facility administrator account was created (${result.facilityId}). Please sign in.',
+              am: 'አካውንትዎ ተፈጥሯል። እባክዎን ይግቡ።',
+              om: 'Herregni bulchaa dhaabbataa keessan uumameera (${result.facilityId}). Maaloo seenaa.',
+              ti: 'ኣካውንት ኣመሓዳሪ ትካል ተፈጢሩ ኣሎ (${result.facilityId})። በጃኹም እተዉ።',
+            ),
           );
         }
       }
@@ -156,7 +174,7 @@ class _InvitationAcceptanceScreenState
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final signedIn = widget.accessToken != null;
@@ -167,9 +185,12 @@ class _InvitationAcceptanceScreenState
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: isAm
-                ? 'የአስተዳዳሪ ግብዣን ይቀበሉ'
-                : 'Accept facility administrator invitation',
+            title: s.pick(
+              en: 'Accept facility administrator invitation',
+              am: 'የአስተዳዳሪ ግብዣን ይቀበሉ',
+              om: 'Affeerraa bulchaa dhaabbataa fudhadhu',
+              ti: 'ዕድመ ኣመሓዳሪ ትካል ተቐበሉ',
+            ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
           body: Center(
@@ -186,22 +207,37 @@ class _InvitationAcceptanceScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
             Text(
-              isAm
-                  ? 'ከተቋምዎ የተላከልዎትን የግብዣ ኮድ ያስገቡ።'
-                  : 'Enter the invitation code sent for your facility.',
+              s.pick(
+                en: 'Enter the invitation code sent for your facility.',
+                am: 'ከተቋምዎ የተላከልዎትን የግብዣ ኮድ ያስገቡ።',
+                om: 'Koodii affeerraa dhaabbata keessaniif ergame galchaa.',
+                ti: 'ንትካልኩም ዝተላእከ ኮድ ዕድመ ኣእትዉ።',
+              ),
               style: t.bodyMedium?.copyWith(color: c.text2),
             ),
             const SizedBox(height: Space.s16),
             TextField(
               controller: _token,
               decoration: InputDecoration(
-                labelText: isAm ? 'የግብዣ ኮድ' : 'Invitation code',
+                labelText: s.pick(
+                  en: 'Invitation code',
+                  am: 'የግብዣ ኮድ',
+                  om: 'Koodii affeerraa',
+                  ti: 'ኮድ ዕድመ',
+                ),
               ),
             ),
             const SizedBox(height: Space.s12),
             FilledButton(
               onPressed: _busy ? null : _verify,
-              child: Text(isAm ? 'ኮዱን ያረጋግጡ' : 'Verify code'),
+              child: Text(
+                s.pick(
+                  en: 'Verify code',
+                  am: 'ኮዱን ያረጋግጡ',
+                  om: 'Koodii mirkaneessi',
+                  ti: 'ኮድ ኣረጋግጽ',
+                ),
+              ),
             ),
             if (_preview != null) ...[
               const SizedBox(height: Space.s16),
@@ -210,11 +246,21 @@ class _InvitationAcceptanceScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FacilityApplicationKeyValueRow(
-                      label: isAm ? 'የተፈልጋል' : 'Invited email',
+                      label: s.pick(
+                        en: 'Invited email',
+                        am: 'የተፈልጋል',
+                        om: 'Imeelii affeerame',
+                        ti: 'ዝተዓደመ ኢመይል',
+                      ),
                       value: _preview!.invitedEmail,
                     ),
                     FacilityApplicationKeyValueRow(
-                      label: isAm ? 'የሚያበቃበት' : 'Expires',
+                      label: s.pick(
+                        en: 'Expires',
+                        am: 'የሚያበቃበት',
+                        om: 'Yeroon isaa kan xumuramu',
+                        ti: 'ዘብቅዓሉ',
+                      ),
                       value: facilityApplicationDateLabel(_preview!.expiresAt),
                     ),
                   ],
@@ -225,14 +271,19 @@ class _InvitationAcceptanceScreenState
                 FilledButton(
                   onPressed: _busy ? null : _acceptLinked,
                   child: Text(
-                    isAm ? 'በዚህ አካውንት ይቀበሉ' : 'Accept with my account',
+                    s.pick(
+                      en: 'Accept with my account',
+                      am: 'በዚህ አካውንት ይቀበሉ',
+                      om: 'Herrega kootiin fudhadhu',
+                      ti: 'ብኣካውንተይ ተቐበል',
+                    ),
                   ),
                 )
               else ...[
                 TextField(
                   controller: _fullName,
                   decoration: InputDecoration(
-                    labelText: isAm ? 'ሙሉ ስም' : 'Full name',
+                    labelText: s.t('Full name'),
                   ),
                 ),
                 const SizedBox(height: Space.s12),
@@ -240,7 +291,7 @@ class _InvitationAcceptanceScreenState
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
-                    labelText: isAm ? 'ስልክ ቁጥር' : 'Phone number',
+                    labelText: s.t('Phone number'),
                   ),
                 ),
                 const SizedBox(height: Space.s12),
@@ -248,21 +299,29 @@ class _InvitationAcceptanceScreenState
                   controller: _password,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: isAm ? 'የይለፍ ቃል' : 'Password',
+                    labelText: s.t('Password'),
                   ),
                 ),
                 const SizedBox(height: Space.s16),
                 FilledButton(
                   onPressed: _busy ? null : _acceptSignup,
                   child: Text(
-                    isAm
-                        ? 'አካውንት ይፍጠሩ እና ግብዣውን ይቀበሉ'
-                        : 'Create account and accept invitation',
+                    s.pick(
+                      en: 'Create account and accept invitation',
+                      am: 'አካውንት ይፍጠሩ እና ግብዣውን ይቀበሉ',
+                      om: 'Herrega uumiitii affeerraa fudhadhu',
+                      ti: 'ኣካውንት ፍጠርን ዕድመ ተቐበልን',
+                    ),
                   ),
                 ),
                 const SizedBox(height: Space.s8),
                 Text(
-                  isAm ? 'አካውንት ካለዎት፣ መግቢያውን ከመጠቀምዎ በፊት ይግቡ።' : 'If you already have an account, sign in first, then accept the invitation.',
+                  s.pick(
+                    en: 'If you already have an account, sign in first, then accept the invitation.',
+                    am: 'አካውንት ካለዎት፣ መግቢያውን ከመጠቀምዎ በፊት ይግቡ።',
+                    om: 'Yoo duraan herrega qabaattan, jalqaba seenaatii affeerraa fudhadhaa.',
+                    ti: 'ቅድሚ ሕጂ ኣካውንት እንተለኩም መጀመርታ እተዉ እሞ ድሕሪኡ ዕድመ ተቐበሉ።',
+                  ),
                   style: t.bodySmall?.copyWith(color: c.text3),
                 ),
               ],

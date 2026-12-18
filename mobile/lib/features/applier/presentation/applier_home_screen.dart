@@ -124,7 +124,7 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final latest = _latest;
@@ -137,15 +137,30 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
         top: false,
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
-            greeting: 'Welcome, $name',
-            title: 'Application status',
-            subtitle: 'Track your facility application here.',
+            greeting: s.pick(
+              en: 'Welcome, $name',
+              am: 'እንኳን ደህና መጡ፣ $name',
+              om: 'Baga nagaan dhuftan, $name',
+              ti: 'እንቋዕ ብደሓን መጻእኩም፣ $name',
+            ),
+            title: s.pick(
+              en: 'Application status',
+              am: 'የማመልከቻ ሁኔታ',
+              om: 'Haala iyyannoo',
+              ti: 'ኩነታት መመልከቻ',
+            ),
+            subtitle: s.pick(
+              en: 'Track your facility application here.',
+              am: 'የተቋምዎን ማመልከቻ እዚህ ይከታተሉ።',
+              om: 'Iyyannoo dhaabbata keessanii asitti hordofaa.',
+              ti: 'መመልከቻ ትካልኩም ኣብዚ ተኸታተሉ።',
+            ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
               StitchIconButton(
                 icon: Icons.refresh_rounded,
-                tooltip: 'Refresh',
+                tooltip: s.t('Refresh'),
                 onPressed: _load,
                 onTeal: true,
                 visualSize: 40,
@@ -159,9 +174,14 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
               ? Padding(
                   padding: const EdgeInsets.all(Space.s24),
                   child: StitchErrorState(
-                    title: 'Could not load application status',
+                    title: s.pick(
+                      en: 'Could not load application status',
+                      am: 'የማመልከቻ ሁኔታን መጫን አልተቻለም',
+                      om: 'Haala iyyannoo fe\'uun hin danda\'amne',
+                      ti: 'ኩነታት መመልከቻ ምጽዓን ኣይተኻእለን',
+                    ),
                     message: _error!,
-                    retryLabel: 'Try again',
+                    retryLabel: s.t('Try again'),
                     onRetry: _load,
                   ),
                 )
@@ -183,17 +203,29 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ApplierStatusChip(status: null, isAm: isAm),
+                          ApplierStatusChip(status: null, lang: s.lang),
                           const SizedBox(height: Space.s12),
                           Text(
-                            'You have not submitted a facility application yet.',
+                            s.pick(
+                              en: 'You have not submitted a facility application yet.',
+                              am: 'እስካሁን የተቋም ማመልከቻ አላስገቡም።',
+                              om: 'Hanga ammaatti iyyannoo dhaabbataa hin galchine.',
+                              ti: 'ክሳብ ሕጂ መመልከቻ ትካል ኣየእተኹምን።',
+                            ),
                             style: t.bodyMedium?.copyWith(color: c.text2),
                           ),
                           const SizedBox(height: Space.s16),
                           FilledButton.icon(
                             onPressed: widget.onStartApplication,
                             icon: const Icon(Icons.add_outlined),
-                            label: const Text('Start an application'),
+                            label: Text(
+                              s.pick(
+                                en: 'Start an application',
+                                am: 'ማመልከቻ ይጀምሩ',
+                                om: 'Iyyannoo jalqabi',
+                                ti: 'መመልከቻ ጀምር',
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -205,31 +237,59 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                         children: [
                           Text(latest.facilityName, style: t.titleSmall),
                           const SizedBox(height: Space.s12),
-                          ApplierStatusChip(status: latest.status, isAm: isAm),
+                          ApplierStatusChip(status: latest.status, lang: s.lang),
                           const SizedBox(height: Space.s12),
                           FacilityApplicationKeyValueRow(
-                            label: 'Reference number',
+                            label: s.pick(
+                              en: 'Reference number',
+                              am: 'የማጣቀሻ ቁጥር',
+                              om: 'Lakkoofsa wabii',
+                              ti: 'ቁጽሪ መወከሲ',
+                            ),
                             value: latest.applicationReference,
                           ),
                           FacilityApplicationKeyValueRow(
-                            label: 'Submitted',
+                            label: s.pick(
+                              en: 'Submitted',
+                              am: 'የገባበት',
+                              om: 'Kan gale',
+                              ti: 'ዝተላእከ',
+                            ),
                             value: facilityApplicationDateLabel(
                               latest.submittedAt ?? latest.createdAt,
                             ),
                           ),
                           FacilityApplicationKeyValueRow(
-                            label: 'Last updated',
+                            label: s.pick(
+                              en: 'Last updated',
+                              am: 'መጨረሻ የተሻሻለው',
+                              om: 'Yeroo dhumaa kan haaromfame',
+                              ti: 'መወዳእታ ዝተመሓየሸ',
+                            ),
                             value: facilityApplicationDateLabel(
                               latest.updatedAt,
                             ),
                           ),
                           FacilityApplicationKeyValueRow(
-                            label: 'Facility',
+                            label: s.pick(
+                              en: 'Facility',
+                              am: 'ተቋም',
+                              om: 'Dhaabbata',
+                              ti: 'ትካል',
+                            ),
                             value: '${latest.facilityType} · ${latest.city}',
                           ),
                           if (latest.rejectionReason != null) ...[
                             const SizedBox(height: Space.s12),
-                            Text('Decision', style: t.labelLarge),
+                            Text(
+                              s.pick(
+                                en: 'Decision',
+                                am: 'ውሳኔ',
+                                om: 'Murtoo',
+                                ti: 'ውሳነ',
+                              ),
+                              style: t.labelLarge,
+                            ),
                             const SizedBox(height: Space.s4),
                             Text(
                               latest.rejectionReason!,
@@ -239,7 +299,12 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                           if (latest.infoRequestMessage != null) ...[
                             const SizedBox(height: Space.s12),
                             Text(
-                              'Additional information requested',
+                              s.pick(
+                                en: 'Additional information requested',
+                                am: 'ተጨማሪ መረጃ ተጠይቋል',
+                                om: 'Odeeffannoon dabalataa gaafatameera',
+                                ti: 'ተወሳኺ ሓበሬታ ተሓቲቱ',
+                              ),
                               style: t.labelLarge,
                             ),
                             const SizedBox(height: Space.s4),
@@ -249,7 +314,12 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                             ),
                             const SizedBox(height: Space.s4),
                             Text(
-                              'Open the application to provide the requested information.',
+                              s.pick(
+                                en: 'Open the application to provide the requested information.',
+                                am: 'የተጠየቀውን መረጃ ለመስጠት ማመልከቻውን ይክፈቱ።',
+                                om: 'Odeeffannoo gaafatame kennuuf iyyannoo banaa.',
+                                ti: 'ዝተሓተተ ሓበሬታ ንምሃብ መመልከቻ ክፈቱ።',
+                              ),
                               style: t.bodySmall?.copyWith(color: c.text3),
                             ),
                           ],
@@ -258,8 +328,18 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                             const SizedBox(height: Space.s12),
                             Text(
                               latest.representativeEmail != null
-                                  ? 'Next step: accept the facility administrator invitation sent to ${latest.representativeEmail}.'
-                                  : 'Next step: accept the facility administrator invitation sent to you.',
+                                  ? s.pick(
+                                      en: 'Next step: accept the facility administrator invitation sent to ${latest.representativeEmail}.',
+                                      am: 'ቀጣይ እርምጃ፡ ወደ ${latest.representativeEmail} የተላከውን የተቋም አስተዳዳሪ ግብዣ ይቀበሉ።',
+                                      om: 'Tarkaanfii itti aanu: affeerraa bulchaa dhaabbataa gara ${latest.representativeEmail} ergame fudhadhaa.',
+                                      ti: 'ዝቕጽል ስጉምቲ፡ ናብ ${latest.representativeEmail} ዝተላእከ ዕድመ ኣመሓዳሪ ትካል ተቐበሉ።',
+                                    )
+                                  : s.pick(
+                                      en: 'Next step: accept the facility administrator invitation sent to you.',
+                                      am: 'ቀጣይ እርምጃ፡ ወደ እርስዎ የተላከውን የተቋም አስተዳዳሪ ግብዣ ይቀበሉ።',
+                                      om: 'Tarkaanfii itti aanu: affeerraa bulchaa dhaabbataa isiniif ergame fudhadhaa.',
+                                      ti: 'ዝቕጽል ስጉምቲ፡ ናባኹም ዝተላእከ ዕድመ ኣመሓዳሪ ትካል ተቐበሉ።',
+                                    ),
                               style: t.bodyMedium?.copyWith(color: c.text2),
                             ),
                           ],
@@ -271,13 +351,27 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                               OutlinedButton.icon(
                                 onPressed: () => _openDetails(latest),
                                 icon: const Icon(Icons.visibility_outlined),
-                                label: const Text('View application'),
+                                label: Text(
+                                  s.pick(
+                                    en: 'View application',
+                                    am: 'ማመልከቻ ይመልከቱ',
+                                    om: 'Iyyannoo ilaali',
+                                    ti: 'መመልከቻ ርኣዩ',
+                                  ),
+                                ),
                               ),
                               if (latest.isEditable)
                                 FilledButton.icon(
                                   onPressed: widget.onStartApplication,
                                   icon: const Icon(Icons.edit_outlined),
-                                  label: const Text('Continue application'),
+                                  label: Text(
+                                    s.pick(
+                                      en: 'Continue application',
+                                      am: 'ማመልከቻ ይቀጥሉ',
+                                      om: 'Iyyannoo itti fufi',
+                                      ti: 'መመልከቻ ቀጽሉ',
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
@@ -289,7 +383,14 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
                   OutlinedButton.icon(
                     onPressed: _openAllApplications,
                     icon: const Icon(Icons.list_outlined),
-                    label: const Text('All my applications'),
+                    label: Text(
+                      s.pick(
+                        en: 'All my applications',
+                        am: 'ሁሉም ማመልከቻዎቼ',
+                        om: 'Iyyannoowwan koo hunda',
+                        ti: 'ኩሎም መመልከቻታተይ',
+                      ),
+                    ),
                   ),
                         ],
                       ),

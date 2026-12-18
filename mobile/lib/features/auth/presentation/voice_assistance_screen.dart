@@ -102,7 +102,7 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
   Future<void> _beginDeviceListening(VoiceInputService service) async {
     _timer?.cancel();
     final settings = context.read<AppSettingsCubit>().state;
-    final isAm = settings.language == AppLanguage.am;
+    final s = AppStrings(settings.language);
     final localeId = settings.voiceLanguage == AppLanguage.am
         ? 'am_ET'
         : 'en_US';
@@ -117,7 +117,12 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
       setState(() => _state = _VoiceUiState.unavailable);
       _announce(
         context,
-        isAm ? 'ማይክራፎን አይገኝም። በመሣሪያ ቅንብሮች ውስጥ የማይክራፎን ፈቃድ ይስጡ።' : 'Microphone unavailable. Grant microphone access in device settings.',
+        s.pick(
+          en: 'Microphone unavailable. Grant microphone access in device settings.',
+          am: 'ማይክራፎን አይገኝም። በመሣሪያ ቅንብሮች ውስጥ የማይክራፎን ፈቃድ ይስጡ።',
+          om: 'Maayikirafooniin hin argamu. Qindaa\'ina meeshaa keessatti hayyama maayikirafoonii kennaa.',
+          ti: 'ማይክሮፎን ኣይርከብን። ኣብ ቅጥዕታት መሳርሒ ፍቓድ ማይክሮፎን ሃቡ።',
+        ),
       );
       return;
     }
@@ -141,7 +146,12 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
         setState(() => _state = _VoiceUiState.unavailable);
         _announce(
           context,
-          isAm ? 'ድምፅ መለየት አልተቻለም። በማይክራፎን ወይም በመሣሪያ ቅንብሮች ይሞክሩ።' : 'Speech recognition failed. Check the microphone or device settings.',
+          s.pick(
+            en: 'Speech recognition failed. Check the microphone or device settings.',
+            am: 'ድምፅ መለየት አልተቻለም። በማይክራፎን ወይም በመሣሪያ ቅንብሮች ይሞክሩ።',
+            om: 'Hubannoon sagalee hin milkoofne. Maayikirafoonii ykn qindaa\'ina meeshaa mirkaneessaa.',
+            ti: 'ምልላይ ድምጺ ኣይተሳኽዐን። ማይክሮፎን ወይ ቅጥዕታት መሳርሒ ኣረጋግጹ።',
+          ),
         );
       },
       onDone: () {
@@ -188,6 +198,7 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
+    final s = AppStrings(settings.language);
     final cubit = context.read<AppSettingsCubit>();
     final enabled = settings.voiceAssistance;
     final t = Theme.of(context).textTheme;
@@ -199,9 +210,9 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: 'Voice Assistance',
+            title: s.t('Voice Assistance'),
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: 'Back to Accessibility Settings',
+            backTooltip: s.t('Back'),
           ),
           body: Center(
             child: ConstrainedBox(

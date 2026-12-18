@@ -1,6 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/app_services.dart';
 import '../../../design/tokens.dart';
 
 /// OpenStreetMap tile layer that degrades gracefully offline.
@@ -47,14 +50,24 @@ class _SafeMapTilesState extends State<SafeMapTiles> {
 /// Placeholder shown behind the map while tiles load, and permanently
 /// when tiles cannot load (offline). Markers render above it.
 class MapTilesFallback extends StatelessWidget {
-  const MapTilesFallback({super.key, required this.isAm});
+  const MapTilesFallback({super.key, this.s});
 
-  final bool isAm;
+  final AppStrings? s;
+
+  AppStrings _strings(BuildContext context) {
+    if (s != null) return s!;
+    try {
+      return AppStrings(context.watch<AppSettingsCubit>().state.language);
+    } catch (_) {
+      return AppStrings(AppLanguage.en);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
+    final strings = _strings(context);
     return Container(
       color: c.surface2,
       alignment: Alignment.center,
@@ -64,9 +77,12 @@ class MapTilesFallback extends StatelessWidget {
           Icon(Icons.map_outlined, size: 28, color: c.text3),
           const SizedBox(height: Space.s8),
           Text(
-            isAm
-                ? 'ካርታው በመስመር ላይ በማይኖርበት ጊዜ አይገኝም'
-                : 'Map tiles unavailable offline',
+            strings.pick(
+              en: 'Map tiles unavailable offline',
+              am: 'ካርታው በመስመር ላይ በማይኖርበት ጊዜ አይገኝም',
+              om: 'Kaartaawwan tooraan ala hin argaman',
+              ti: 'ካርታ ብዘይ ኢንተርነት ኣይርከብን',
+            ),
             style: t.bodySmall?.copyWith(color: c.text2),
             textAlign: TextAlign.center,
           ),

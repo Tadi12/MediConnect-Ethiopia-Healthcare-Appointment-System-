@@ -83,9 +83,9 @@ class _ApplicantRegistrationScreenState
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             title: s.createApplicantAccountTitle,
-            subtitle: s.isAm
-                ? 'የጤና ተቋም ማመልከቻዎን ለማስገባት መለያ ይፍጠሩ።'
-                : 'Create an applicant account to submit and track facility applications.',
+            subtitle: s.t(
+              'Create an applicant account to submit and track facility applications.',
+            ),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -172,7 +172,7 @@ class _ApplicantRegistrationScreenState
                           ),
                           const SizedBox(height: Space.s12),
                           Text(
-                            s.isAm ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password',
+                            s.t('Confirm password'),
                             style: t.labelMedium,
                           ),
                           const SizedBox(height: Space.s2),
@@ -210,9 +210,7 @@ class _ApplicantRegistrationScreenState
                                 const SizedBox(width: Space.s8),
                                 Expanded(
                                   child: Text(
-                                    s.isAm
-                                        ? 'የአገልግሎት ውሎችን እና የግላዊነት ፖሊሲን እቀበላለሁ።'
-                                        : 'I agree to the Terms of Service and Privacy Policy.',
+                                    s.t('I agree to the Terms of Service and Privacy Policy.'),
                                     style: t.bodySmall?.copyWith(
                                       color: c.text2,
                                     ),
@@ -243,9 +241,7 @@ class _ApplicantRegistrationScreenState
                       spacing: Space.s4,
                       children: [
                         Text(
-                          s.isAm
-                              ? 'ቀድሞውኑ መለያ አለዎት?'
-                              : 'Already have an account?',
+                          s.t('Already have an account?'),
                           style: t.bodyMedium?.copyWith(color: c.text2),
                           textAlign: TextAlign.center,
                         ),

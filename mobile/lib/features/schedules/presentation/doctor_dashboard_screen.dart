@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
@@ -288,6 +290,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final profile = _profile;
@@ -306,10 +309,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       // viewports because the error card is taller than the body.
       return ScrollCenter(
         child: StitchErrorState(
-          title: 'Could not load your dashboard',
-          message: 'Check your connection and try again.',
+          title: s.pick(
+            en: 'Could not load your dashboard',
+            am: 'ዳሽቦርዱን መጫን አልተቻለም',
+            om: 'Daashboordii fe\'uun hin danda\'amne',
+            ti: 'ዳሽቦርድ ምጽዓን ኣይተኻእለን',
+          ),
+          message: s.t('Check your connection and try again.'),
           icon: Icons.wifi_off_rounded,
-          retryLabel: 'Retry connection',
+          retryLabel: s.t('Retry connection'),
           onRetry: _load,
         ),
       );
@@ -318,19 +326,24 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     final isCompact = MediaQuery.of(context).size.width < 600;
     final cards = [
       _MetricCard(
-        label: 'Pending Requests',
+        label: s.t('Pending Requests'),
         value: '${pending.length}',
         icon: Icons.pending_actions_outlined,
         tone: colors.warning,
       ),
       _MetricCard(
-        label: "Today's Visits",
+        label: s.pick(
+          en: "Today's Visits",
+          am: 'የዛሬ ጉብኝቶች',
+          om: 'Daawwannaa har\'aa',
+          ti: 'ናይ ሎሚ ምብጻሓት',
+        ),
         value: '${today.length}',
         icon: Icons.calendar_month_outlined,
         tone: colors.brand,
       ),
       _MetricCard(
-        label: 'Checked-In',
+        label: s.t('Checked-In'),
         value: '$checkedIn',
         icon: Icons.how_to_reg_outlined,
         tone: colors.secondary,
@@ -343,14 +356,19 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         header: MediConnectTealHeader(
           greeting: (profile?.qualification?.trim().isNotEmpty ?? false)
               ? profile!.qualification!
-              : 'MediConnect clinician',
-          title: profile?.fullName ?? 'Doctor',
+              : s.pick(
+                  en: 'MediConnect clinician',
+                  am: 'የMediConnect ሐኪም',
+                  om: 'Ogeessa yaalaa MediConnect',
+                  ti: 'ክኢላ ጥዕና MediConnect',
+                ),
+          title: profile?.fullName ?? s.t('Doctor'),
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
           actions: [
             StitchIconButton(
               icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
+              tooltip: s.t('Refresh'),
               onPressed: _load,
               onTeal: true,
               visualSize: 40,
@@ -392,8 +410,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             const SizedBox(height: Space.s24),
           ],
           _SectionHeading(
-            title: 'Pending Requests',
-            actionLabel: 'Review all (${pending.length})',
+            title: s.t('Pending Requests'),
+            actionLabel: '${s.t('Review all')} (${pending.length})',
             onAction: widget.onOpenRequests,
           ),
           const SizedBox(height: Space.s12),
@@ -409,10 +427,20 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           if (_loading)
             const LinearProgressIndicator()
           else if (pending.isEmpty)
-            const StitchEmptyState(
+            StitchEmptyState(
               icon: Icons.inbox_outlined,
-              title: "You're all caught up",
-              subtitle: 'New appointment requests will appear here.',
+              title: s.pick(
+                en: "You're all caught up",
+                am: 'ሁሉም ተጠናቋል',
+                om: 'Hundi xumurameera',
+                ti: 'ኩሉ ተዛዚሙ',
+              ),
+              subtitle: s.pick(
+                en: 'New appointment requests will appear here.',
+                am: 'አዲስ የቀጠሮ ጥያቄዎች እዚህ ይታያሉ።',
+                om: 'Gaaffileen beellamaa haaraan asitti mul\'atu.',
+                ti: 'ሓደሽቲ ሕቶታት ቆጸራ ኣብዚ ክረኣዩ እዮም።',
+              ),
             )
           else
             _RequestCard(
@@ -422,18 +450,33 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
           const SizedBox(height: Space.s24),
           _SectionHeading(
-            title: "Today's Schedule",
-            actionLabel: 'Full schedule',
+            title: s.t("Today's Schedule"),
+            actionLabel: s.pick(
+              en: 'Full schedule',
+              am: 'ሙሉ መርሐ ግብር',
+              om: 'Sagantaa guutuu',
+              ti: 'ምሉእ መደብ',
+            ),
             onAction: widget.onOpenSchedule,
           ),
           const SizedBox(height: Space.s12),
           if (_loading)
             const LinearProgressIndicator()
           else if (today.isEmpty)
-            const StitchEmptyState(
+            StitchEmptyState(
               icon: Icons.event_available_outlined,
-              title: 'No visits scheduled today',
-              subtitle: 'Your confirmed appointments will appear here.',
+              title: s.pick(
+                en: 'No visits scheduled today',
+                am: 'ዛሬ የተያዘ ቀጠሮ የለም',
+                om: 'Har\'a daawwannaan qabame hin jiru',
+                ti: 'ሎሚ ዝተመደበ ምብጻሕ የለን',
+              ),
+              subtitle: s.pick(
+                en: 'Your confirmed appointments will appear here.',
+                am: 'የተረጋገጡ ቀጠሮዎችዎ እዚህ ይታያሉ።',
+                om: 'Beellamoonni keessan mirkanaa\'an asitti mul\'atu.',
+                ti: 'ዝተረጋገጹ ቆጸራታትኩም ኣብዚ ክረኣዩ እዮም።',
+              ),
             )
           else
             StitchCard(
@@ -452,18 +495,28 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
           const SizedBox(height: Space.s24),
           _SectionHeading(
-            title: 'Reschedule Requests',
-            actionLabel: 'Review all (${_rescheduleRequests.length})',
+            title: s.t('Reschedule Requests'),
+            actionLabel: '${s.t('Review all')} (${_rescheduleRequests.length})',
             onAction: widget.onOpenRescheduleRequests,
           ),
           const SizedBox(height: Space.s12),
           if (_loading)
             const LinearProgressIndicator()
           else if (_rescheduleRequests.isEmpty)
-            const StitchEmptyState(
+            StitchEmptyState(
               icon: Icons.schedule_outlined,
-              title: 'No pending reschedule requests',
-              subtitle: "Patients' reschedule requests will appear here.",
+              title: s.pick(
+                en: 'No pending reschedule requests',
+                am: 'የሚጠበቅ የቀጠሮ መቀየር ጥያቄ የለም',
+                om: 'Gaaffiin yeroo jijjiiruu eegu hin jiru',
+                ti: 'ዝጽበ ሕቶ ምቕያር ቆጸራ የለን',
+              ),
+              subtitle: s.pick(
+                en: "Patients' reschedule requests will appear here.",
+                am: 'የታካሚዎች የቀጠሮ መቀየር ጥያቄዎች እዚህ ይታያሉ።',
+                om: 'Gaaffileen yeroo jijjiiruu dhukkubsattootaa asitti mul\'atu.',
+                ti: 'ሕቶታት ምቕያር ቆጸራ ሕሙማት ኣብዚ ክረኣዩ እዮም።',
+              ),
             )
           else
             ..._rescheduleRequests.map(
@@ -475,16 +528,26 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
           const SizedBox(height: Space.s24),
           _SectionHeading(
-            title: 'Cancelled Appointments (${cancelled.length})',
+            title: '${s.t('Cancelled Appointments')} (${cancelled.length})',
           ),
           const SizedBox(height: Space.s12),
           if (_loading)
             const LinearProgressIndicator()
           else if (cancelled.isEmpty)
-            const StitchEmptyState(
+            StitchEmptyState(
               icon: Icons.cancel_outlined,
-              title: 'No cancelled appointments',
-              subtitle: 'Patient cancellations will appear here.',
+              title: s.pick(
+                en: 'No cancelled appointments',
+                am: 'የተሰረዙ ቀጠሮዎች የሉም',
+                om: 'Beellamoonni haqaman hin jiran',
+                ti: 'ዝተሰረዙ ቆጸራታት የለዉን',
+              ),
+              subtitle: s.pick(
+                en: 'Patient cancellations will appear here.',
+                am: 'የታካሚ ስረዛዎች እዚህ ይታያሉ።',
+                om: 'Haqamni dhukkubsattootaa asitti mul\'ata.',
+                ti: 'ስረዛታት ሕሙማት ኣብዚ ክረኣዩ እዮም።',
+              ),
             )
           else
             StitchCard(

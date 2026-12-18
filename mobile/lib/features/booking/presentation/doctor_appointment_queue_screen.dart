@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -212,6 +214,7 @@ class _DoctorAppointmentQueueScreenState
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final text = Theme.of(context).textTheme;
     final today = _todayAppointments;
     final visible = _itemsFor(_filter);
@@ -228,14 +231,14 @@ class _DoctorAppointmentQueueScreenState
       onRefresh: _load,
       child: MediConnectTealPage(
         header: MediConnectTealHeader(
-          title: 'Appointment Queue',
+          title: s.t('Appointment Queue'),
           subtitle: '${_todayLabel()}${facility == null ? '' : ' · $facility'} (${today.length})',
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
           actions: [
             StitchIconButton(
               icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
+              tooltip: s.t('Refresh'),
               onPressed: _load,
               onTeal: true,
               visualSize: 40,
@@ -258,35 +261,35 @@ class _DoctorAppointmentQueueScreenState
             child: Row(
               children: [
                 _QueueFilterChip(
-                  label: 'Checked-In',
+                  label: s.t('Checked-In'),
                   count: _count(_QueueFilter.checkedIn),
                   selected: _filter == _QueueFilter.checkedIn,
                   onTap: () => setState(() => _filter = _QueueFilter.checkedIn),
                 ),
                 const SizedBox(width: Space.s8),
                 _QueueFilterChip(
-                  label: 'Confirmed',
+                  label: s.t('Confirmed'),
                   count: _count(_QueueFilter.confirmed),
                   selected: _filter == _QueueFilter.confirmed,
                   onTap: () => setState(() => _filter = _QueueFilter.confirmed),
                 ),
                 const SizedBox(width: Space.s8),
                 _QueueFilterChip(
-                  label: 'Completed',
+                  label: s.t('Completed'),
                   count: _count(_QueueFilter.completed),
                   selected: _filter == _QueueFilter.completed,
                   onTap: () => setState(() => _filter = _QueueFilter.completed),
                 ),
                 const SizedBox(width: Space.s8),
                 _QueueFilterChip(
-                  label: 'Cancelled',
+                  label: s.t('Cancelled'),
                   count: _count(_QueueFilter.cancelled),
                   selected: _filter == _QueueFilter.cancelled,
                   onTap: () => setState(() => _filter = _QueueFilter.cancelled),
                 ),
                 const SizedBox(width: Space.s8),
                 StitchIconButton(
-                  tooltip: 'Refresh appointment queue',
+                  tooltip: s.t('Refresh queue'),
                   icon: Icons.refresh_rounded,
                   onPressed: _loading ? null : _load,
                 ),
@@ -305,16 +308,31 @@ class _DoctorAppointmentQueueScreenState
           else if (_failed)
             StitchEmptyState(
               icon: Icons.cloud_off_outlined,
-              title: 'Could not load the queue',
-              subtitle: 'Check your connection and try again.',
-              actionLabel: 'Try again',
+              title: s.pick(
+                en: 'Could not load the queue',
+                am: 'ወረፋውን መጫን አልተቻለም',
+                om: 'Tartiiba fe\'uun hin danda\'amne',
+                ti: 'ሪጋ ምጽዓን ኣይተኻእለን',
+              ),
+              subtitle: s.t('Check your connection and try again.'),
+              actionLabel: s.t('Try again'),
               onAction: _load,
             )
           else if (visible.isEmpty)
             StitchEmptyState(
               icon: Icons.event_available_outlined,
-              title: 'No ${_filter.label.toLowerCase()} appointments',
-              subtitle: 'Appointments in this part of today’s queue will appear here.',
+              title: s.pick(
+                en: 'No ${_filter.label.toLowerCase()} appointments',
+                am: 'ምንም ቀጠሮ የለም',
+                om: 'Beellamni hin jiru',
+                ti: 'ዝኾነ ቆጸራ የለን',
+              ),
+              subtitle: s.pick(
+                en: 'Appointments in this part of today’s queue will appear here.',
+                am: 'በዚህ የዛሬ ወረፋ ክፍል ውስጥ ያሉ ቀጠሮዎች እዚህ ይታያሉ።',
+                om: 'Beellamoonni kutaa tartiiba har\'aa kana keessa jiran asitti mul\'atu.',
+                ti: 'ኣብዚ ክፋል ናይ ሎሚ ሪጋ ዘለዉ ቆጸራታት ኣብዚ ክረኣዩ እዮም።',
+              ),
             )
           else
             ...visible.map(

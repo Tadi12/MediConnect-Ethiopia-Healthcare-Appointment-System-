@@ -7,11 +7,11 @@ import '../../../core/services/location_service.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 
-bool _isAmharic(BuildContext context) {
+AppStrings _strings(BuildContext context) {
   try {
-    return context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+    return AppStrings(context.watch<AppSettingsCubit>().state.language);
   } catch (_) {
-    return false;
+    return AppStrings(AppLanguage.en);
   }
 }
 
@@ -70,28 +70,36 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
     });
   }
 
-  String _failureMessage(bool isAm, LocationAccess access) {
+  String _failureMessage(AppStrings s, LocationAccess access) {
     switch (access) {
       case LocationAccess.denied:
-        return isAm
-            ? 'የአካባቢ ፈቃድ አልተሰጠም። እንደገና መሞከር ወይም ያለ አካባቢ መቀጠል ይችላሉ።'
-            : 'Location permission was not granted. You can try again or '
-                  'continue without it.';
+        return s.pick(
+          en: 'Location permission was not granted. You can try again or continue without it.',
+          am: 'የአካባቢ ፈቃድ አልተሰጠም። እንደገና መሞከር ወይም ያለ አካባቢ መቀጠል ይችላሉ።',
+          om: 'Hayyamni bakkaa hin kennamne. Irra deebi\'aa yaalaa ykn isa malee itti fufaa.',
+          ti: 'ፍቓድ ቦታ ኣይተዋህበን። ደጊምኩም ክትፍትኑ ወይ ብዘይ ንሱ ክትቅጽሉ ትኽእሉ።',
+        );
       case LocationAccess.deniedForever:
-        return isAm
-            ? 'የአካባቢ ፈቃድ ተዘግቷል። በመሣሪያ ቅንብሮች ውስጥ ይፍቀዱ ወይም ያለ አካባቢ ይቀጥሉ።'
-            : 'Location permission is blocked. Open device settings to allow '
-                  'it, or continue without location.';
+        return s.pick(
+          en: 'Location permission is blocked. Open device settings to allow it, or continue without location.',
+          am: 'የአካባቢ ፈቃድ ተዘግቷል። በመሣሪያ ቅንብሮች ውስጥ ይፍቀዱ ወይም ያለ አካባቢ ይቀጥሉ።',
+          om: 'Hayyamni bakkaa cufameera. Hayyamuuf qindaa\'ina meeshaa banaa ykn bakka malee itti fufaa.',
+          ti: 'ፍቓድ ቦታ ተዓጽዩ ኣሎ። ንምፍቃድ ኣብ ቅጥዕታት መሳርሒ ክፈቱ ወይ ብዘይ ቦታ ቀጽሉ።',
+        );
       case LocationAccess.serviceDisabled:
-        return isAm
-            ? 'የአካባቢ አገልግሎቶች በመሣሪያው ላይ ጠፍተዋል። በቅንብሮች ውስጥ ያብሩ ወይም ያለ አካባቢ ይቀጥሉ።'
-            : 'Location services are turned off on this device. Turn them on '
-                  'in Settings, or continue without location.';
+        return s.pick(
+          en: 'Location services are turned off on this device. Turn them on in Settings, or continue without location.',
+          am: 'የአካባቢ አገልግሎቶች በመሣሪያው ላይ ጠፍተዋል። በቅንብሮች ውስጥ ያብሩ ወይም ያለ አካባቢ ይቀጥሉ።',
+          om: 'Tajaajilli bakkaa meeshaa kana irratti cufameera. Qindaa\'ina keessatti banaa ykn bakka malee itti fufaa.',
+          ti: 'ኣገልግሎት ቦታ ኣብዚ መሳርሒ ተዓጽዩ ኣሎ። ኣብ ቅጥዕታት ክፈቱ ወይ ብዘይ ቦታ ቀጽሉ።',
+        );
       case LocationAccess.unavailable:
-        return isAm
-            ? 'አካባቢ በዚህ መሣሪያ ላይ አይገኝም። አሁንም በከተማ ወይም በክልል መፈለግ ይችላሉ።'
-            : 'Location is not available on this device. You can still search '
-                  'by city or region.';
+        return s.pick(
+          en: 'Location is not available on this device. You can still search by city or region.',
+          am: 'አካባቢ በዚህ መሣሪያ ላይ አይገኝም። አሁንም በከተማ ወይም በክልል መፈለግ ይችላሉ።',
+          om: 'Bakki meeshaa kana irratti hin argamu. Ammas magaalaa ykn naannoon barbaaduu dandeessu.',
+          ti: 'ቦታ ኣብዚ መሳርሒ ኣይርከብን። ሕጂውን ብከተማ ወይ ክልል ክትደልዩ ትኽእሉ።',
+        );
       case LocationAccess.granted:
         return '';
     }
@@ -101,12 +109,11 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    final isAm = _isAmharic(context);
+    final s = _strings(context);
     final failure = _failure;
     final showSettings =
         failure == LocationAccess.deniedForever ||
         failure == LocationAccess.serviceDisabled;
-    String tr(String en, String am) => isAm ? am : en;
 
     return Scaffold(
       body: SafeArea(
@@ -114,9 +121,14 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: tr('Location access', 'የአካባቢ መዳረሻ'),
+            title: s.pick(
+              en: 'Location access',
+              am: 'የአካባቢ መዳረሻ',
+              om: 'Hayyama bakkaa',
+              ti: 'ፍቓድ ቦታ',
+            ),
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: tr('Back', 'ተመለስ'),
+            backTooltip: s.t('Back'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -148,15 +160,22 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
             ),
             const SizedBox(height: Space.s20),
             Text(
-              tr('Find hospitals near you', 'በአቅራቢያዎ ያሉ ሆስፒታሎችን ያግኙ'),
+              s.pick(
+                en: 'Find hospitals near you',
+                am: 'በአቅራቢያዎ ያሉ ሆስፒታሎችን ያግኙ',
+                om: 'Hospitaalota dhiyoo keessan jiran argadhaa',
+                ti: 'ኣብ ከባቢኹም ዘለዉ ሆስፒታላት ርኸቡ',
+              ),
               textAlign: TextAlign.center,
               style: t.headlineSmall,
             ),
             const SizedBox(height: Space.s8),
             Text(
-              tr(
-                'Allowing location access helps MediConnect Ethiopia show nearby hospitals, accurate distances, and directions from where you are.',
-                'የአካባቢ መዳረሻ መፍቀድ MediConnect Ethiopia በአቅራቢያዎ ያሉ ሆስፒታሎችን፣ ትክክለኛ ርቀቶችን እና ከእርስዎ አካባቢ የሚጀምሩ አቅጣጫዎችን እንዲያሳይ ይረዳል።',
+              s.pick(
+                en: 'Allowing location access helps MediConnect Ethiopia show nearby hospitals, accurate distances, and directions from where you are.',
+                am: 'የአካባቢ መዳረሻ መፍቀድ MediConnect Ethiopia በአቅራቢያዎ ያሉ ሆስፒታሎችን፣ ትክክለኛ ርቀቶችን እና ከእርስዎ አካባቢ የሚጀምሩ አቅጣጫዎችን እንዲያሳይ ይረዳል።',
+                om: 'Hayyama bakkaa kennuun MediConnect Ethiopia hospitaalota dhiyoo, fageenya sirrii fi kallattii bakka jirtan irraa agarsiisuuf gargaara.',
+                ti: 'ፍቓድ ቦታ ምሃብ MediConnect Ethiopia ኣብ ከባቢኹም ዘለዉ ሆስፒታላት፣ ትኽክለኛ ርሕቀትን ኣንፈትን ንምርኣይ ይሕግዝ።',
               ),
               textAlign: TextAlign.center,
               style: t.bodyMedium?.copyWith(color: c.text2),
@@ -164,25 +183,31 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
             const SizedBox(height: Space.s24),
             _PermissionReason(
               icon: Icons.near_me,
-              text: tr(
-                'Discover nearby hospitals and clinics in your sub-city or region.',
-                'በክፍለ ከተማዎ ወይም በክልልዎ ያሉ በአቅራቢያ ሆስፒታሎችን እና ክሊኒኮችን ያግኙ።',
+              text: s.pick(
+                en: 'Discover nearby hospitals and clinics in your sub-city or region.',
+                am: 'በክፍለ ከተማዎ ወይም በክልልዎ ያሉ በአቅራቢያ ሆስፒታሎችን እና ክሊኒኮችን ያግኙ።',
+                om: 'Hospitaalotaa fi kilinikoota dhiyoo kutaa magaalaa ykn naannoo keessanii argadhaa.',
+                ti: 'ኣብ ክፍለ ከተማኹም ወይ ክልልኩም ዘለዉ ሆስፒታላትን ክሊኒካትን ርኸቡ።',
               ),
             ),
             const SizedBox(height: Space.s16),
             _PermissionReason(
               icon: Icons.search,
-              text: tr(
-                'You can always search manually by hospital name or city without location access.',
-                'ያለ የአካባቢ መዳረሻ በሆስፒታል ስም ወይም በከተማ ሁልጊዜ በእጅ መፈለግ ይችላሉ።',
+              text: s.pick(
+                en: 'You can always search manually by hospital name or city without location access.',
+                am: 'ያለ የአካባቢ መዳረሻ በሆስፒታል ስም ወይም በከተማ ሁልጊዜ በእጅ መፈለግ ይችላሉ።',
+                om: 'Hayyama bakkaa malee maqaa hospitaalaa ykn magaalaatiin yeroo hundaa barbaaduu dandeessu.',
+                ti: 'ብዘይ ፍቓድ ቦታ ብስም ሆስፒታል ወይ ከተማ ኩሉ ግዜ ክትደልዩ ትኽእሉ።',
               ),
             ),
             const SizedBox(height: Space.s16),
             _PermissionReason(
               icon: Icons.settings,
-              text: tr(
-                'You can change location permission anytime in your Android device settings.',
-                'የአካባቢ ፈቃድን በማንኛውም ጊዜ በAndroid መሣሪያዎ ቅንብሮች ውስጥ መቀየር ይችላሉ።',
+              text: s.pick(
+                en: 'You can change location permission anytime in your Android device settings.',
+                am: 'የአካባቢ ፈቃድን በማንኛውም ጊዜ በAndroid መሣሪያዎ ቅንብሮች ውስጥ መቀየር ይችላሉ።',
+                om: 'Hayyama bakkaa yeroo barbaaddan qindaa\'ina meeshaa Android keessaniitti jijjiiruu dandeessu.',
+                ti: 'ፍቓድ ቦታ ኣብ ዝኾነ ግዜ ኣብ ቅጥዕታት መሳርሒ Android ክትቅይርዎ ትኽእሉ።',
               ),
             ),
             if (failure != null) ...[
@@ -190,7 +215,7 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
               Semantics(
                 container: true,
                 liveRegion: true,
-                label: _failureMessage(isAm, failure),
+                label: _failureMessage(s, failure),
                 child: StitchCard(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +230,7 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
                       const SizedBox(width: Space.s12),
                       Expanded(
                         child: Text(
-                          _failureMessage(isAm, failure),
+                          _failureMessage(s, failure),
                           style: t.bodyMedium?.copyWith(color: c.text1),
                         ),
                       ),
@@ -229,8 +254,18 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
                   : const Icon(Icons.my_location),
               label: Text(
                 _requesting
-                    ? tr('Requesting access…', 'መዳረሻ በመጠየቅ ላይ…')
-                    : tr('Allow location access', 'የአካባቢ መዳረሻ ፍቀድ'),
+                    ? s.pick(
+                        en: 'Requesting access…',
+                        am: 'መዳረሻ በመጠየቅ ላይ…',
+                        om: 'Hayyama gaafachaa jira…',
+                        ti: 'ፍቓድ ይሓትት ኣሎ…',
+                      )
+                    : s.pick(
+                        en: 'Allow location access',
+                        am: 'የአካባቢ መዳረሻ ፍቀድ',
+                        om: 'Hayyama bakkaa eeyyami',
+                        ti: 'ፍቓድ ቦታ ፍቐድ',
+                      ),
               ),
             ),
             if (showSettings) ...[
@@ -241,7 +276,14 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
                   minimumSize: const Size.fromHeight(56),
                 ),
                 icon: const Icon(Icons.settings_outlined),
-                label: Text(tr('Open device settings', 'የመሣሪያ ቅንብሮችን ክፈት')),
+                label: Text(
+                  s.pick(
+                    en: 'Open device settings',
+                    am: 'የመሣሪያ ቅንብሮችን ክፈት',
+                    om: 'Qindaa\'ina meeshaa bani',
+                    ti: 'ቅጥዕታት መሳርሒ ክፈት',
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: Space.s8),
@@ -250,7 +292,14 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
               ),
-              child: Text(tr('Continue without location', 'ያለ አካባቢ ቀጥል')),
+              child: Text(
+                s.pick(
+                  en: 'Continue without location',
+                  am: 'ያለ አካባቢ ቀጥል',
+                  om: 'Bakka malee itti fufi',
+                  ti: 'ብዘይ ቦታ ቀጽል',
+                ),
+              ),
             ),
             const SizedBox(height: Space.s16),
             Row(
@@ -260,9 +309,11 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen> {
                 const SizedBox(width: Space.s4),
                 Flexible(
                   child: Text(
-                    tr(
-                      'MediConnect Ethiopia · Patient privacy protected',
-                      'MediConnect Ethiopia · የታካሚ ግላዊነት የተጠበቀ',
+                    s.pick(
+                      en: 'MediConnect Ethiopia · Patient privacy protected',
+                      am: 'MediConnect Ethiopia · የታካሚ ግላዊነት የተጠበቀ',
+                      om: 'MediConnect Ethiopia · Iccitiin dhukkubsataa eegamaadha',
+                      ti: 'MediConnect Ethiopia · ብሕትውና ሕሙማት ዝተሓለወ',
                     ),
                     textAlign: TextAlign.center,
                     style: t.bodySmall?.copyWith(color: c.text3),

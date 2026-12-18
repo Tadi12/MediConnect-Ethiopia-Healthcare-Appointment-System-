@@ -160,19 +160,19 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     }
   }
 
-  String _selectedPatientLabel(bool isAm) {
+  String _selectedPatientLabel(AppStrings s) {
     if (_selectedDependentId == null) {
-      return isAm ? 'ለራሴ' : 'Myself';
+      return s.t('Myself');
     }
     for (final d in _dependents) {
       if (d.dependentId == _selectedDependentId) {
         return '${d.fullName} (${d.relationshipLabel})';
       }
     }
-    return isAm ? 'ለራሴ' : 'Myself';
+    return s.t('Myself');
   }
 
-  Future<void> _openAddDependentSheet(bool isAm) async {
+  Future<void> _openAddDependentSheet(AppStrings s) async {
     if (widget.onAddDependent == null) return;
     final nameCtrl = TextEditingController();
     final dobCtrl = TextEditingController();
@@ -209,28 +209,36 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    isAm ? 'የቤተሰብ አባል ያክሉ' : 'Add family member',
+                    s.t('Add family member'),
                     style: t.titleMedium,
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: nameCtrl,
                     decoration: InputDecoration(
-                      labelText: isAm ? 'ሙሉ ስም' : 'Full name',
+                      labelText: s.t('Full name'),
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: dobCtrl,
                     decoration: InputDecoration(
-                      labelText: isAm
-                          ? 'የትውልድ ቀን (YYYY-MM-DD)'
-                          : 'Date of birth (YYYY-MM-DD)',
+                      labelText: s.pick(
+                        en: 'Date of birth (YYYY-MM-DD)',
+                        am: 'የትውልድ ቀን (YYYY-MM-DD)',
+                        om: 'Guyyaa dhalootaa (YYYY-MM-DD)',
+                        ti: 'ዕለት ልደት (YYYY-MM-DD)',
+                      ),
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   Text(
-                    isAm ? 'ዝምድና' : 'Relationship',
+                    s.pick(
+                      en: 'Relationship',
+                      am: 'ዝምድና',
+                      om: 'Firooma',
+                      ti: 'ዝምድና',
+                    ),
                     style: t.labelMedium?.copyWith(color: c.text2),
                   ),
                   const SizedBox(height: Space.s8),
@@ -319,7 +327,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(isAm ? 'አስቀምጥ' : 'Save family member'),
+                        : Text(s.t('Save family member')),
                   ),
                 ],
               ),
@@ -367,7 +375,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = settings.language == AppLanguage.am;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -380,19 +388,28 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
 
     if (_success) {
       final title = widget.isReschedule
-          ? (isAm ? 'ቀጠሮው ተቀይሯል' : 'Appointment rescheduled')
-          : (isAm ? 'ቀጠሮ ተይዟል' : 'Appointment booked');
+          ? s.t('Appointment rescheduled')
+          : s.t('Appointment booked');
       final message = widget.isReschedule
-          ? (isAm
-                ? 'አዲሱ የቀጠሮ ሰዓትዎ ተመዝግቧል። ከቀጠሮዎች ገጽ ማየት ይችላሉ።'
-                : 'Your new time is saved. You can find it in your appointments.')
+          ? s.pick(
+              en: 'Your new time is saved. You can find it in your appointments.',
+              am: 'አዲሱ የቀጠሮ ሰዓትዎ ተመዝግቧል። ከቀጠሮዎች ገጽ ማየት ይችላሉ።',
+              om: 'Yeroon haaraan keessan olkaa\'ameera. Beellamoota keessan keessatti arguu dandeessu.',
+              ti: 'ሓድሽ ሰዓት ቆጸራኹም ተዓቂቡ ኣሎ። ኣብ ቆጸራታትኩም ክትረኽብዎ ትኽእሉ።',
+            )
           : widget.facility.approvalPolicy == 'AUTO_CONFIRM'
-          ? (isAm
-                ? 'ቀጠሮዎ ተረጋግጧል። የQR ቲኬትዎ በቀጠሮዎች ገጽ ዝግጁ ነው።'
-                : 'Your appointment is confirmed. Your QR ticket is ready in Bookings.')
-          : (isAm
-                ? 'ጥያቄዎ ወደ ሐኪሙ ተልኳል። ሁኔታውን ከቀጠሮዎች ገጽ ይከታተሉ።'
-                : 'Your request was sent to the doctor. Track its status in Bookings.');
+          ? s.pick(
+              en: 'Your appointment is confirmed. Your QR ticket is ready in Bookings.',
+              am: 'ቀጠሮዎ ተረጋግጧል። የQR ቲኬትዎ በቀጠሮዎች ገጽ ዝግጁ ነው።',
+              om: 'Beellamni keessan mirkanaa\'eera. Tikkeetiin QR keessan Beellamoota keessatti qophii dha.',
+              ti: 'ቆጸራኹም ተረጋጊጹ ኣሎ። ትኬት QR ኣብ ቆጸራታት ተዳልዩ ኣሎ።',
+            )
+          : s.pick(
+              en: 'Your request was sent to the doctor. Track its status in Bookings.',
+              am: 'ጥያቄዎ ወደ ሐኪሙ ተልኳል። ሁኔታውን ከቀጠሮዎች ገጽ ይከታተሉ።',
+              om: 'Gaaffiin keessan gara doktoraa ergameera. Haala isaa Beellamoota keessatti hordofaa.',
+              ti: 'ሕቶኹም ናብ ሓኪም ተላኢኹ ኣሎ። ኩነታቱ ኣብ ቆጸራታት ተኸታተሉ።',
+            );
       return Scaffold(
         body: SafeArea(
           top: false,
@@ -400,8 +417,8 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             header: MediConnectTealHeader(
               centerTitle: true,
               title: widget.isReschedule
-                  ? (isAm ? 'ቀጠሮ ይቀይሩ' : 'Reschedule appointment')
-                  : (isAm ? 'ቀጠሮ ይያዙ' : 'Book appointment'),
+                  ? s.t('Reschedule appointment')
+                  : s.t('Book appointment'),
               onBack: () => Navigator.of(context).maybePop(),
             ),
             body: Center(
@@ -448,7 +465,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             return MediConnectTealPage(
               header: MediConnectTealHeader(
                 centerTitle: true,
-                title: isAm ? 'ሰዓት ይምረጡ' : 'Select appointment slot',
+                title: s.t('Select appointment slot'),
                 onBack: () => Navigator.of(context).maybePop(),
               ),
               body: Center(
@@ -460,7 +477,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                     _BookingStepTracker(
-                      isAm: isAm,
+                      s: s,
                       isReschedule: widget.isReschedule,
                       hasSlot: _selected != null,
                       hasReason: _reasonController.text.trim().isNotEmpty,
@@ -543,7 +560,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                     ),
                     const SizedBox(height: Space.s20),
                     Text(
-                      isAm ? 'ክፍት ሰዓታት (EAT)' : 'Available times (EAT)',
+                      s.t('Available times (EAT)'),
                       style: t.titleSmall,
                     ),
                     const SizedBox(height: Space.s12),
@@ -562,12 +579,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                               children: [
                                 StitchEmptyState(
                                   icon: Icons.event_busy_outlined,
-                                  title: isAm
-                                      ? 'ምንም ክፍት ሰዓት የለም'
-                                      : 'No slots available',
-                                  subtitle: isAm
-                                      ? 'ሌላ ቀን ይምረጡ ወይም ክፍት ሰዓት ሲኖር እንዲነገርዎት የጥበቃ ዝርዝር ውስጥ ይግቡ።'
-                                      : 'Choose another date or join the waitlist to be notified if a slot opens.',
+                                  title: s.t('No slots available'),
+                                  subtitle: s.t(
+                                    'Choose another date or join the waitlist to be notified if a slot opens.',
+                                  ),
                                 ),
                                 if (!widget.isReschedule &&
                                     widget.onJoinWaitlist != null) ...[
@@ -590,9 +605,9 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                           const SizedBox(width: Space.s8),
                                           Expanded(
                                             child: Text(
-                                              isAm
-                                                  ? 'የጥበቃ ዝርዝር ውስጥ ገብተዋል። ክፍት ሰዓት ሲገኝ እናሳውቅዎታለን።'
-                                                  : 'You are on the waitlist. We will notify you when a slot opens.',
+                                              s.t(
+                                                'You are on the waitlist. We will notify you when a slot opens.',
+                                              ),
                                               style: t.bodySmall?.copyWith(
                                                 color: c.text1,
                                               ),
@@ -617,11 +632,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                               Icons.hourglass_top_outlined,
                                               size: 20,
                                             ),
-                                      label: Text(
-                                        isAm
-                                            ? 'የጥበቃ ዝርዝር ውስጥ ይግቡ'
-                                            : 'Join Waitlist',
-                                      ),
+                                      label: Text(s.t('Join Waitlist')),
                                     ),
                                 ],
                               ],
@@ -699,12 +710,18 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           Expanded(
                             child: Text(
                               widget.facility.approvalPolicy == 'AUTO_CONFIRM'
-                                  ? (isAm
-                                        ? 'ይህ ተቋም ቀጠሮዎችን ወዲያውኑ ያረጋግጣል። ከተረጋገጠ በኋላ የQR ቲኬትዎን ያገኛሉ።'
-                                        : 'This facility confirms bookings immediately. Your QR ticket will be ready right after submitting.')
-                                  : (isAm
-                                        ? 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።'
-                                        : 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.'),
+                                  ? s.pick(
+                                      en: 'This facility confirms bookings immediately. Your QR ticket will be ready right after submitting.',
+                                      am: 'ይህ ተቋም ቀጠሮዎችን ወዲያውኑ ያረጋግጣል። ከተረጋገጠ በኋላ የQR ቲኬትዎን ያገኛሉ።',
+                                      om: 'Dhaabbanni kun beellamoota battalumatti mirkaneessa. Erga ergamee booda tikkeetiin QR keessan qophii ta\'a.',
+                                      ti: 'እዚ ትካል ቆጸራታት ብቕጽበት የረጋግጽ። ምስ ተላእከ ትኬት QR ክዳሎ እዩ።',
+                                    )
+                                  : s.pick(
+                                      en: 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.',
+                                      am: 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።',
+                                      om: 'Gaaffiin beellama keessanii gara ${widget.doctor.fullName} ergama. Hanga doktorri hayyamutti haalli jalqabaa Eegaa dha.',
+                                      ti: 'ሕቶ ቆጸራኹም ናብ ${widget.doctor.fullName} ክልኣኽ እዩ። ክሳብ ሓኪም ዘፍቅድ ኣብ ምጽባይ ይጸንሕ።',
+                                    ),
                               style: t.bodySmall?.copyWith(
                                 color: c.onPrimaryContainer,
                               ),
@@ -721,17 +738,15 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              isAm ? 'ቀጠሮው ለማን ነው?' : 'Booking for',
+                              s.t('Booking for'),
                               style: t.titleSmall,
                             ),
                           ),
                           if (widget.onAddDependent != null)
                             TextButton.icon(
-                              onPressed: () => _openAddDependentSheet(isAm),
+                              onPressed: () => _openAddDependentSheet(s),
                               icon: const Icon(Icons.person_add_outlined, size: 18),
-                              label: Text(
-                                isAm ? 'ቤተሰብ ያክሉ' : 'Add family member',
-                              ),
+                              label: Text(s.t('Add family member')),
                             ),
                         ],
                       ),
@@ -763,7 +778,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                 ),
                               ),
                               child: Text(
-                                isAm ? 'ለራሴ' : 'Myself',
+                                s.t('Myself'),
                                 style: t.bodyMedium,
                               ),
                             ),
@@ -808,7 +823,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                     if (widget.showVisitTypeSelector) ...[
                       const SizedBox(height: Space.s16),
                       Text(
-                        isAm ? 'የጉብኝት አይነት' : 'Visit type',
+                        s.t('Visit type'),
                         style: t.titleSmall,
                       ),
                       const SizedBox(height: Space.s8),
@@ -816,9 +831,9 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                         spacing: Space.s8,
                         runSpacing: Space.s8,
                         children: [
-                          for (final opt in const [
-                            ('INITIAL', 'Initial visit'),
-                            ('FOLLOW_UP', 'Follow-up'),
+                          for (final opt in [
+                            ('INITIAL', s.t('Initial visit')),
+                            ('FOLLOW_UP', s.t('Follow-up')),
                           ])
                             ChoiceChip(
                               label: Text(opt.$2),
@@ -850,9 +865,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       controller: _reasonController,
                       maxLines: 2,
                       decoration: InputDecoration(
-                        labelText: isAm
-                            ? 'የጉብኝት ምክንያት (አማራጭ)'
-                            : 'Reason for visit (optional)',
+                        labelText: s.t('Reason for visit (optional)'),
                       ),
                     ),
                     if (_selected != null) ...[
@@ -862,7 +875,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAm ? 'የቀጠሮ ማጠቃለያ' : 'Booking summary',
+                              s.t('Booking summary'),
                               style: t.titleSmall,
                             ),
                             const SizedBox(height: Space.s8),
@@ -876,7 +889,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             ),
                             const SizedBox(height: Space.s4),
                             Text(
-                              '${_selectedPatientLabel(isAm)} · ${_visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
+                              '${_selectedPatientLabel(s)} · ${_visitType == 'FOLLOW_UP' ? s.t('Follow-up') : s.t('Initial visit')} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
                               style: t.bodySmall?.copyWith(
                                 color: c.text2,
                                 fontFeatures: AppType.tabular,
@@ -922,7 +935,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(isAm ? 'ቀጠሮ ያረጋግጡ' : 'Confirm booking'),
+                    : Text(s.t('Confirm booking')),
               ),
             ],
           ),
@@ -1100,14 +1113,14 @@ class _MonthCalendarCard extends StatelessWidget {
 
 class _BookingStepTracker extends StatelessWidget {
   const _BookingStepTracker({
-    required this.isAm,
+    required this.s,
     required this.isReschedule,
     required this.hasSlot,
     required this.hasReason,
     required this.completed,
   });
 
-  final bool isAm;
+  final AppStrings s;
   final bool isReschedule;
   final bool hasSlot;
   final bool hasReason;
@@ -1120,15 +1133,15 @@ class _BookingStepTracker extends StatelessWidget {
 
     final steps = isReschedule
         ? <(String, String)>[
-            (isAm ? 'አዲስ ቀን' : 'New date', '1'),
-            (isAm ? 'አዲስ ሰዓት' : 'New time', '2'),
-            (isAm ? 'አረጋግጥ' : 'Confirm', '3'),
+            (s.t('New date'), '1'),
+            (s.t('New time'), '2'),
+            (s.t('Confirm'), '3'),
           ]
         : <(String, String)>[
-            (isAm ? 'ቀን' : 'Date', '1'),
-            (isAm ? 'ሰዓት' : 'Time slot', '2'),
-            (isAm ? 'ዝርዝር' : 'Visit details', '3'),
-            (isAm ? 'አረጋግጥ' : 'Confirm', '4'),
+            (s.t('Date'), '1'),
+            (s.t('Time slot'), '2'),
+            (s.t('Visit details'), '3'),
+            (s.t('Confirm'), '4'),
           ];
 
     final activeIndex = completed
@@ -1157,9 +1170,12 @@ class _BookingStepTracker extends StatelessWidget {
         ),
         const SizedBox(height: Space.s8),
         Text(
-          isAm
-              ? 'ደረጃ ${activeIndex + 1} ከ ${steps.length} · ${steps[activeIndex].$1}'
-              : 'Step ${activeIndex + 1} of ${steps.length} · ${steps[activeIndex].$1}',
+          s.pick(
+            en: 'Step ${activeIndex + 1} of ${steps.length} · ${steps[activeIndex].$1}',
+            am: 'ደረጃ ${activeIndex + 1} ከ ${steps.length} · ${steps[activeIndex].$1}',
+            om: 'Tarkaanfii ${activeIndex + 1} / ${steps.length} · ${steps[activeIndex].$1}',
+            ti: 'ደረጃ ${activeIndex + 1} ካብ ${steps.length} · ${steps[activeIndex].$1}',
+          ),
           style: t.labelSmall?.copyWith(color: c.text2),
         ),
         const SizedBox(height: Space.s8),

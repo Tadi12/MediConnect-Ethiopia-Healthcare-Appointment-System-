@@ -106,7 +106,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final profile = _profile;
@@ -166,11 +166,11 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: 'Profile',
+            title: s.t('Profile'),
             onBack: widget.onBack,
             trailing: StitchIconButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Edit Profile',
+              tooltip: s.t('Edit Profile'),
               onPressed: _openEditProfile,
               filledWhite: true,
               visualSize: 40,
@@ -184,9 +184,14 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
               ? Padding(
                   padding: const EdgeInsets.all(Space.s24),
                   child: StitchErrorState(
-                    title: 'Could not load profile',
+                    title: s.pick(
+                      en: 'Could not load profile',
+                      am: 'መገለጫን መጫን አልተቻለም',
+                      om: 'Profaayilii fe\'uun hin danda\'amne',
+                      ti: 'መገለጺ ምጽዓን ኣይተኻእለን',
+                    ),
                     message: _error!,
-                    retryLabel: 'Try again',
+                    retryLabel: s.t('Try again'),
                     onRetry: _load,
                   ),
                 )
@@ -271,25 +276,36 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 infoField(
-                                  'Phone',
+                                  s.t('Phone'),
                                   phone != null && phone.isNotEmpty
                                       ? phone
-                                      : 'Not provided',
+                                      : s.t('Not provided'),
                                   tabular: true,
                                 ),
                                 const Divider(height: 1),
                                 infoField(
-                                  'Email',
+                                  s.t('Email'),
                                   allowBreaks(widget.session.user.email),
                                 ),
                                 const Divider(height: 1),
                                 infoField(
-                                  'Application reference',
-                                  latest?.applicationReference ?? 'Not applied',
+                                  s.pick(
+                                    en: 'Application reference',
+                                    am: 'የማመልከቻ ማጣቀሻ',
+                                    om: 'Wabii iyyannoo',
+                                    ti: 'መወከሲ መመልከቻ',
+                                  ),
+                                  latest?.applicationReference ??
+                                      s.pick(
+                                        en: 'Not applied',
+                                        am: 'አላመለከቱም',
+                                        om: 'Hin iyyatamne',
+                                        ti: 'ኣይተመልከተን',
+                                      ),
                                   tabular: true,
                                 ),
                                 const Divider(height: 1),
-                                infoField('Language', languageLabel),
+                                infoField(s.t('Language'), languageLabel),
                                 const Divider(height: 1),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -301,7 +317,12 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Application status',
+                                        s.pick(
+                                          en: 'Application status',
+                                          am: 'የማመልከቻ ሁኔታ',
+                                          om: 'Haala iyyannoo',
+                                          ti: 'ኩነታት መመልከቻ',
+                                        ),
                                         style: t.bodySmall?.copyWith(
                                           color: c.text3,
                                         ),
@@ -309,7 +330,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                                       const SizedBox(height: Space.s8),
                                       ApplierStatusChip(
                                         status: latest?.status,
-                                        isAm: isAm,
+                                        lang: s.lang,
                                       ),
                                     ],
                                   ),
@@ -334,9 +355,9 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                                     size: 20,
                                     color: c.brand,
                                   ),
-                                  title: const Text('Settings'),
-                                  subtitle: const Text(
-                                    'Calendar, language, theme, and accessibility',
+                                  title: Text(s.t('Settings')),
+                                  subtitle: Text(
+                                    s.t('Calendar, language, theme, and accessibility'),
                                   ),
                                   trailing: const Icon(
                                     Icons.chevron_right_outlined,
@@ -354,7 +375,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                                     size: 20,
                                     color: c.brand,
                                   ),
-                                  title: const Text('Change password'),
+                                  title: Text(s.t('Change password')),
                                   trailing: const Icon(
                                     Icons.chevron_right_outlined,
                                   ),
@@ -380,7 +401,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                               const AuthLogoutRequested(),
                             ),
                             icon: const Icon(Icons.logout_outlined, size: 20),
-                            label: const Text('Sign out'),
+                            label: Text(s.t('Sign out')),
                           ),
                         ],
                       ),

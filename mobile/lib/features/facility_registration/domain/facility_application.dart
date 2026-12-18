@@ -1,3 +1,5 @@
+import '../../../core/l10n/app_strings.dart';
+
 enum FacilityApplicationStatus {
   draft,
   submitted,
@@ -42,23 +44,53 @@ String facilityApplicationStatusToJson(FacilityApplicationStatus status) {
   }
 }
 
+AppStrings _toAppStrings(Object langOrBool) {
+  if (langOrBool is AppStrings) return langOrBool;
+  if (langOrBool is AppLanguage) return AppStrings(langOrBool);
+  if (langOrBool is bool) {
+    return AppStrings(langOrBool ? AppLanguage.am : AppLanguage.en);
+  }
+  return AppStrings(AppLanguage.en);
+}
+
 String facilityApplicationStatusLabel(
   FacilityApplicationStatus status,
-  bool isAm,
+  Object langOrBool,
 ) {
+  final s = _toAppStrings(langOrBool);
   switch (status) {
     case FacilityApplicationStatus.draft:
-      return isAm ? 'ረቂቅ' : 'Draft';
+      return s.pick(en: 'Draft', am: 'ረቂቅ', om: 'Wixinee', ti: 'ረቂቕ');
     case FacilityApplicationStatus.submitted:
-      return isAm ? 'ገብቷል' : 'Submitted';
+      return s.pick(en: 'Submitted', am: 'ገብቷል', om: 'Galmeeffameera', ti: 'ተላኢኹ');
     case FacilityApplicationStatus.underReview:
-      return isAm ? 'በግምገማ ላይ' : 'Under review';
+      return s.pick(
+        en: 'Under review',
+        am: 'በግምገማ ላይ',
+        om: 'Gamaaggama irra jira',
+        ti: 'ኣብ ግምገማ',
+      );
     case FacilityApplicationStatus.additionalInfoRequired:
-      return isAm ? 'ተጨማሪ መረጃ ያስፈልጋል' : 'Additional information required';
+      return s.pick(
+        en: 'Additional information required',
+        am: 'ተጨማሪ መረጃ ያስፈልጋል',
+        om: 'Odeeffannoon dabalataa barbaachisa',
+        ti: 'ተወሳኺ ሓበሬታ የድሊ',
+      );
     case FacilityApplicationStatus.approved:
-      return isAm ? 'ጸድቋል' : 'Approved';
+      return s.pick(
+        en: 'Approved',
+        am: 'ጸድቋል',
+        om: 'Mirkanaa\'eera',
+        ti: 'ጸዲቑ',
+      );
     case FacilityApplicationStatus.rejected:
-      return isAm ? 'ውድቅ ተደርጓል' : 'Rejected';
+      return s.pick(
+        en: 'Rejected',
+        am: 'ውድቅ ተደርጓል',
+        om: 'Kufameera',
+        ti: 'ተነጺጉ',
+      );
   }
 }
 
@@ -96,16 +128,37 @@ String facilityDocumentTypeToJson(FacilityDocumentType type) {
   }
 }
 
-String facilityDocumentTypeLabel(FacilityDocumentType type, bool isAm) {
+String facilityDocumentTypeLabel(FacilityDocumentType type, Object langOrBool) {
+  final s = _toAppStrings(langOrBool);
   switch (type) {
     case FacilityDocumentType.operatingLicense:
-      return isAm ? 'የአሠራር ፈቃድ' : 'Operating license';
+      return s.pick(
+        en: 'Operating license',
+        am: 'የአሠራር ፈቃድ',
+        om: 'Hayyama hojii',
+        ti: 'ፍቓድ ስራሕ',
+      );
     case FacilityDocumentType.registrationCertificate:
-      return isAm ? 'የምዝገባ ሰርተፊኬት' : 'Registration certificate';
+      return s.pick(
+        en: 'Registration certificate',
+        am: 'የምዝገባ ሰርተፊኬት',
+        om: 'Waraqaa ragaa galmee',
+        ti: 'ምስክር ወረቐት ምዝገባ',
+      );
     case FacilityDocumentType.authorizationLetter:
-      return isAm ? 'የሥልጣን ደብዳቤ' : 'Authorization letter';
+      return s.pick(
+        en: 'Authorization letter',
+        am: 'የሥልጣን ደብዳቤ',
+        om: 'Xalayaa aangoo',
+        ti: 'ደብዳቤ ስልጣን',
+      );
     case FacilityDocumentType.other:
-      return isAm ? 'ሌላ ሰነድ' : 'Other document';
+      return s.pick(
+        en: 'Other document',
+        am: 'ሌላ ሰነድ',
+        om: 'Sanada biraa',
+        ti: 'ካልእ ሰነድ',
+      );
   }
 }
 
@@ -150,19 +203,45 @@ String documentVerificationStatusToJson(DocumentVerificationStatus status) {
 
 String documentVerificationStatusLabel(
   DocumentVerificationStatus status,
-  bool isAm,
+  Object langOrBool,
 ) {
+  final s = _toAppStrings(langOrBool);
   switch (status) {
     case DocumentVerificationStatus.pending:
-      return isAm ? 'በግምገማ በመጠባበቅ ላይ' : 'Pending verification';
+      return s.pick(
+        en: 'Pending verification',
+        am: 'በግምገማ በመጠባበቅ ላይ',
+        om: 'Mirkaneessa eegaa jira',
+        ti: 'ምርግጋጽ ይጽበ ኣሎ',
+      );
     case DocumentVerificationStatus.verified:
-      return isAm ? 'ተረጋግጧል' : 'Verified';
+      return s.pick(
+        en: 'Verified',
+        am: 'ተረጋግጧል',
+        om: 'Mirkanaa\'eera',
+        ti: 'ተረጋጊጹ',
+      );
     case DocumentVerificationStatus.invalid:
-      return isAm ? 'ልክ ያልሆነ' : 'Invalid';
+      return s.pick(
+        en: 'Invalid',
+        am: 'ልክ ያልሆነ',
+        om: 'Sirrii miti',
+        ti: 'ዘይቅኑዕ',
+      );
     case DocumentVerificationStatus.expired:
-      return isAm ? 'ጊዜው አልፏል' : 'Expired';
+      return s.pick(
+        en: 'Expired',
+        am: 'ጊዜው አልፏል',
+        om: 'Yeroon isaa darbeera',
+        ti: 'ግዜኡ ሓሊፉ',
+      );
     case DocumentVerificationStatus.infoRequired:
-      return isAm ? 'መረጃ ያስፈልጋል' : 'Information required';
+      return s.pick(
+        en: 'Information required',
+        am: 'መረጃ ያስፈልጋል',
+        om: 'Odeeffannoon barbaachisa',
+        ti: 'ሓበሬታ የድሊ',
+      );
   }
 }
 

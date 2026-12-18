@@ -98,8 +98,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAm =
-        context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
@@ -109,7 +108,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: isAm ? 'የማማከር ክፍያ' : 'Consultation deposit',
+            title: s.pick(
+              en: 'Consultation deposit',
+              am: 'የማማከር ክፍያ',
+              om: 'Kaffaltii marii duraa',
+              ti: 'መቐደም ክፍሊት ምኽሪ',
+            ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
           body: Center(
@@ -130,7 +134,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isAm ? 'የክፍያ መጠን' : 'Deposit amount',
+                    s.pick(
+                      en: 'Deposit amount',
+                      am: 'የክፍያ መጠን',
+                      om: 'Hamma kaffaltii',
+                      ti: 'መጠን ክፍሊት',
+                    ),
                     style: t.bodyMedium?.copyWith(color: c.text2),
                   ),
                   const SizedBox(height: Space.s4),
@@ -144,15 +153,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       widget.referenceCode!.isNotEmpty) ...[
                     const SizedBox(height: Space.s8),
                     Text(
-                      '${isAm ? 'የማጣቀሻ ቁጥር' : 'Reference'}: ${widget.referenceCode}',
+                      '${s.t('Reference')}: ${widget.referenceCode}',
                       style: t.bodyMedium?.copyWith(color: c.text2),
                     ),
                   ],
                   const SizedBox(height: Space.s12),
                   Text(
-                    isAm
-                        ? 'ይህን የቅድመ ክፍያ ይክፈሉ። ክፍያው ከደረሰ በኋላ ዶክተሩ ቀጠሮዎን ማረጋገጥ ይችላሉ።'
-                        : 'Pay this deposit to hold your appointment request. The doctor can confirm it once payment is received.',
+                    s.pick(
+                      en: 'Pay this deposit to hold your appointment request. The doctor can confirm it once payment is received.',
+                      am: 'ይህን የቅድመ ክፍያ ይክፈሉ። ክፍያው ከደረሰ በኋላ ዶክተሩ ቀጠሮዎን ማረጋገጥ ይችላሉ።',
+                      om: 'Gaaffii beellama keessan qabachuuf kaffaltii duraa kana kaffalaa. Erga kaffaltiin gahee booda doktorri mirkaneessuu danda\'a.',
+                      ti: 'ሕቶ ቆጸራኹም ንምሓዝ ነዚ መቐደም ክፍሊት ክፈሉ። ክፍሊት ምስ በጽሐ ሓኪም ከረጋግጾ ይኽእል እዩ።',
+                    ),
                     style: t.bodyMedium?.copyWith(color: c.text2),
                   ),
                 ],
@@ -163,19 +175,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
               _StatusLine(
                 icon: Icons.check_circle_outlined,
                 color: c.success,
-                title: isAm ? 'ክፍያው ተቀብሧል' : 'Payment received',
-                message: isAm
-                    ? 'ዶክተሩ አሁን ቀጠሮዎን ማረጋገጥ ይችላሉ።'
-                    : 'The doctor can now confirm your appointment.',
+                title: s.pick(
+                  en: 'Payment received',
+                  am: 'ክፍያው ተቀብሧል',
+                  om: 'Kaffaltiin fudhatameera',
+                  ti: 'ክፍሊት ተቐቢሉ ኣሎ',
+                ),
+                message: s.pick(
+                  en: 'The doctor can now confirm your appointment.',
+                  am: 'ዶክተሩ አሁን ቀጠሮዎን ማረጋገጥ ይችላሉ።',
+                  om: 'Doktorri amma beellama keessan mirkaneessuu danda\'a.',
+                  ti: 'ሓኪም ሕጂ ቆጸራኹም ከረጋግጾ ይኽእል እዩ።',
+                ),
               ),
               const SizedBox(height: Space.s16),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(isAm ? 'እሺ' : 'Done'),
+                child: Text(s.t('Done')),
               ),
             ] else ...[
               Text(
-                isAm ? 'የክፍያ መንገድን ይምረጡ' : 'Choose a payment method',
+                s.pick(
+                  en: 'Choose a payment method',
+                  am: 'የክፍያ መንገድን ይምረጡ',
+                  om: 'Mala kaffaltii filadhaa',
+                  ti: 'መንገዲ ክፍሊት ምረጹ',
+                ),
                 style: t.titleSmall,
               ),
               const SizedBox(height: Space.s12),
@@ -203,9 +228,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     const SizedBox(width: Space.s8),
                     Expanded(
                       child: Text(
-                        isAm
-                            ? 'ክፍያውን መጀመር አልተቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።'
-                            : _error!,
+                        s.lang == AppLanguage.en
+                            ? _error!
+                            : s.pick(
+                                en: _error!,
+                                am: 'ክፍያውን መጀመር አልተቻለም። ግንኙነቱን ያረጋግጡ እና እንደገና ይሞክሩ።',
+                                om: 'Kaffaltii jalqabuun hin danda\'amne. Walqunnamtii mirkaneeffadhaatii irra deebi\'aa yaalaa.',
+                                ti: 'ክፍሊት ምጅማር ኣይተኻእለን። ምትእስሳር ኣረጋጊጽኩም ደጊምኩም ፈትኑ።',
+                              ),
                         style: t.bodySmall?.copyWith(color: c.danger),
                       ),
                     ),
@@ -221,19 +251,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(isAm ? 'ክፍያ ይክፈሉ' : 'Pay deposit'),
+                    : Text(
+                        s.pick(
+                          en: 'Pay deposit',
+                          am: 'ክፍያ ይክፈሉ',
+                          om: 'Kaffaltii kaffalaa',
+                          ti: 'መቐደም ክፈሉ',
+                        ),
+                      ),
               ),
               if (_checkoutOpened) ...[
                 const SizedBox(height: Space.s12),
                 Text(
-                  isAm ? 'በአቅራቢው መተግበሪያ ወይም አሳሽ ውስጥ ክፍያውን ያጠናቅቁ እና ወደዚህ ይመልሱ።' : 'Complete the payment in the provider app or browser, then return here.',
+                  s.pick(
+                    en: 'Complete the payment in the provider app or browser, then return here.',
+                    am: 'በአቅራቢው መተግበሪያ ወይም አሳሽ ውስጥ ክፍያውን ያጠናቅቁ እና ወደዚህ ይመልሱ።',
+                    om: 'Appii ykn biraawuzarii dhiyeessaa keessatti kaffaltii xumuraatii asitti deebi\'aa.',
+                    ti: 'ኣብ መተግበሪ ወይ መርበብ ወሃቢ ክፍሊት ዛዚምኩም ናብዚ ተመለሱ።',
+                  ),
                   style: t.bodySmall?.copyWith(color: c.text2),
                 ),
                 const SizedBox(height: Space.s12),
                 OutlinedButton(
                   onPressed: _busy ? null : _checkStatus,
                   child: Text(
-                    isAm ? 'የክፍያ ሁኔታን ይመልከቱ' : 'Check payment status',
+                    s.pick(
+                      en: 'Check payment status',
+                      am: 'የክፍያ ሁኔታን ይመልከቱ',
+                      om: 'Haala kaffaltii ilaali',
+                      ti: 'ኩነታት ክፍሊት ርኣዩ',
+                    ),
                   ),
                 ),
               ],

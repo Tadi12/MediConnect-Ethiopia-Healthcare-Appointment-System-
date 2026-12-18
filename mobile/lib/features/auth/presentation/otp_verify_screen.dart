@@ -223,9 +223,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                             const SizedBox(height: Space.s8),
                             Text(
                               allowBreaks(
-                                s.isAm
-                                    ? 'ወደ ${widget.email} የተላከውን ባለ 6-አሃዝ ኮድ ያስገቡ።'
-                                    : 'Enter the 6-digit verification code sent via Email to ${widget.email}.',
+                                s.pick(
+                                  en: 'Enter the 6-digit verification code sent via Email to ${widget.email}.',
+                                  am: 'ወደ ${widget.email} የተላከውን ባለ 6-አሃዝ ኮድ ያስገቡ።',
+                                  om: 'Koodii mirkaneessaa dijiitii 6 gara ${widget.email} ergame galchaa.',
+                                  ti: 'ናብ ${widget.email} ዝተላእከ 6-ዲጂት ናይ መረጋገጺ ኮድ ኣእትዉ።',
+                                ),
                               ),
                               style: t.bodyMedium?.copyWith(color: c.text2),
                               textAlign: TextAlign.center,
@@ -254,9 +257,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Text(
-                                    s.isAm
-                                        ? 'ባለ 6-አሃዝ የማረጋገጫ ኮድ'
-                                        : '6-digit verification code',
+                                    s.otpCodeLabel,
                                     style: t.labelMedium,
                                   ),
                                   const SizedBox(height: Space.s12),
@@ -414,9 +415,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                             const SizedBox(width: Space.s8),
                                             Flexible(
                                               child: Text(
-                                                s.isAm
-                                                    ? 'ጊዜው ያልቃል ${_formatCountdown(_secondsRemaining)}'
-                                                    : 'Expires in ${_formatCountdown(_secondsRemaining)}',
+                                                s.pick(
+                                                  en: 'Expires in ${_formatCountdown(_secondsRemaining)}',
+                                                  am: 'ጊዜው ያልቃል ${_formatCountdown(_secondsRemaining)}',
+                                                  om: 'Yeroon isaa ni xumurama ${_formatCountdown(_secondsRemaining)}',
+                                                  ti: 'ግዜኡ የብቅዕ ${_formatCountdown(_secondsRemaining)}',
+                                                ),
                                                 style: t.bodySmall?.copyWith(
                                                   color: c.text2,
                                                   fontFeatures: AppType.tabular,

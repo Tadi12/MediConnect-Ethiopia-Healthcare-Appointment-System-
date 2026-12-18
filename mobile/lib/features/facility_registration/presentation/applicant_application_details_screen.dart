@@ -89,9 +89,9 @@ class _ApplicantApplicationDetailsScreenState
     }
   }
 
-  bool _isAm() {
+  AppStrings _strings() {
     final settings = context.read<AppSettingsCubit>().state;
-    return AppStrings(settings.language).isAm;
+    return AppStrings(settings.language);
   }
 
   Future<void> _openForm() async {
@@ -125,9 +125,12 @@ class _ApplicantApplicationDetailsScreenState
       });
       showFacilityApplicationMessage(
         context,
-        _isAm()
-            ? 'ማመልከቻው ${updated.applicationReference} ገብቷል'
-            : 'Application ${updated.applicationReference} submitted.',
+        _strings().pick(
+          en: 'Application ${updated.applicationReference} submitted.',
+          am: 'ማመልከቻው ${updated.applicationReference} ገብቷል',
+          om: 'Iyyannoon ${updated.applicationReference} galmeeffameera.',
+          ti: 'መመልከቻ ${updated.applicationReference} ተላኢኹ።',
+        ),
       );
     } catch (e) {
       if (mounted) setState(() => _busy = false);
@@ -138,7 +141,7 @@ class _ApplicantApplicationDetailsScreenState
   }
 
   Future<void> _pickAndUpload(FacilityDocumentType type) async {
-    final isAm = _isAm();
+    final s = _strings();
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
@@ -152,16 +155,24 @@ class _ApplicantApplicationDetailsScreenState
     if (bytes == null || mime == null) {
       showFacilityApplicationMessage(
         context,
-        isAm
-            ? 'PDF ወይም ምስል (JPG፣ PNG፣ WebP) ይምረጡ።'
-            : 'Please choose a PDF or image (JPG, PNG, WebP).',
+        s.pick(
+          en: 'Please choose a PDF or image (JPG, PNG, WebP).',
+          am: 'PDF ወይም ምስል (JPG፣ PNG፣ WebP) ይምረጡ።',
+          om: 'Maaloo PDF ykn suuraa (JPG, PNG, WebP) filadhaa.',
+          ti: 'በጃኹም PDF ወይ ስእሊ (JPG, PNG, WebP) ምረጹ።',
+        ),
       );
       return;
     }
     if (bytes.length > 8 * 1024 * 1024) {
       showFacilityApplicationMessage(
         context,
-        isAm ? 'ሰነዱ ከ8 MB መብጠት የለበትም።' : 'Document must be 8 MB or smaller.',
+        s.pick(
+          en: 'Document must be 8 MB or smaller.',
+          am: 'ሰነዱ ከ8 MB መብጠት የለበትም።',
+          om: 'Sanadni 8 MB ykn isaa gadi ta\'uu qaba.',
+          ti: 'ሰነድ 8 MB ወይ ካብኡ ዝንእስ ክኸውን ኣለዎ።',
+        ),
       );
       return;
     }
@@ -180,7 +191,12 @@ class _ApplicantApplicationDetailsScreenState
       if (mounted) {
         showFacilityApplicationMessage(
           context,
-          isAm ? 'ሰነዱ ተጭኗል' : 'Document uploaded.',
+          s.pick(
+            en: 'Document uploaded.',
+            am: 'ሰነዱ ተጭኗል',
+            om: 'Sanadni olkaa\'ameera.',
+            ti: 'ሰነድ ተጻዒኑ።',
+          ),
         );
       }
     } catch (e) {
@@ -193,7 +209,7 @@ class _ApplicantApplicationDetailsScreenState
   }
 
   Future<void> _previewDocument(FacilityApplicationDocument document) async {
-    final isAm = _isAm();
+    final s = _strings();
     setState(() => _busy = true);
     try {
       final bytes = await widget.gateway.downloadDocument(
@@ -210,14 +226,14 @@ class _ApplicantApplicationDetailsScreenState
             child: document.mimeType.startsWith('image/')
                 ? Image.memory(bytes)
                 : Text(
-                    '${facilityDocumentTypeLabel(document.documentType, isAm)} · ${facilityDocumentSizeLabel(document.fileSize)}',
+                    '${facilityDocumentTypeLabel(document.documentType, s)} · ${facilityDocumentSizeLabel(document.fileSize)}',
                     style: Theme.of(dialogContext).textTheme.bodyMedium,
                   ),
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(isAm ? 'እሺ' : 'OK'),
+              child: Text(s.t('OK')),
             ),
           ],
         ),
@@ -231,7 +247,7 @@ class _ApplicantApplicationDetailsScreenState
     }
   }
 
-  Widget _kv(String label, String? value, bool isAm) {
+  Widget _kv(String label, String? value) {
     if (value == null || value.trim().isEmpty) return const SizedBox.shrink();
     return FacilityApplicationKeyValueRow(label: label, value: value);
   }
@@ -239,7 +255,7 @@ class _ApplicantApplicationDetailsScreenState
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final app = _application;
@@ -250,9 +266,14 @@ class _ApplicantApplicationDetailsScreenState
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: isAm ? 'የማመልከቻ ዝርዝር' : 'Application details',
+            title: s.pick(
+              en: 'Application details',
+              am: 'የማመልከቻ ዝርዝር',
+              om: 'Bal\'ina iyyannoo',
+              ti: 'ዝርዝር መመልከቻ',
+            ),
             onBack: () => Navigator.of(context).pop(_changed),
-            backTooltip: isAm ? 'ተመለስ' : 'Back',
+            backTooltip: s.t('Back'),
           ),
           body: _loading
               ? const DetailSectionsSkeleton(sectionCount: 3)
@@ -260,11 +281,14 @@ class _ApplicantApplicationDetailsScreenState
               ? Padding(
                   padding: const EdgeInsets.all(Space.s24),
                   child: StitchErrorState(
-                    title: isAm
-                        ? 'ማመልከቻውን መጫን አልተቻለም'
-                        : 'Could not load the application',
+                    title: s.pick(
+                      en: 'Could not load the application',
+                      am: 'ማመልከቻውን መጫን አልተቻለም',
+                      om: 'Iyyannoo fe\'uun hin danda\'amne',
+                      ti: 'መመልከቻ ምጽዓን ኣይተኻእለን',
+                    ),
                     message: _error ?? '',
-                    retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                    retryLabel: s.t('Try again'),
                     onRetry: _load,
                   ),
                 )
@@ -291,7 +315,7 @@ class _ApplicantApplicationDetailsScreenState
                     children: [
                       FacilityApplicationStatusText(
                         status: app.status,
-                        isAm: isAm,
+                        lang: s.lang,
                       ),
                       const SizedBox(height: Space.s2),
                       Text(
@@ -310,9 +334,12 @@ class _ApplicantApplicationDetailsScreenState
                       app.infoRequestMessage != null) ...[
                     const SizedBox(height: Space.s16),
                     FacilityApplicationSection(
-                      title: isAm
-                          ? 'ተጨማሪ መረጃ ያስፈልጋል'
-                          : 'Additional information required',
+                      title: s.pick(
+                        en: 'Additional information required',
+                        am: 'ተጨማሪ መረጃ ያስፈልጋል',
+                        om: 'Odeeffannoon dabalataa barbaachisa',
+                        ti: 'ተወሳኺ ሓበሬታ የድሊ',
+                      ),
                       child: Text(
                         app.infoRequestMessage!,
                         style: t.bodyMedium?.copyWith(color: c.text1),
@@ -323,7 +350,12 @@ class _ApplicantApplicationDetailsScreenState
                       app.rejectionReason != null) ...[
                     const SizedBox(height: Space.s16),
                     FacilityApplicationSection(
-                      title: isAm ? 'የውድቅ ምክንያት' : 'Rejection reason',
+                      title: s.pick(
+                        en: 'Rejection reason',
+                        am: 'የውድቅ ምክንያት',
+                        om: 'Sababa kufaatii',
+                        ti: 'ምኽንያት ምንጻግ',
+                      ),
                       child: Text(
                         app.rejectionReason!,
                         style: t.bodyMedium?.copyWith(color: c.text1),
@@ -332,160 +364,138 @@ class _ApplicantApplicationDetailsScreenState
                   ],
                   const SizedBox(height: Space.s16),
                   FacilityApplicationSection(
-                    title: isAm ? 'የተቋም መረጃ' : 'Facility information',
+                    title: s.pick(
+                      en: 'Facility information',
+                      am: 'የተቋም መረጃ',
+                      om: 'Odeeffannoo dhaabbataa',
+                      ti: 'ሓበሬታ ትካል',
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _kv(
-                          isAm ? 'አይነት' : 'Facility type',
+                          s.pick(en: 'Facility type', am: 'አይነት', om: 'Gosa', ti: 'ዓይነት'),
                           app.facilityType,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'መግለጫ' : 'Description',
+                          s.pick(en: 'Description', am: 'መግለጫ', om: 'Ibsa', ti: 'መግለጺ'),
                           app.description,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'የምዝገባ ቁጥር' : 'Registration number',
+                          s.pick(en: 'Registration number', am: 'የምዝገባ ቁጥር', om: 'Lakkoofsa galmee', ti: 'ቁጽሪ ምዝገባ'),
                           app.registrationNumber,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'የአሠራር ፈቃድ ቁጥር' : 'License number',
+                          s.pick(en: 'License number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'Lakkoofsa hayyamaa', ti: 'ቁጽሪ ፍቓድ'),
                           app.licenseNumber,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'ፈቃድ አውጪ' : 'License issuing authority',
+                          s.pick(en: 'License issuing authority', am: 'ፈቃድ አውጪ', om: 'Qaama hayyama kenne', ti: 'ፍቓድ ዝሃበ ኣካል'),
                           app.licenseIssuingAuthority,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'ዓመት' : 'Year established',
+                          s.pick(en: 'Year established', am: 'ዓመት', om: 'Bara hundeeffame', ti: 'ዝተመስረተሉ ዓመት'),
                           app.yearEstablished?.toString(),
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'ኢሜይል' : 'Official email',
+                          s.pick(en: 'Official email', am: 'ኢሜይል', om: 'Imeelii waajjiraa', ti: 'ወግዓዊ ኢመይል'),
                           app.officialEmail,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'ስልክ' : 'Official phone',
+                          s.pick(en: 'Official phone', am: 'ስልክ', om: 'Bilbila waajjiraa', ti: 'ወግዓዊ ስልኪ'),
                           app.officialPhone,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'አማራጭ ስልክ' : 'Alternative phone',
+                          s.pick(en: 'Alternative phone', am: 'አማራጭ ስልክ', om: 'Bilbila biraa', ti: 'ተወሳኺ ስልኪ'),
                           app.alternatePhone,
-                          isAm,
                         ),
-                        _kv(isAm ? 'ድረ-ገጽ' : 'Website', app.website, isAm),
+                        _kv(
+                          s.pick(en: 'Website', am: 'ድረ-ገጽ', om: 'Weebsaayitii', ti: 'መርበብ ሓበሬታ'),
+                          app.website,
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   FacilityApplicationSection(
-                    title: isAm ? 'ቦታ' : 'Location',
+                    title: s.pick(en: 'Location', am: 'ቦታ', om: 'Bakka', ti: 'ቦታ'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _kv(isAm ? 'ክልል' : 'Region', app.region, isAm),
-                        _kv(isAm ? 'ዞን' : 'Zone', app.zone, isAm),
-                        _kv(isAm ? 'ከተማ' : 'City', app.city, isAm),
-                        _kv(isAm ? 'ክፍለ ከተማ' : 'Sub-city', app.subCity, isAm),
+                        _kv(s.pick(en: 'Region', am: 'ክልል', om: 'Naannoo', ti: 'ክልል'), app.region),
+                        _kv(s.pick(en: 'Zone', am: 'ዞን', om: 'Godina', ti: 'ዞባ'), app.zone),
+                        _kv(s.pick(en: 'City', am: 'ከተማ', om: 'Magaalaa', ti: 'ከተማ'), app.city),
+                        _kv(s.pick(en: 'Sub-city', am: 'ክፍለ ከተማ', om: 'Kutaa magaalaa', ti: 'ክፍለ ከተማ'), app.subCity),
                         _kv(
-                          isAm ? 'አድራሻ' : 'Street address',
+                          s.pick(en: 'Street address', am: 'አድራሻ', om: 'Teessoo daandii', ti: 'ኣድራሻ'),
                           app.streetAddress,
-                          isAm,
                         ),
                         _kv(
                           'GPS',
                           app.latitude == null
                               ? null
                               : '${app.latitude}, ${app.longitude}',
-                          isAm,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   FacilityApplicationSection(
-                    title: isAm ? 'አገልግሎቶች' : 'Healthcare services',
+                    title: s.pick(en: 'Healthcare services', am: 'አገልግሎቶች', om: 'Tajaajiloota fayyaa', ti: 'ኣገልግሎታት ጥዕና'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _kv(isAm ? 'አገልግሎቶች' : 'Services', app.services, isAm),
+                        _kv(s.pick(en: 'Services', am: 'አገልግሎቶች', om: 'Tajaajiloota', ti: 'ኣገልግሎታት'), app.services),
                         _kv(
-                          isAm ? 'ልዩ ሙያዎች' : 'Specialties',
+                          s.pick(en: 'Specialties', am: 'ልዩ ሙያዎች', om: 'Ogummaa addaa', ti: 'ፍሉያት ክእለታት'),
                           app.specialties,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'ክፍሎች' : 'Departments',
+                          s.pick(en: 'Departments', am: 'ክፍሎች', om: 'Kutaalee', ti: 'ክፍልታት'),
                           app.departments,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'የአሠራር ሰዓታት' : 'Operating hours',
+                          s.pick(en: 'Operating hours', am: 'የአሠራር ሰዓታት', om: 'Sa\'aatii hojii', ti: 'ሰዓታት ስራሕ'),
                           app.operatingHours,
-                          isAm,
                         ),
                         _kv(
-                          isAm ? 'የድንገተኛ አገልግሎት' : 'Emergency services',
-                          app.emergencyServices
-                              ? (isAm ? 'አዎ' : 'Yes')
-                              : (isAm ? 'አይደለም' : 'No'),
-                          isAm,
+                          s.pick(en: 'Emergency services', am: 'የድንገተኛ አገልግሎት', om: 'Tajaajila hatattamaa', ti: 'ህጹጽ ረድኤት'),
+                          app.emergencyServices ? s.t('Yes') : s.t('No'),
                         ),
                         _kv(
-                          isAm ? 'ቀጠሮ' : 'Appointments',
-                          app.appointmentAvailability
-                              ? (isAm ? 'አዎ' : 'Yes')
-                              : (isAm ? 'አይደለም' : 'No'),
-                          isAm,
+                          s.pick(en: 'Appointments', am: 'ቀጠሮ', om: 'Beellamoota', ti: 'ቆጸራታት'),
+                          app.appointmentAvailability ? s.t('Yes') : s.t('No'),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   FacilityApplicationSection(
-                    title: isAm ? 'ተወካይ' : 'Authorized representative',
+                    title: s.pick(en: 'Authorized representative', am: 'ተወካይ', om: 'Bakka bu\'aa hayyamame', ti: 'ዝተፈቕደ ወኪል'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        _kv(s.t('Full name'), app.representativeFullName),
                         _kv(
-                          isAm ? 'ስም' : 'Full name',
-                          app.representativeFullName,
-                          isAm,
-                        ),
-                        _kv(
-                          isAm ? 'ማዕረግ' : 'Job title',
+                          s.pick(en: 'Job title', am: 'ማዕረግ', om: 'Gahee hojii', ti: 'መዓርግ ስራሕ'),
                           app.representativeTitle,
-                          isAm,
                         ),
-                        _kv(
-                          isAm ? 'ስልክ' : 'Phone',
-                          app.representativePhone,
-                          isAm,
-                        ),
-                        _kv(
-                          isAm ? 'ኢሜይል' : 'Email',
-                          app.representativeEmail,
-                          isAm,
-                        ),
+                        _kv(s.t('Phone'), app.representativePhone),
+                        _kv(s.t('Email'), app.representativeEmail),
                       ],
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   FacilityApplicationSection(
-                    title: isAm ? 'ሰነዶች' : 'Supporting documents',
+                    title: s.pick(en: 'Supporting documents', am: 'ሰነዶች', om: 'Sanadoota deeggarsaa', ti: 'ደገፍቲ ሰነዳት'),
                     child: _documents.isEmpty
                         ? Text(
-                            isAm
-                                ? 'ሰነዶች አልተጫኑም።'
-                                : 'No documents uploaded yet.',
+                            s.pick(
+                              en: 'No documents uploaded yet.',
+                              am: 'ሰነዶች አልተጫኑም።',
+                              om: 'Hanga ammaatti sanadni olkaa\'ame hin jiru.',
+                              ti: 'ክሳብ ሕጂ ሰነድ ኣይተጻዕነን።',
+                            ),
                             style: t.bodySmall?.copyWith(color: c.text2),
                           )
                         : Column(
@@ -508,7 +518,7 @@ class _ApplicantApplicationDetailsScreenState
                                           Text(
                                             facilityDocumentTypeLabel(
                                               document.documentType,
-                                              isAm,
+                                              s,
                                             ),
                                             style: t.bodySmall?.copyWith(
                                               color: c.text2,
@@ -517,7 +527,7 @@ class _ApplicantApplicationDetailsScreenState
                                           const SizedBox(height: Space.s2),
                                           FacilityDocumentStatusText(
                                             status: document.verificationStatus,
-                                            isAm: isAm,
+                                            lang: s.lang,
                                           ),
                                           if (document.verificationNotes !=
                                               null) ...[
@@ -533,7 +543,12 @@ class _ApplicantApplicationDetailsScreenState
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: isAm ? 'ይመልከቱ' : 'View document',
+                                      tooltip: s.pick(
+                                        en: 'View document',
+                                        am: 'ይመልከቱ',
+                                        om: 'Sanada ilaali',
+                                        ti: 'ሰነድ ርኣዩ',
+                                      ),
                                       onPressed: _busy
                                           ? null
                                           : () => _previewDocument(document),
@@ -543,9 +558,12 @@ class _ApplicantApplicationDetailsScreenState
                                     ),
                                     if (app.isEditable)
                                       IconButton(
-                                        tooltip: isAm
-                                            ? 'ይቀይሩ'
-                                            : 'Replace document',
+                                        tooltip: s.pick(
+                                          en: 'Replace document',
+                                          am: 'ይቀይሩ',
+                                          om: 'Sanada jijjiiri',
+                                          ti: 'ሰነድ ቀይር',
+                                        ),
                                         onPressed: _busy
                                             ? null
                                             : () => _pickAndUpload(
@@ -577,13 +595,13 @@ class _ApplicantApplicationDetailsScreenState
                   Space.s16,
                   Space.s16,
                 ),
-                child: _actions(app, isAm),
+                child: _actions(app, s),
               ),
             ),
     );
   }
 
-  Widget _actions(FacilityApplication app, bool isAm) {
+  Widget _actions(FacilityApplication app, AppStrings s) {
     switch (app.status) {
       case FacilityApplicationStatus.draft:
         return Row(
@@ -591,14 +609,28 @@ class _ApplicantApplicationDetailsScreenState
             Expanded(
               child: OutlinedButton(
                 onPressed: _busy ? null : _openForm,
-                child: Text(isAm ? 'ዝርዝሮችን ያርትዑ' : 'Edit details'),
+                child: Text(
+                  s.pick(
+                    en: 'Edit details',
+                    am: 'ዝርዝሮችን ያርትዑ',
+                    om: 'Bal\'ina gulaali',
+                    ti: 'ዝርዝር ኣርም',
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: Space.s12),
             Expanded(
               child: FilledButton(
                 onPressed: _busy ? null : () => _submit(resubmit: false),
-                child: Text(isAm ? 'ማመልከቻውን ያስገቡ' : 'Submit application'),
+                child: Text(
+                  s.pick(
+                    en: 'Submit application',
+                    am: 'ማመልከቻውን ያስገቡ',
+                    om: 'Iyyannoo galchi',
+                    ti: 'መመልከቻ ኣእቱ',
+                  ),
+                ),
               ),
             ),
           ],
@@ -609,37 +641,62 @@ class _ApplicantApplicationDetailsScreenState
             Expanded(
               child: OutlinedButton(
                 onPressed: _busy ? null : _openForm,
-                child: Text(isAm ? 'ማስተካከያ ያድርጉ' : 'Make corrections'),
+                child: Text(
+                  s.pick(
+                    en: 'Make corrections',
+                    am: 'ማስተካከያ ያድርጉ',
+                    om: 'Sirreeffama godhi',
+                    ti: 'ምስትኽኻል ግበሩ',
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: Space.s12),
             Expanded(
               child: FilledButton(
                 onPressed: _busy ? null : () => _submit(resubmit: true),
-                child: Text(isAm ? 'እንደገና ያስገቡ' : 'Resubmit'),
+                child: Text(
+                  s.pick(
+                    en: 'Resubmit',
+                    am: 'እንደገና ያስገቡ',
+                    om: 'Irra deebi\'ii galchi',
+                    ti: 'ደጊምካ ኣእቱ',
+                  ),
+                ),
               ),
             ),
           ],
         );
       case FacilityApplicationStatus.approved:
         return Text(
-          isAm
-              ? 'ይህ የተቋምዎ ${app.facilityName} በMediConnect ላይ ንቁ ነው። የተቋም አስተዳዳሪ ግብዣ ወደ ${app.representativeEmail ?? ''} ተልኳል።'
-              : 'Your facility ${app.facilityName} is active on MediConnect. A facility administrator invitation was issued to ${app.representativeEmail ?? ''}.',
+          s.pick(
+            en: 'Your facility ${app.facilityName} is active on MediConnect. A facility administrator invitation was issued to ${app.representativeEmail ?? ''}.',
+            am: 'ይህ የተቋምዎ ${app.facilityName} በMediConnect ላይ ንቁ ነው። የተቋም አስተዳዳሪ ግብዣ ወደ ${app.representativeEmail ?? ''} ተልኳል።',
+            om: 'Dhaabbanni keessan ${app.facilityName} MediConnect irratti hojii eegaleera. Affeerraan bulchaa dhaabbataa gara ${app.representativeEmail ?? ''} ergameera.',
+            ti: 'ትካልኩም ${app.facilityName} ኣብ MediConnect ንጡፍ እዩ። ዕድመ ኣመሓዳሪ ትካል ናብ ${app.representativeEmail ?? ''} ተላኢኹ ኣሎ።',
+          ),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).textTheme.bodyMedium?.color),
         );
       case FacilityApplicationStatus.submitted:
       case FacilityApplicationStatus.underReview:
         return Text(
-          isAm
-              ? 'የሥርዓት አስተዳዳሪው ማመልከቻዎን እየመረመረ ነው።'
-              : 'A system administrator is reviewing your application.',
+          s.pick(
+            en: 'A system administrator is reviewing your application.',
+            am: 'የሥርዓት አስተዳዳሪው ማመልከቻዎን እየመረመረ ነው።',
+            om: 'Bulchaan sirnaa iyyannoo keessan gamaaggamaa jira.',
+            ti: 'ኣመሓዳሪ ስርዓት መመልከቻኹም ይግምግም ኣሎ።',
+          ),
           style: Theme.of(context).textTheme.bodyMedium,
         );
       case FacilityApplicationStatus.rejected:
         return Text(
-          isAm ? 'ይህ ማመልከቻ ውድቅ ተደርጓል። አዲስ ማመልከቻ መፍጠር ይችላሉ።' : 'This application was rejected. You can create a new application.',
+          s.pick(
+            en: 'This application was rejected. You can create a new application.',
+            am: 'ይህ ማመልከቻ ውድቅ ተደርጓል። አዲስ ማመልከቻ መፍጠር ይችላሉ።',
+            om: 'Iyyannoon kun kufameera. Iyyannoo haaraa uumuu dandeessu.',
+            ti: 'እዚ መመልከቻ ተነጺጉ እዩ። ሓድሽ መመልከቻ ክትፈጥሩ ትኽእሉ።',
+          ),
           style: Theme.of(context).textTheme.bodyMedium,
         );
     }

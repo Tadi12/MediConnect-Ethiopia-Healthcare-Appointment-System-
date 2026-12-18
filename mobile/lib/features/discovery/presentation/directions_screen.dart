@@ -31,14 +31,14 @@ class _LiveRouteData {
   final int durationMinutes;
 }
 
-bool _isAmharic(BuildContext context, {bool listen = true}) {
+AppStrings _strings(BuildContext context, {bool listen = true}) {
   try {
     final settings = listen
         ? context.watch<AppSettingsCubit>()
         : context.read<AppSettingsCubit>();
-    return settings.state.language == AppLanguage.am;
+    return AppStrings(settings.state.language);
   } catch (_) {
-    return false;
+    return AppStrings(AppLanguage.en);
   }
 }
 
@@ -184,11 +184,16 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   Future<void> _copyMapsLink() async {
     await Clipboard.setData(ClipboardData(text: _mapsUrl));
     if (!mounted) return;
-    final isAm = _isAmharic(context, listen: false);
+    final s = _strings(context, listen: false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          isAm ? 'የGoogle Maps አገናኝ ተቀድቷል። ወደ አሳሽ ወይም የMaps መተግበሪያ ይለጥፉት።' : 'Google Maps link copied. Paste it into a browser or the Maps app.',
+          s.pick(
+            en: 'Google Maps link copied. Paste it into a browser or the Maps app.',
+            am: 'የGoogle Maps አገናኝ ተቀድቷል። ወደ አሳሽ ወይም የMaps መተግበሪያ ይለጥፉት።',
+            om: 'Geessituun Google Maps waraabameera. Biraawuzarii ykn appii Maps keessatti maxxansaa.',
+            ti: 'ሊንክ Google Maps ተቐዲሑ ኣሎ። ናብ መርበብ ወይ መተግበሪ Maps ለጥፍዎ።',
+          ),
         ),
       ),
     );
@@ -217,13 +222,16 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       unawaited(_fetchLiveRoute());
     }
     if (!granted) {
-      final isAm = _isAmharic(context, listen: false);
+      final s = _strings(context, listen: false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAm
-                ? 'ያለ የመነሻ አካባቢ በመቀጠል ላይ።'
-                : 'Continuing without a starting location.',
+            s.pick(
+              en: 'Continuing without a starting location.',
+              am: 'ያለ የመነሻ አካባቢ በመቀጠል ላይ።',
+              om: 'Bakka ka\'umsaa malee itti fufaa jira.',
+              ti: 'ብዘይ መበገሲ ቦታ ይቕጽል ኣሎ።',
+            ),
           ),
         ),
       );
@@ -244,23 +252,30 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     return meters / 1000;
   }
 
-  String _startingStatus(bool isAm, String Function(String, String) tr) {
+  String _startingStatus(AppStrings s) {
     if (!_locationShared) {
-      return tr(
-        'Not shared · directions use the hospital record only',
-        'አልተጋራም · አቅጣጫዎች የሆስፒታሉን መዝገብ ብቻ ይጠቀማሉ',
+      return s.pick(
+        en: 'Not shared · directions use the hospital record only',
+        am: 'አልተጋራም · አቅጣጫዎች የሆስፒታሉን መዝገብ ብቻ ይጠቀማሉ',
+        om: 'Hin qoodamne · kallattiin galmee hospitaalaa qofa fayyadama',
+        ti: 'ኣይተኻፈለን · ኣንፈት መዝገብ ሆስፒታል ጥራይ ይጥቀም',
       );
     }
     final km = _straightLineKm;
     if (km == null) {
-      return tr(
-        'Location permission on · current position unavailable',
-        'የአካባቢ ፈቃድ በርቷል · የአሁኑ ቦታ አልተገኘም',
+      return s.pick(
+        en: 'Location permission on · current position unavailable',
+        am: 'የአካባቢ ፈቃድ በርቷል · የአሁኑ ቦታ አልተገኘም',
+        om: 'Hayyamni bakkaa banaadha · bakki ammaa hin argamne',
+        ti: 'ፍቓድ ቦታ ክፉት እዩ · ሕዚ ዘሎ ቦታ ኣይተረኽበን',
       );
     }
-    return isAm
-        ? 'የአሁኑ አካባቢ · ${km.toStringAsFixed(1)} ኪሜ ቀጥታ መስመር'
-        : 'Current location · ${km.toStringAsFixed(1)} km straight line';
+    return s.pick(
+      en: 'Current location · ${km.toStringAsFixed(1)} km straight line',
+      am: 'የአሁኑ አካባቢ · ${km.toStringAsFixed(1)} ኪሜ ቀጥታ መስመር',
+      om: 'Bakka ammaa · ${km.toStringAsFixed(1)} km sarara qajeelaa',
+      ti: 'ሕዚ ዘሎ ቦታ · ${km.toStringAsFixed(1)} ኪሜ ቀጥታ መስመር',
+    );
   }
 
   @override
@@ -268,8 +283,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final f = widget.facility;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    final isAm = _isAmharic(context);
-    String tr(String en, String am) => isAm ? am : en;
+    final s = _strings(context);
 
     return Scaffold(
       body: SafeArea(
@@ -277,9 +291,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: tr('Hospital Directions', 'የሆስፒታል አቅጣጫዎች'),
+            title: s.t('Hospital Directions'),
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: tr('Back', 'ተመለስ'),
+            backTooltip: s.t('Back'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -318,7 +332,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tr('Destination', 'መድረሻ'),
+                          s.t('Destination'),
                           style: t.labelMedium?.copyWith(color: c.text2),
                         ),
                         const SizedBox(height: Space.s4),
@@ -340,18 +354,22 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
               origin: _origin,
               route: _route,
               enableTiles: widget.enableMapTiles,
-              isAm: isAm,
+              s: s,
             ),
             const SizedBox(height: Space.s8),
             Text(
               _route != null
-                  ? tr(
-                      'Live driving route preview · ${_route!.distanceKm.toStringAsFixed(1)} km · ~${_route!.durationMinutes} min',
-                      'የቀጥታ መንገድ ቅድመ እይታ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቂቃ',
+                  ? s.pick(
+                      en: 'Live driving route preview · ${_route!.distanceKm.toStringAsFixed(1)} km · ~${_route!.durationMinutes} min',
+                      am: 'የቀጥታ መንገድ ቅድመ እይታ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቂቃ',
+                      om: 'Ilaalcha duraa daandii kallattii · ${_route!.distanceKm.toStringAsFixed(1)} km · ~daqiiqaa ${_route!.durationMinutes}',
+                      ti: 'ቅድመ-ትርኢት ቀጥታ መንገዲ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቒቕ',
                     )
-                  : tr(
-                      'Tap "Use location" below to preview the live route.',
-                      'የቀጥታ መንገዱን ለማየት ከታች "አካባቢ ተጠቀም" የሚለውን ይንኩ።',
+                  : s.pick(
+                      en: 'Tap "Use location" below to preview the live route.',
+                      am: 'የቀጥታ መንገዱን ለማየት ከታች "አካባቢ ተጠቀም" የሚለውን ይንኩ።',
+                      om: 'Daandii kallattii ilaaluuf gadi "Bakka fayyadami" tuqaa.',
+                      ti: 'ቀጥታ መንገዲ ንምርኣይ ኣብ ታሕቲ "ቦታ ተጠቐም" ጠውቑ።',
                     ),
               textAlign: TextAlign.center,
               style: t.bodySmall?.copyWith(color: c.text2),
@@ -361,7 +379,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
               status: _status,
               facility: f,
               route: _route,
-              isAm: isAm,
+              s: s,
               onRetry: _retry,
               onCopyMapsLink: _copyMapsLink,
             ),
@@ -382,12 +400,12 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('Starting location', 'የመነሻ አካባቢ'),
+                            s.t('Starting location'),
                             style: t.titleSmall,
                           ),
                           const SizedBox(height: Space.s2),
                           Text(
-                            _startingStatus(isAm, tr),
+                            _startingStatus(s),
                             style: t.bodySmall?.copyWith(color: c.text2),
                           ),
                         ],
@@ -398,8 +416,8 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                       onPressed: _requestLocation,
                       child: Text(
                         _locationShared
-                            ? tr('Change', 'ቀይር')
-                            : tr('Use location', 'አካባቢ ተጠቀም'),
+                            ? s.t('Change')
+                            : s.t('Use location'),
                       ),
                     ),
                   ],
@@ -414,9 +432,11 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                 const SizedBox(width: Space.s8),
                 Expanded(
                   child: Text(
-                    tr(
-                      'MediConnect shows the distance saved in the facility record. Travel time and turn-by-turn routes are not estimated when live routing is unavailable.',
-                      'MediConnect በተቋሙ መዝገብ የተቀመጠውን ርቀት ያሳያል። ቀጥታ መንገድ ሲገኝ የጉዞ ጊዜ እና ደረጃ በደረጃ መንገዶች አይገመቱም።',
+                    s.pick(
+                      en: 'MediConnect shows the distance saved in the facility record. Travel time and turn-by-turn routes are not estimated when live routing is unavailable.',
+                      am: 'MediConnect በተቋሙ መዝገብ የተቀመጠውን ርቀት ያሳያል። ቀጥታ መንገድ ሲገኝ የጉዞ ጊዜ እና ደረጃ በደረጃ መንገዶች አይገመቱም።',
+                      om: 'MediConnect fageenya galmee dhaabbataa keessatti kuufame agarsiisa. Yeroon imalaa fi qajeelfamni daandii kallattiin yoo hin argamne hin tilmaamamu.',
+                      ti: 'MediConnect ኣብ መዝገብ ትካል ዝተዓቀበ ርሕቀት የርኢ። ቀጥታ መስመር እንተዘይተረኺቡ ግዜ ጉዕዞ ኣይግመትን።',
                     ),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   ),
@@ -440,14 +460,14 @@ class _LocationPreview extends StatelessWidget {
     this.origin,
     this.route,
     required this.enableTiles,
-    required this.isAm,
+    required this.s,
   });
 
   final FacilitySummary facility;
   final DeviceLocation? origin;
   final _LiveRouteData? route;
   final bool enableTiles;
-  final bool isAm;
+  final AppStrings s;
 
   @override
   Widget build(BuildContext context) {
@@ -465,15 +485,18 @@ class _LocationPreview extends StatelessWidget {
                 Icon(Icons.map_outlined, size: 32, color: c.text3),
                 const SizedBox(height: Space.s8),
                 Text(
-                  isAm ? 'የካርታ አካባቢ አይገኝም' : 'Map location unavailable',
+                  s.t('Map location unavailable'),
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: c.text2),
                 ),
                 const SizedBox(height: Space.s2),
                 Text(
-                  isAm
-                      ? 'ይህን ሆስፒታል ለማግኘት ከላይ ያለውን አድራሻ ይጠቀሙ።'
-                      : 'Use the address above to find this hospital.',
+                  s.pick(
+                    en: 'Use the address above to find this hospital.',
+                    am: 'ይህን ሆስፒታል ለማግኘት ከላይ ያለውን አድራሻ ይጠቀሙ።',
+                    om: 'Hospitaala kana argachuuf teessoo olitti jiru fayyadamaa.',
+                    ti: 'ነዚ ሆስፒታል ንምርካብ ኣብ ላዕሊ ዘሎ ኣድራሻ ተጠቐሙ።',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: c.text3),
                 ),
@@ -502,7 +525,7 @@ class _LocationPreview extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (enableTiles) MapTilesFallback(isAm: isAm),
+              if (enableTiles) MapTilesFallback(s: s),
               FlutterMap(
                 key: ValueKey(
                   'route-map-${originPoint?.latitude}-${originPoint?.longitude}-${routePoints.length}',
@@ -558,9 +581,12 @@ class _LocationPreview extends StatelessWidget {
                         width: 48,
                         height: 48,
                         child: Semantics(
-                          label: isAm
-                              ? '${facility.name} የሚያሳይ ካርታ'
-                              : '${facility.name} location',
+                          label: s.pick(
+                            en: '${facility.name} location',
+                            am: '${facility.name} የሚያሳይ ካርታ',
+                            om: 'Bakka ${facility.name}',
+                            ti: 'ቦታ ${facility.name}',
+                          ),
                           child: Icon(
                             Icons.location_on,
                             size: 40,
@@ -585,7 +611,7 @@ class _RouteStatusCard extends StatelessWidget {
     required this.status,
     required this.facility,
     this.route,
-    required this.isAm,
+    required this.s,
     required this.onRetry,
     required this.onCopyMapsLink,
   });
@@ -593,7 +619,7 @@ class _RouteStatusCard extends StatelessWidget {
   final _RouteStatus status;
   final FacilitySummary facility;
   final _LiveRouteData? route;
-  final bool isAm;
+  final AppStrings s;
   final VoidCallback onRetry;
   final VoidCallback onCopyMapsLink;
 
@@ -612,16 +638,25 @@ class _RouteStatusCard extends StatelessWidget {
             container: true,
             liveRegion: true,
             label: loading
-                ? (isAm
-                      ? 'መንገድ በመስላት ላይ። ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።'
-                      : 'Calculating route. Fetching distance and travel time.')
+                ? s.pick(
+                    en: 'Calculating route. Fetching distance and travel time.',
+                    am: 'መንገድ በመስላት ላይ። ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።',
+                    om: 'Daandii shallagamaa jira. Fageenyaa fi yeroo imalaa fidaa jira.',
+                    ti: 'መንገዲ ይጽብጸብ ኣሎ። ርሕቀትን ግዜ ጉዕዞን ይድለ ኣሎ።',
+                  )
                 : ready
-                ? (isAm
-                      ? 'የቀጥታ መንገድ ዝግጁ ነው። ${route!.distanceKm.toStringAsFixed(1)} ኪሜ፣ ${route!.durationMinutes} ደቂቃ።'
-                      : 'Live route ready. ${route!.distanceKm.toStringAsFixed(1)} km, ${route!.durationMinutes} minutes.')
-                : (isAm
-                      ? 'የመንገድ መረጃ አይገኝም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።'
-                      : 'Route data unavailable. You can copy the hospital location to Google Maps.'),
+                ? s.pick(
+                    en: 'Live route ready. ${route!.distanceKm.toStringAsFixed(1)} km, ${route!.durationMinutes} minutes.',
+                    am: 'የቀጥታ መንገድ ዝግጁ ነው። ${route!.distanceKm.toStringAsFixed(1)} ኪሜ፣ ${route!.durationMinutes} ደቂቃ።',
+                    om: 'Daandiin kallattii qophaa\'eera. ${route!.distanceKm.toStringAsFixed(1)} km, daqiiqaa ${route!.durationMinutes}.',
+                    ti: 'ቀጥታ መንገዲ ተዳልዩ ኣሎ። ${route!.distanceKm.toStringAsFixed(1)} ኪሜ፣ ${route!.durationMinutes} ደቒቕ።',
+                  )
+                : s.pick(
+                    en: 'Route data unavailable. You can copy the hospital location to Google Maps.',
+                    am: 'የመንገድ መረጃ አይገኝም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።',
+                    om: 'Odeeffannoon daandii hin argamne. Bakka hospitaalaa gara Google Maps waraabuu dandeessu.',
+                    ti: 'ሓበሬታ መንገዲ ኣይርከብን። ቦታ ሆስፒታል ናብ Google Maps ክትቀድሑ ትኽእሉ።',
+                  ),
             child: ExcludeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,12 +678,10 @@ class _RouteStatusCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           loading
-                              ? (isAm ? 'መንገድ በመስላት ላይ' : 'Calculating route')
+                              ? s.t('Calculating route')
                               : ready
-                              ? (isAm ? 'የቀጥታ መንገድ ዝግጁ ነው' : 'Live route ready')
-                              : (isAm
-                                    ? 'የመንገድ መረጃ አይገኝም'
-                                    : 'Route data unavailable'),
+                              ? s.t('Live route ready')
+                              : s.t('Route data unavailable'),
                           style: t.titleSmall,
                         ),
                       ),
@@ -657,16 +690,25 @@ class _RouteStatusCard extends StatelessWidget {
                   const SizedBox(height: Space.s8),
                   Text(
                     loading
-                        ? (isAm
-                              ? 'ወደ ${facility.name} ያለው ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።'
-                              : 'Fetching distance and travel time to ${facility.name}.')
+                        ? s.pick(
+                            en: 'Fetching distance and travel time to ${facility.name}.',
+                            am: 'ወደ ${facility.name} ያለው ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።',
+                            om: 'Fageenyaa fi yeroo imalaa gara ${facility.name} fidaa jira.',
+                            ti: 'ናብ ${facility.name} ዘሎ ርሕቀትን ግዜ ጉዕዞን ይድለ ኣሎ።',
+                          )
                         : ready
-                        ? (isAm
-                              ? 'ወደ ${facility.name} የሚወስደው የመኪና መንገድ ከላይ በካርታው ላይ ተስሏል።'
-                              : 'Driving route to ${facility.name} is shown on the map above.')
-                        : (isAm
-                              ? 'የቀጥታ የመንገድ ቅድመ እይታ ሊመጣ አልቻለም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።'
-                              : 'Live route preview could not be retrieved. You can still copy the hospital location to Google Maps.'),
+                        ? s.pick(
+                            en: 'Driving route to ${facility.name} is shown on the map above.',
+                            am: 'ወደ ${facility.name} የሚወስደው የመኪና መንገድ ከላይ በካርታው ላይ ተስሏል።',
+                            om: 'Daandiin konkolaataa gara ${facility.name} kaartaa olitti agarsiifameera.',
+                            ti: 'መንገዲ መኪና ናብ ${facility.name} ኣብ ላዕሊ ኣብ ካርታ ተራእዩ ኣሎ።',
+                          )
+                        : s.pick(
+                            en: 'Live route preview could not be retrieved. You can still copy the hospital location to Google Maps.',
+                            am: 'የቀጥታ የመንገድ ቅድመ እይታ ሊመጣ አልቻለም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።',
+                            om: 'Ilaalchi duraa daandii kallattii argamuu hin dandeenye. Bakka hospitaalaa gara Google Maps waraabuu dandeessu.',
+                            ti: 'ቅድመ-ትርኢት ቀጥታ መንገዲ ምርካብ ኣይተኻእለን። ቦታ ሆስፒታል ናብ Google Maps ክትቀድሑ ትኽእሉ።',
+                          ),
                     style: t.bodyMedium?.copyWith(color: c.text2),
                   ),
                 ],
@@ -677,25 +719,26 @@ class _RouteStatusCard extends StatelessWidget {
             const SizedBox(height: Space.s16),
             _FactRow(
               label: ready
-                  ? (isAm ? 'የመኪና ርቀት' : 'Driving distance')
-                  : (isAm ? 'ከመዝገቡ የተገኘ ርቀት' : 'Distance from record'),
+                  ? s.t('Driving distance')
+                  : s.t('Distance from record'),
               value: ready
                   ? '${route!.distanceKm.toStringAsFixed(1)} km'
                   : facility.distanceKm == null
-                  ? (isAm ? 'አልተመዘገበም' : 'Not recorded')
+                  ? s.t('Not recorded')
                   : '${facility.distanceKm!.toStringAsFixed(1)} km '
-                        '${isAm ? '(ቀጥታ መስመር)' : '(straight line)'}',
+                        '${s.t('(straight line)')}',
             ),
             const SizedBox(height: Space.s8),
             _FactRow(
-              label: isAm ? 'የጉዞ ጊዜ' : 'Travel time',
+              label: s.t('Travel time'),
               value: ready
-                  ? (isAm
-                        ? '~${route!.durationMinutes} ደቂቃ'
-                        : '~${route!.durationMinutes} min')
-                  : (isAm
-                        ? 'ያለ ቀጥታ መንገድ አይገኝም'
-                        : 'Unavailable without live routing'),
+                  ? s.pick(
+                      en: '~${route!.durationMinutes} min',
+                      am: '~${route!.durationMinutes} ደቂቃ',
+                      om: '~daqiiqaa ${route!.durationMinutes}',
+                      ti: '~${route!.durationMinutes} ደቒቕ',
+                    )
+                  : s.t('Unavailable without live routing'),
             ),
             const SizedBox(height: Space.s16),
             FilledButton.icon(
@@ -704,9 +747,7 @@ class _RouteStatusCard extends StatelessWidget {
                 minimumSize: const Size.fromHeight(56),
               ),
               icon: const Icon(Icons.open_in_new),
-              label: Text(
-                isAm ? 'የGoogle Maps አገናኝ ቅዳ' : 'Copy Google Maps link',
-              ),
+              label: Text(s.t('Copy Google Maps link')),
             ),
             const SizedBox(height: Space.s8),
           ],
@@ -717,9 +758,7 @@ class _RouteStatusCard extends StatelessWidget {
             ),
             icon: const Icon(Icons.refresh),
             label: Text(
-              loading
-                  ? (isAm ? 'በመስላት ላይ…' : 'Calculating…')
-                  : (isAm ? 'መንገዱን አድስ' : 'Refresh route'),
+              loading ? s.t('Calculating…') : s.t('Refresh route'),
             ),
           ),
         ],

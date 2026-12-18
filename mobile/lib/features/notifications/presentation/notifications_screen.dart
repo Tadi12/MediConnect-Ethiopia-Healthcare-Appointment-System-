@@ -73,7 +73,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (settings.voiceAssistance && settings.spokenNotifications) {
           if (unread.isNotEmpty) {
             _spokeUnread = true;
-            final isAm = settings.language == AppLanguage.am;
+            final lang = settings.language;
+    final s = AppStrings(lang);
+    final isAm = lang == AppLanguage.am;
             final first = unread.first;
             _speakNotification(
               isAm ? first.titleAm : first.titleEn,
@@ -128,7 +130,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = settings.language == AppLanguage.am;
+    final lang = settings.language;
+    final s = AppStrings(lang);
+    final isAm = lang == AppLanguage.am;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
@@ -148,12 +152,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: MediConnectTealPage(
                 header: MediConnectTealHeader(
                   centerTitle: true,
-                  title: isAm ? 'ማሳወቂያዎች' : 'Notifications',
+                  title: s.t('Notifications'),
                   onBack: () => Navigator.of(context).maybePop(),
                   trailing: unreadCount > 0
                       ? StitchIconButton(
                           icon: Icons.done_all_rounded,
-                          tooltip: isAm ? 'ሁሉንም አንብብ' : 'Mark all read',
+                          tooltip: s.t('Mark all read'),
                           onTeal: true,
                           visualSize: 38,
                           iconSize: 20,
@@ -177,9 +181,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 children: [
                   ChoiceChip(
                     label: Text(
-                      isAm
-                          ? 'ሁሉም (${_items.length})'
-                          : 'All (${_items.length})',
+                      '${s.t('All')} (${_items.length})',
                     ),
                     selected: !_unreadOnly,
                     onSelected: (_) => setState(() => _unreadOnly = false),
@@ -195,7 +197,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   ChoiceChip(
                     label: Text(
-                      isAm ? 'ያልተነበቡ ($unreadCount)' : 'Unread ($unreadCount)',
+                      '${s.t('Unread')} ($unreadCount)',
                     ),
                     selected: _unreadOnly,
                     onSelected: (_) => setState(() => _unreadOnly = true),
@@ -217,17 +219,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 const StructuredListSkeleton(itemCount: 4)
               else if (_error != null)
                 StitchErrorState(
-                  title: isAm ? 'መጫን አልተቻለም' : 'Unable to load notifications',
+                  title: s.pick(
+                    en: 'Unable to load notifications',
+                    am: 'መጫን አልተቻለም',
+                    om: 'Beeksisawwan fe’uu hin dandeenye',
+                    ti: 'መፍለጢታት ምጽዓን ኣይተኻእለን',
+                  ),
                   message: _error!,
                   onRetry: _load,
                 )
               else if (visible.isEmpty)
                 StitchEmptyState(
                   icon: Icons.notifications_none_rounded,
-                  actionLabel: isAm ? 'ወደ መነሻ ተመለስ' : 'Return to Home',
+                  actionLabel: s.pick(
+                    en: 'Return to Home',
+                    am: 'ወደ መነሻ ተመለስ',
+                    om: 'Gara manaatti deebi’i',
+                    ti: 'ናብ መበገሲ ተመለስ',
+                  ),
                   onAction: () => Navigator.of(context).maybePop(),
-                  title: isAm ? 'ምንም ማሳወቂያ የለም' : "You're all caught up",
-                  subtitle: isAm ? 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።' : 'Appointment approvals, reminders, and updates will appear here.',
+                  title: s.t("You're all caught up"),
+                  subtitle: s.pick(
+                    en: 'Appointment approvals, reminders, and updates will appear here.',
+                    am: 'የቀጠሮ ዝማኔዎች እዚህ ይታያሉ።',
+                    om: 'Haaromsi beellamaa fi yaadachiisni asitti mul’atu.',
+                    ti: 'ሓበሬታታትን መዘኻኸሪታትን ቆጸራ ኣብዚ ክረኣዩ እዮም።',
+                  ),
                 )
               else
                 ...visible.map((item) {
@@ -304,7 +321,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     if (settings.voiceAssistance &&
                                         settings.spokenNotifications)
                                       IconButton(
-                                        tooltip: isAm ? 'አንብብ' : 'Read aloud',
+                                        tooltip: s.t('Read aloud'),
                                         onPressed: () =>
                                             _speakNotification(title, body),
                                         icon: Icon(

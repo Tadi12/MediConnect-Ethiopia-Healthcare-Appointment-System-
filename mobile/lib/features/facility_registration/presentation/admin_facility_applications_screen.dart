@@ -106,7 +106,7 @@ class _AdminFacilityApplicationsScreenState
     await _load(reset: true);
   }
 
-  Widget _statCard(String label, int value, bool isAm) {
+  Widget _statCard(String label, int value) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     return SizedBox(
@@ -131,21 +131,36 @@ class _AdminFacilityApplicationsScreenState
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
     final statusOptions = <(String, FacilityApplicationStatus?)>[
-      (isAm ? 'ሁሉም' : 'All', null),
-      (isAm ? 'ገብተዋል' : 'Submitted', FacilityApplicationStatus.submitted),
-      (isAm ? 'በግምገማ' : 'Under review', FacilityApplicationStatus.underReview),
+      (s.t('All'), null),
       (
-        isAm ? 'መረጃ ያስፈልጋል' : 'Info required',
+        s.pick(en: 'Submitted', am: 'ገብተዋል', om: 'Galmeeffaman', ti: 'ዝተላእኩ'),
+        FacilityApplicationStatus.submitted,
+      ),
+      (
+        s.pick(en: 'Under review', am: 'በግምገማ', om: 'Gamaaggama irra', ti: 'ኣብ ግምገማ'),
+        FacilityApplicationStatus.underReview,
+      ),
+      (
+        s.pick(en: 'Info required', am: 'መረጃ ያስፈልጋል', om: 'Odeeffannoo barbaachisa', ti: 'ሓበሬታ የድሊ'),
         FacilityApplicationStatus.additionalInfoRequired,
       ),
-      (isAm ? 'ጸድቀዋል' : 'Approved', FacilityApplicationStatus.approved),
-      (isAm ? 'ውድቅ' : 'Rejected', FacilityApplicationStatus.rejected),
-      (isAm ? 'ረቂቆች' : 'Drafts', FacilityApplicationStatus.draft),
+      (
+        s.pick(en: 'Approved', am: 'ጸድቀዋል', om: 'Mirkanaa\'an', ti: 'ዝጸደቑ'),
+        FacilityApplicationStatus.approved,
+      ),
+      (
+        s.pick(en: 'Rejected', am: 'ውድቅ', om: 'Kufaman', ti: 'ዝተነጽጉ'),
+        FacilityApplicationStatus.rejected,
+      ),
+      (
+        s.pick(en: 'Drafts', am: 'ረቂቆች', om: 'Wixineewwan', ti: 'ረቂቓት'),
+        FacilityApplicationStatus.draft,
+      ),
     ];
 
     return Scaffold(
@@ -155,11 +170,16 @@ class _AdminFacilityApplicationsScreenState
           onRefresh: () => _load(reset: true),
           child: MediConnectTealPage(
             header: MediConnectTealHeader(
-              title: isAm ? 'የተቋም ማመልከቻዎች' : 'Facility applications',
+              title: s.pick(
+                en: 'Facility applications',
+                am: 'የተቋም ማመልከቻዎች',
+                om: 'Iyyannoowwan dhaabbataa',
+                ti: 'መመልከቻታት ትካላት',
+              ),
               actions: [
                 StitchIconButton(
                   icon: Icons.refresh_rounded,
-                  tooltip: isAm ? 'አድስ' : 'Refresh',
+                  tooltip: s.t('Refresh'),
                   onPressed: () => _load(reset: true),
                   onTeal: true,
                   visualSize: 40,
@@ -177,11 +197,14 @@ class _AdminFacilityApplicationsScreenState
                 ? Padding(
                     padding: const EdgeInsets.all(Space.s24),
                     child: StitchErrorState(
-                      title: isAm
-                          ? 'ማመልከቻዎችን መጫን አልተቻለም'
-                          : 'Could not load applications',
+                      title: s.pick(
+                        en: 'Could not load applications',
+                        am: 'ማመልከቻዎችን መጫን አልተቻለም',
+                        om: 'Iyyannoowwan fe\'uun hin danda\'amne',
+                        ti: 'መመልከቻታት ምጽዓን ኣይተኻእለን',
+                      ),
                       message: _error!,
-                      retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                      retryLabel: s.t('Try again'),
                       onRetry: () => _load(reset: true),
                     ),
                   )
@@ -194,38 +217,38 @@ class _AdminFacilityApplicationsScreenState
                       spacing: Space.s8,
                       runSpacing: Space.s8,
                       children: [
-                        _statCard(isAm ? 'ሙሉ' : 'Total', _stats.total, isAm),
                         _statCard(
-                          isAm ? 'አዲስ' : 'New (7 days)',
+                          s.pick(en: 'Total', am: 'ሙሉ', om: 'Waliigala', ti: 'ጠቕላላ'),
+                          _stats.total,
+                        ),
+                        _statCard(
+                          s.pick(en: 'New (7 days)', am: 'አዲስ', om: 'Haaraa (guyyaa 7)', ti: 'ሓድሽ (7 መዓልቲ)'),
                           _stats.newCount,
-                          isAm,
                         ),
                         _statCard(
-                          isAm ? 'በግምገማ' : 'Under review',
+                          s.pick(en: 'Under review', am: 'በግምገማ', om: 'Gamaaggama irra', ti: 'ኣብ ግምገማ'),
                           _stats.underReview,
-                          isAm,
                         ),
                         _statCard(
-                          isAm ? 'መረጃ ያስፈልጋል' : 'Info required',
+                          s.pick(en: 'Info required', am: 'መረጃ ያስፈልጋል', om: 'Odeeffannoo barbaachisa', ti: 'ሓበሬታ የድሊ'),
                           _stats.infoRequired,
-                          isAm,
                         ),
                         _statCard(
-                          isAm ? 'ጸድቀዋል' : 'Approved',
+                          s.pick(en: 'Approved', am: 'ጸድቀዋል', om: 'Mirkanaa\'an', ti: 'ዝጸደቑ'),
                           _stats.approved,
-                          isAm,
                         ),
                         _statCard(
-                          isAm ? 'ውድቅ ተደርገዋል' : 'Rejected',
+                          s.pick(en: 'Rejected', am: 'ውድቅ ተደርገዋል', om: 'Kufaman', ti: 'ዝተነጽጉ'),
                           _stats.rejected,
-                          isAm,
                         ),
                         _statCard(
-                          isAm
-                              ? 'ሰነዶች በመጠባበቅ'
-                              : 'Documents awaiting verification',
+                          s.pick(
+                            en: 'Documents awaiting verification',
+                            am: 'ሰነዶች በመጠባበቅ',
+                            om: 'Sanadoota mirkaneessa eegan',
+                            ti: 'ምርግጋጽ ዝጽበዩ ሰነዳት',
+                          ),
                           _stats.pendingDocuments,
-                          isAm,
                         ),
                       ],
                     ),
@@ -235,10 +258,15 @@ class _AdminFacilityApplicationsScreenState
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _load(reset: true),
                       decoration: InputDecoration(
-                        hintText: isAm ? 'በስም፣ ቁጥር፣ ፈቃድ ወይም ወኪል ይፈልጉ' : 'Search by name, reference, license, or representative',
+                        hintText: s.pick(
+                          en: 'Search by name, reference, license, or representative',
+                          am: 'በስም፣ ቁጥር፣ ፈቃድ ወይም ወኪል ይፈልጉ',
+                          om: 'Maqaa, wabii, hayyama ykn bakka bu\'aan barbaadi',
+                          ti: 'ብስም፣ መወከሲ፣ ፍቓድ ወይ ወኪል ድለዩ',
+                        ),
                         prefixIcon: const Icon(Icons.search_outlined),
                         suffixIcon: IconButton(
-                          tooltip: isAm ? 'ፈልግ' : 'Search',
+                          tooltip: s.t('Search'),
                           onPressed: () => _load(reset: true),
                           icon: const Icon(Icons.arrow_forward_outlined),
                         ),
@@ -252,7 +280,7 @@ class _AdminFacilityApplicationsScreenState
                             initialValue: _typeFilter,
                             isExpanded: true,
                             decoration: InputDecoration(
-                              labelText: isAm ? 'አይነት' : 'Type',
+                              labelText: s.pick(en: 'Type', am: 'አይነት', om: 'Gosa', ti: 'ዓይነት'),
                             ),
                             items: [
                               for (final type in _types)
@@ -260,7 +288,12 @@ class _AdminFacilityApplicationsScreenState
                                   value: type,
                                   child: Text(
                                     type == 'All'
-                                        ? (isAm ? 'ሁሉም አይነት' : 'All types')
+                                        ? s.pick(
+                                            en: 'All types',
+                                            am: 'ሁሉም አይነት',
+                                            om: 'Gosa hunda',
+                                            ti: 'ኩሎም ዓይነታት',
+                                          )
                                         : type,
                                   ),
                                 ),
@@ -302,10 +335,18 @@ class _AdminFacilityApplicationsScreenState
                     if (_items.isEmpty)
                       StitchEmptyState(
                         icon: Icons.inbox_outlined,
-                        title: isAm ? 'ማመልከቻ የለም' : 'No applications found',
-                        subtitle: isAm
-                            ? 'የፍለጋ ቃልዎን ወይም ማጣሪያውን ይቀይሩ።'
-                            : 'Try a different search or filter.',
+                        title: s.pick(
+                          en: 'No applications found',
+                          am: 'ማመልከቻ የለም',
+                          om: 'Iyyannoon hin argamne',
+                          ti: 'መመልከቻ ኣይተረኽበን',
+                        ),
+                        subtitle: s.pick(
+                          en: 'Try a different search or filter.',
+                          am: 'የፍለጋ ቃልዎን ወይም ማጣሪያውን ይቀይሩ።',
+                          om: 'Barbaacha ykn calaltuu biraa yaalaa.',
+                          ti: 'ካልእ ምድላይ ወይ መጽረዪ ፈትኑ።',
+                        ),
                       )
                     else
                       for (var i = 0; i < _items.length; i++) ...[
@@ -337,7 +378,7 @@ class _AdminFacilityApplicationsScreenState
                               Text(
                                 facilityApplicationVerificationProgress(
                                   _items[i],
-                                  isAm,
+                                  s,
                                 ),
                                 style: t.bodySmall?.copyWith(color: c.text3),
                               ),
@@ -347,7 +388,7 @@ class _AdminFacilityApplicationsScreenState
                                   Flexible(
                                     child: FacilityApplicationStatusText(
                                       status: _items[i].status,
-                                      isAm: isAm,
+                                      lang: s.lang,
                                     ),
                                   ),
                                   const SizedBox(width: Space.s8),
@@ -381,7 +422,14 @@ class _AdminFacilityApplicationsScreenState
                                 });
                                 _load();
                               },
-                        child: Text(isAm ? 'ተጨማሪ ጫን' : 'Load more'),
+                        child: Text(
+                          s.pick(
+                            en: 'Load more',
+                            am: 'ተጨማሪ ጫን',
+                            om: 'Dabalata fe\'i',
+                            ti: 'ተወሳኺ ጽዓን',
+                          ),
+                        ),
                       ),
                     ],
                       ],

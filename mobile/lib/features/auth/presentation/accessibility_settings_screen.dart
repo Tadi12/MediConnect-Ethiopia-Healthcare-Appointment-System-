@@ -46,6 +46,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cubit = context.read<AppSettingsCubit>();
     final settings = context.watch<AppSettingsCubit>().state;
+    final s = AppStrings(settings.language);
     final scaleLabel = _scaleLabel(settings.textScale);
     final contrastLabel = _contrastLabel(settings.contrastMode);
 
@@ -55,9 +56,9 @@ class AccessibilitySettingsScreen extends StatelessWidget {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: 'Accessibility Settings',
+            title: s.t('Accessibility Settings'),
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: 'Back to Profile and Settings',
+            backTooltip: s.t('Back'),
           ),
           body: Center(
             child: ConstrainedBox(

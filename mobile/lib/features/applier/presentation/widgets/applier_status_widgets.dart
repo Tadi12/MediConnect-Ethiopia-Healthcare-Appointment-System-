@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../design/tokens.dart';
 import '../../../facility_registration/domain/facility_application.dart';
 
@@ -25,20 +26,28 @@ class ApplierStatusChip extends StatelessWidget {
   const ApplierStatusChip({
     super.key,
     required this.status,
-    required this.isAm,
+    this.isAm = false,
+    this.lang,
   });
 
   final FacilityApplicationStatus? status;
   final bool isAm;
+  final AppLanguage? lang;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
     final color = applierStatusColor(c, status);
+    final s = AppStrings(lang ?? (isAm ? AppLanguage.am : AppLanguage.en));
     final label = status == null
-        ? 'Not Applied'
-        : facilityApplicationStatusLabel(status!, isAm);
+        ? s.pick(
+            en: 'Not Applied',
+            am: 'አላመለከቱም',
+            om: 'Hin iyyatamne',
+            ti: 'ኣይተመልከተን',
+          )
+        : facilityApplicationStatusLabel(status!, s);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.s12,

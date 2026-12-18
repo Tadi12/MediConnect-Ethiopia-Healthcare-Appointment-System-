@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -345,16 +347,22 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
             ),
           ],
         );
+        final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
         return MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: 'Facility Reports & Analytics',
-            subtitle: 'Appointment volume and visit outcomes for your facility.',
+            title: s.t('Facility Reports & Analytics'),
+            subtitle: s.pick(
+              en: 'Appointment volume and visit outcomes for your facility.',
+              am: 'ለተቋምዎ የቀጠሮ መጠን እና የጉብኝት ውጤቶች።',
+              om: 'Baay\'ina beellamootaa fi bu\'aa daawwannaa dhaabbata keessanii.',
+              ti: 'መጠን ቆጸራታትን ውጽኢት ምብጻሕን ትካልኩም።',
+            ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
               StitchIconButton(
                 icon: Icons.refresh_rounded,
-                tooltip: 'Refresh',
+                tooltip: s.t('Refresh'),
                 onPressed: _load,
                 onTeal: true,
                 visualSize: 40,
@@ -451,9 +459,19 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                   else if (summary == null)
                     StitchEmptyState(
                       icon: Icons.bar_chart_outlined,
-                      title: 'No report data yet',
-                      subtitle: 'Facility appointments will appear here when available.',
-                      actionLabel: 'Retry',
+                      title: s.pick(
+                        en: 'No report data yet',
+                        am: 'እስካሁን የሪፖርት መረጃ የለም',
+                        om: 'Hanga ammaatti ragaan gabaasaa hin jiru',
+                        ti: 'ክሳብ ሕጂ ሓበሬታ ጸብጻብ የለን',
+                      ),
+                      subtitle: s.pick(
+                        en: 'Facility appointments will appear here when available.',
+                        am: 'የተቋም ቀጠሮዎች ሲገኙ እዚህ ይታያሉ።',
+                        om: 'Beellamoonni dhaabbataa yeroo argaman asitti mul\'atu.',
+                        ti: 'ቆጸራታት ትካል ምስ ተረኽቡ ኣብዚ ክረኣዩ እዮም።',
+                      ),
+                      actionLabel: s.t('Retry'),
                       onAction: _load,
                     )
                   else ...[

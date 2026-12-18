@@ -19,12 +19,14 @@ class QrTicketScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isAm = false;
+    AppLanguage lang = AppLanguage.en;
     try {
-      isAm = context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+      lang = context.watch<AppSettingsCubit>().state.language;
     } catch (_) {
-      isAm = false;
+      lang = AppLanguage.en;
     }
+    final s = AppStrings(lang);
+    final isAm = s.isAm;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final shortRef = appointment.referenceCode;
@@ -43,7 +45,7 @@ class QrTicketScreen extends StatelessWidget {
             return MediConnectTealPage(
               header: MediConnectTealHeader(
                 centerTitle: true,
-                title: isAm ? 'የQR ቀጠሮ ቲኬት' : 'QR Appointment Ticket',
+                title: s.t('QR Check-In Ticket'),
                 onBack: () => Navigator.of(context).maybePop(),
               ),
               body: Center(
@@ -131,7 +133,7 @@ class QrTicketScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: Space.s16),
                                   Text(
-                                    isAm ? 'የማጣቀሻ ቁጥር' : 'Reference Number',
+                                    s.t('Reference ID'),
                                     style: t.labelSmall?.copyWith(
                                       color: c.text2,
                                     ),
@@ -189,7 +191,12 @@ class QrTicketScreen extends StatelessWidget {
                                     children: [
                                       Expanded(
                                         child: _TicketMetaItem(
-                                          label: isAm ? 'ሐኪም' : 'Doctor',
+                                          label: s.pick(
+                                            en: 'Doctor',
+                                            am: 'ሐኪም',
+                                            om: 'Doktara',
+                                            ti: 'ሓኪም',
+                                          ),
                                           value:
                                               appointment.doctorName ??
                                               'Assigned Doctor',
@@ -198,7 +205,12 @@ class QrTicketScreen extends StatelessWidget {
                                       const SizedBox(width: Space.s12),
                                       Expanded(
                                         child: _TicketMetaItem(
-                                          label: isAm ? 'ተቋም' : 'Facility',
+                                          label: s.pick(
+                                            en: 'Facility',
+                                            am: 'ተቋም',
+                                            om: 'Dhaabbata',
+                                            ti: 'ትካል',
+                                          ),
                                           value:
                                               appointment.facilityName ??
                                               'Healthcare Facility',
@@ -213,9 +225,7 @@ class QrTicketScreen extends StatelessWidget {
                                     children: [
                                       Expanded(
                                         child: _TicketMetaItem(
-                                          label: isAm
-                                              ? 'ቀን እና ሰዓት'
-                                              : 'Date & Time',
+                                          label: s.t('Date & Time'),
                                           value:
                                               '${appointment.appointmentDate} · ${appointment.startTime} - ${appointment.endTime}',
                                         ),

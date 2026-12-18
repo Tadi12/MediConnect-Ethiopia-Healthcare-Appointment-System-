@@ -237,7 +237,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           appt.followUpRecommendation != 'NONE') ...[
                         const SizedBox(height: Space.s8),
                         Text(
-                          _followUpLabel(appt.followUpRecommendation, false) ??
+                          _followUpLabel(
+                                appt.followUpRecommendation,
+                                AppStrings(
+                                  context
+                                      .read<AppSettingsCubit>()
+                                      .state
+                                      .language,
+                                ),
+                              ) ??
                               '',
                           style: t.bodySmall?.copyWith(color: c.brand),
                         ),
@@ -306,7 +314,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 const SizedBox(height: Space.s12),
                 _LiveQueueCard(
                   appointment: appt,
-                  isAm: false,
+                  s: AppStrings(
+                    context.read<AppSettingsCubit>().state.language,
+                  ),
                   onLoad: () => widget.onLoadQueueStatus!(appt),
                 ),
               ],
@@ -433,8 +443,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAm =
-        context.watch<AppSettingsCubit>().state.language == AppLanguage.am;
+    final lang = context.watch<AppSettingsCubit>().state.language;
+    final s = AppStrings(lang);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final state = context.watch<BookingBloc>().state;
@@ -448,16 +458,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
             : 0;
         return MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: isAm ? 'የእኔ ቀጠሮዎች' : 'My Appointments',
-            subtitle: isAm
-                ? 'ጥያቄዎችን፣ የተረጋገጡ ጉብኝቶችን እና QR ቲኬቶችን ይከታተሉ'
-                : 'Track requests, confirmed visits & QR tickets',
+            title: s.t('My Appointments'),
+            subtitle: s.t('Track requests, confirmed visits & QR tickets'),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
               StitchIconButton(
                 icon: Icons.refresh_rounded,
-                tooltip: isAm ? 'አድስ' : 'Refresh',
+                tooltip: s.t('Refresh'),
                 onPressed: widget.onRefresh,
                 onTeal: true,
                 visualSize: 40,
@@ -526,9 +534,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             const SizedBox(width: Space.s8),
                             Expanded(
                               child: Text(
-                                isAm
-                                    ? 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።'
-                                    : 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
+                                s.pick(
+                                  en: 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
+                                  am: 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።',
+                                  om: 'Gaaffileen kun hayyama doktoraa eegaa jiru. Erga mirkanaa\'ee booda tikkeetiin QR keessan ni banama.',
+                                  ti: 'እዞም ሕቶታት ፍቓድ ሓኪም ይጽበዩ ኣለዉ። ምስ ተረጋገጸ ትኬት QR ክኽፈት እዩ።',
+                                ),
                                 style: t.bodySmall?.copyWith(
                                   color: c.onWarningContainer,
                                 ),
@@ -543,7 +554,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       duration: AppMotion.medium,
                       switchInCurve: AppMotion.ease,
                       switchOutCurve: AppMotion.ease,
-                      child: _buildStateBody(context, state, isAm, t, c),
+                      child: _buildStateBody(context, state, s, t, c),
                     ),
                   ],
                 ),
@@ -558,7 +569,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget _buildStateBody(
     BuildContext context,
     BookingState state,
-    bool isAm,
+    AppStrings s,
     TextTheme t,
     AppColors c,
   ) {
@@ -568,7 +579,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     if (state is BookingFailure) {
       return StitchErrorState(
         key: ValueKey('error-${state.message}'),
-        title: isAm ? 'ቀጠሮዎችን መጫን አልተቻለም' : 'Could not load appointments',
+        title: s.t('Could not load appointments'),
         message: state.message,
         onRetry: widget.onRefresh,
       );
@@ -599,7 +610,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         if (activeWaitlist.isNotEmpty) ...[
           _WaitlistSection(
             entries: activeWaitlist,
-            isAm: isAm,
+            s: s,
             onAccept: widget.onAcceptWaitlistOffer,
             onDecline: widget.onDeclineWaitlistOffer,
             onLeave: widget.onLeaveWaitlist,
@@ -611,22 +622,24 @@ class _BookingsScreenState extends State<BookingsScreen> {
             icon: state.appointments.isEmpty
                 ? Icons.calendar_today_outlined
                 : Icons.event_busy_outlined,
-            actionLabel: state.appointments.isEmpty ? 'Book Appointment' : null,
+            actionLabel: state.appointments.isEmpty
+                ? s.t('Book Appointment')
+                : null,
             onAction: state.appointments.isEmpty
                 ? widget.onBookAppointment
                 : null,
             secondaryActionLabel: state.appointments.isEmpty
-                ? 'Browse Facilities'
+                ? s.t('Browse Facilities')
                 : null,
             onSecondaryAction: state.appointments.isEmpty
                 ? widget.onBrowseFacilities
                 : null,
-            title: isAm
-                ? 'እስካሁን ምንም ቀጠሮ የለም'
-                : state.appointments.isEmpty
-                ? 'No appointments yet'
-                : 'No appointments in this view',
-            subtitle: isAm ? 'ሆስፒታል ወይም ሐኪም በመፈለግ አዲስ ቀጠሮ ይያዙ።' : 'Search for a healthcare facility or doctor to request a new appointment.',
+            title: state.appointments.isEmpty
+                ? s.t('No appointments yet')
+                : s.t('No appointments in this view'),
+            subtitle: s.t(
+              'Search for a healthcare facility or doctor to request a new appointment.',
+            ),
           )
         else
           for (var i = 0; i < visible.length; i++)
@@ -634,7 +647,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               padding: const EdgeInsets.only(bottom: Space.s12),
               child: _AppointmentCard(
                 appt: visible[i],
-                isAm: isAm,
+                s: s,
                 onTapDetails: () => _openDetailsSheet(context, visible[i]),
                 onOpenTicket: () => widget.onOpenTicket(visible[i]),
                 onCancel: () => widget.onCancelAppointment(visible[i]),
@@ -655,7 +668,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 class _AppointmentCard extends StatelessWidget {
   const _AppointmentCard({
     required this.appt,
-    required this.isAm,
+    required this.s,
     required this.onTapDetails,
     required this.onOpenTicket,
     required this.onCancel,
@@ -665,7 +678,7 @@ class _AppointmentCard extends StatelessWidget {
   });
 
   final AppointmentItem appt;
-  final bool isAm;
+  final AppStrings s;
   final VoidCallback onTapDetails;
   final VoidCallback onOpenTicket;
   final VoidCallback onCancel;
@@ -738,7 +751,7 @@ class _AppointmentCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isAm ? 'ቀን እና ሰዓት' : 'Date & time',
+                        s.t('Date & time'),
                         style: t.labelSmall?.copyWith(color: c.text2),
                       ),
                       const SizedBox(height: Space.s4),
@@ -768,7 +781,7 @@ class _AppointmentCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      isAm ? 'የማጣቀሻ ቁጥር' : 'Reference ID',
+                      s.t('Reference ID'),
                       style: t.labelSmall?.copyWith(color: c.text2),
                     ),
                     const SizedBox(height: Space.s2),
@@ -782,9 +795,12 @@ class _AppointmentCard extends StatelessWidget {
           if (appt.status == 'Pending') ...[
             const SizedBox(height: Space.s8),
             Text(
-              isAm
-                  ? 'በዶክተሩ እየተገመገመ ነው። ከተረጋገጠ በኋላ የQR ቲኬት ይሰጣል።'
-                  : 'Awaiting review by ${appt.doctorName ?? 'your doctor'}. Your QR ticket will be issued once approved.',
+              s.pick(
+                en: 'Awaiting review by ${appt.doctorName ?? 'your doctor'}. Your QR ticket will be issued once approved.',
+                am: 'በዶክተሩ እየተገመገመ ነው። ከተረጋገጠ በኋላ የQR ቲኬት ይሰጣል።',
+                om: 'Gamaaggama ${appt.doctorName ?? 'doktoraa'} eegaa jira. Erga hayyamamee booda tikkeetiin QR ni kennama.',
+                ti: 'ብ${appt.doctorName ?? 'ሓኪምኩም'} ይግምገም ኣሎ። ምስ ተፈቕደ ትኬት QR ክውሃብ እዩ።',
+              ),
               style: t.bodySmall?.copyWith(color: c.text2),
             ),
           ],
@@ -792,7 +808,7 @@ class _AppointmentCard extends StatelessWidget {
             const SizedBox(height: Space.s8),
             _LiveQueueCard(
               appointment: appt,
-              isAm: isAm,
+              s: s,
               onLoad: () => onLoadQueueStatus!(appt),
             ),
           ],
@@ -821,7 +837,7 @@ class _AppointmentCard extends StatelessWidget {
                       const SizedBox(width: Space.s8),
                       Expanded(
                         child: Text(
-                          isAm ? 'የጉብኝት ማጠቃለያ' : 'Visit summary',
+                          s.t('Visit summary'),
                           style: t.labelMedium,
                         ),
                       ),
@@ -837,11 +853,11 @@ class _AppointmentCard extends StatelessWidget {
                       style: t.bodySmall?.copyWith(color: c.text2),
                     ),
                   ],
-                  if (_followUpLabel(appt.followUpRecommendation, isAm) !=
+                  if (_followUpLabel(appt.followUpRecommendation, s) !=
                       null) ...[
                     const SizedBox(height: Space.s4),
                     Text(
-                      _followUpLabel(appt.followUpRecommendation, isAm)!,
+                      _followUpLabel(appt.followUpRecommendation, s)!,
                       style: t.bodySmall?.copyWith(color: c.brand),
                     ),
                   ],
@@ -859,29 +875,29 @@ class _AppointmentCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onOpenTicket,
                   icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                  label: Text(isAm ? 'QR ቲኬት' : 'View QR Ticket'),
+                  label: Text(s.t('View QR Ticket')),
                 ),
               OutlinedButton(
                 onPressed: onTapDetails,
-                child: Text(isAm ? 'ዝርዝር' : 'Details'),
+                child: Text(s.t('Details')),
               ),
               if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
                   onReschedule != null)
                 OutlinedButton(
                   onPressed: onReschedule,
-                  child: Text(isAm ? 'ቀይር' : 'Reschedule'),
+                  child: Text(s.t('Reschedule')),
                 ),
               if (appt.status == 'Pending' || appt.status == 'Confirmed')
                 TextButton(
                   onPressed: onCancel,
                   style: TextButton.styleFrom(foregroundColor: c.danger),
-                  child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
+                  child: Text(s.t('Cancel')),
                 ),
               if (appt.status == 'Completed' && onReview != null)
                 FilledButton.icon(
                   onPressed: onReview,
                   icon: const Icon(Icons.rate_review_outlined, size: 18),
-                  label: const Text('Leave review'),
+                  label: Text(s.t('Leave review')),
                 ),
             ],
           ),
@@ -960,14 +976,14 @@ class _TimelineStep extends StatelessWidget {
 class _WaitlistSection extends StatefulWidget {
   const _WaitlistSection({
     required this.entries,
-    required this.isAm,
+    required this.s,
     this.onAccept,
     this.onDecline,
     this.onLeave,
   });
 
   final List<WaitlistEntryItem> entries;
-  final bool isAm;
+  final AppStrings s;
   final void Function(WaitlistEntryItem entry)? onAccept;
   final void Function(WaitlistEntryItem entry)? onDecline;
   final void Function(WaitlistEntryItem entry)? onLeave;
@@ -1021,7 +1037,7 @@ class _WaitlistSectionState extends State<_WaitlistSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          widget.isAm ? 'የጥበቃ ዝርዝር' : 'Waitlist',
+          widget.s.t('Waitlist'),
           style: t.titleSmall?.copyWith(color: c.text1),
         ),
         const SizedBox(height: Space.s8),
@@ -1033,7 +1049,7 @@ class _WaitlistSectionState extends State<_WaitlistSection> {
             child: _WaitlistEntryCard(
               entry: widget.entries[i],
               nowUtc: _now,
-              isAm: widget.isAm,
+              s: widget.s,
               onAccept: widget.onAccept,
               onDecline: widget.onDecline,
               onLeave: widget.onLeave,
@@ -1048,7 +1064,7 @@ class _WaitlistEntryCard extends StatelessWidget {
   const _WaitlistEntryCard({
     required this.entry,
     required this.nowUtc,
-    required this.isAm,
+    required this.s,
     this.onAccept,
     this.onDecline,
     this.onLeave,
@@ -1056,7 +1072,7 @@ class _WaitlistEntryCard extends StatelessWidget {
 
   final WaitlistEntryItem entry;
   final DateTime nowUtc;
-  final bool isAm;
+  final AppStrings s;
   final void Function(WaitlistEntryItem entry)? onAccept;
   final void Function(WaitlistEntryItem entry)? onDecline;
   final void Function(WaitlistEntryItem entry)? onLeave;
@@ -1077,12 +1093,17 @@ class _WaitlistEntryCard extends StatelessWidget {
   String _formatRemaining(DateTime expiresAt) {
     final diff = expiresAt.toUtc().difference(nowUtc);
     if (diff.isNegative || diff.inSeconds == 0) {
-      return isAm ? 'ጊዜው አልፏል' : 'Offer expired';
+      return s.t('Offer expired');
     }
     final totalSecs = diff.inSeconds;
     final mins = (totalSecs ~/ 60).toString().padLeft(2, '0');
     final secs = (totalSecs % 60).toString().padLeft(2, '0');
-    return isAm ? 'ቀሪ ጊዜ $mins:$secs' : 'Expires in $mins:$secs';
+    return s.pick(
+      en: 'Expires in $mins:$secs',
+      am: 'ቀሪ ጊዜ $mins:$secs',
+      om: 'Yeroon hafu $mins:$secs',
+      ti: 'ዝተረፈ ግዜ $mins:$secs',
+    );
   }
 
   @override
@@ -1166,27 +1187,25 @@ class _WaitlistEntryCard extends StatelessWidget {
                 if (!expired && onAccept != null)
                   FilledButton(
                     onPressed: () => onAccept!(entry),
-                    child: Text(isAm ? 'ተቀበል' : 'Accept'),
+                    child: Text(s.t('Accept')),
                   ),
                 if (onDecline != null)
                   OutlinedButton(
                     onPressed: () => onDecline!(entry),
-                    child: Text(isAm ? 'አልፈልግም' : 'Decline'),
+                    child: Text(s.t('Decline')),
                   ),
               ],
             ),
           ] else ...[
             Text(
-              isAm
-                  ? 'ክፍት ሰዓት በመጠበቅ ላይ'
-                  : 'Waiting for an available slot',
+              s.t('Waiting for an available slot'),
               style: t.bodySmall?.copyWith(color: c.text2),
             ),
             if (onLeave != null) ...[
               const SizedBox(height: Space.s8),
               OutlinedButton(
                 onPressed: () => onLeave!(entry),
-                child: Text(isAm ? 'ከዝርዝሩ ውጣ' : 'Leave waitlist'),
+                child: Text(s.t('Leave waitlist')),
               ),
             ],
           ],
@@ -1196,12 +1215,12 @@ class _WaitlistEntryCard extends StatelessWidget {
   }
 }
 
-String? _followUpLabel(String? code, bool isAm) {
+String? _followUpLabel(String? code, AppStrings s) {
   switch (code) {
     case '2_WEEKS':
-      return isAm ? 'በ2 ሳምንት ውስጥ ተመልሰው ይታዩ' : 'Follow-up in 2 weeks';
+      return s.t('Follow-up in 2 weeks');
     case '1_MONTH':
-      return isAm ? 'በ1 ወር ውስጥ ተመልሰው ይታዩ' : 'Follow-up in 1 month';
+      return s.t('Follow-up in 1 month');
     default:
       return null;
   }
@@ -1210,12 +1229,12 @@ String? _followUpLabel(String? code, bool isAm) {
 class _LiveQueueCard extends StatefulWidget {
   const _LiveQueueCard({
     required this.appointment,
-    required this.isAm,
+    required this.s,
     required this.onLoad,
   });
 
   final AppointmentItem appointment;
-  final bool isAm;
+  final AppStrings s;
   final Future<QueueStatusItem> Function() onLoad;
 
   @override
@@ -1278,34 +1297,36 @@ class _LiveQueueCardState extends State<_LiveQueueCard> {
           Expanded(
             child: _loading
                 ? Text(
-                    widget.isAm
-                        ? 'የወረፋ መረጃ በመጫን ላይ...'
-                        : 'Loading live queue...',
+                    widget.s.t('Loading live queue...'),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   )
                 : _failed || _status == null || _status!.queuePosition == null
                 ? Text(
-                    widget.isAm
-                        ? 'የወረፋ መረጃን ማግኘት አልተቻለም'
-                        : 'Queue estimate unavailable',
+                    widget.s.t('Queue estimate unavailable'),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.isAm
-                            ? 'ወረፋ #${_status!.queuePosition}'
-                            : 'Queue #${_status!.queuePosition}',
+                        widget.s.pick(
+                          en: 'Queue #${_status!.queuePosition}',
+                          am: 'ወረፋ #${_status!.queuePosition}',
+                          om: 'Tartiiba #${_status!.queuePosition}',
+                          ti: 'ሪጋ #${_status!.queuePosition}',
+                        ),
                         style: t.labelLarge?.copyWith(
                           fontFeatures: AppType.tabular,
                         ),
                       ),
                       const SizedBox(height: Space.s2),
                       Text(
-                        widget.isAm
-                            ? 'ከፊትዎ ${_status!.checkedInAhead} · ግምታዊ ${_status!.estimatedWaitMinutes} ደቂቃ'
-                            : '${_status!.checkedInAhead} ahead · ~${_status!.estimatedWaitMinutes} min wait',
+                        widget.s.pick(
+                          en: '${_status!.checkedInAhead} ahead · ~${_status!.estimatedWaitMinutes} min wait',
+                          am: 'ከፊትዎ ${_status!.checkedInAhead} · ግምታዊ ${_status!.estimatedWaitMinutes} ደቂቃ',
+                          om: '${_status!.checkedInAhead} dura · ~daqiiqaa ${_status!.estimatedWaitMinutes} eegumsa',
+                          ti: 'ቅድሜኹም ${_status!.checkedInAhead} · ~${_status!.estimatedWaitMinutes} ደቒቕ ምጽባይ',
+                        ),
                         style: t.bodySmall?.copyWith(
                           color: c.text2,
                           fontFeatures: AppType.tabular,
@@ -1315,7 +1336,7 @@ class _LiveQueueCardState extends State<_LiveQueueCard> {
                   ),
           ),
           IconButton(
-            tooltip: widget.isAm ? 'ወረፋ አድስ' : 'Refresh queue',
+            tooltip: widget.s.t('Refresh queue'),
             onPressed: _loading ? null : _fetch,
             icon: const Icon(Icons.refresh_rounded, size: 18),
           ),

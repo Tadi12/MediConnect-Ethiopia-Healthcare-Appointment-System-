@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -455,18 +457,23 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
         final receptionists = _staff
             .where((member) => member.role == 'CHECK_IN_STAFF')
             .length;
+        final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
         final active = _staff.where((member) => member.isActive).length;
         final members = _filteredStaff;
         return MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: 'Staff management',
-            subtitle:
-                'Manage doctor and front-desk accounts for your facility.',
+            title: s.t('Staff management'),
+            subtitle: s.pick(
+              en: 'Manage doctor and front-desk accounts for your facility.',
+              am: 'ለተቋምዎ የዶክተሮች እና የአቀባበል አካውንቶችን ያስተዳድሩ።',
+              om: 'Herrega doktoraa fi simannaa dhaabbata keessanii bulchaa.',
+              ti: 'ኣካውንታት ሓኪምን ኣቀባበላን ትካልኩም ኣመሓድሩ።',
+            ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
               StitchIconButton(
-                tooltip: 'Refresh',
+                tooltip: s.t('Refresh'),
                 onPressed: _loading ? null : _load,
                 icon: Icons.refresh_outlined,
                 onTeal: true,
@@ -660,11 +667,31 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                         ? Icons.groups_outlined
                         : Icons.search_off_outlined,
                     title: _staff.isEmpty
-                        ? 'No staff accounts yet'
-                        : 'No matching team members',
+                        ? s.pick(
+                            en: 'No staff accounts yet',
+                            am: 'እስካሁን ምንም የሰራተኛ አካውንት የለም',
+                            om: 'Hanga ammaatti herregni hojjetaa hin jiru',
+                            ti: 'ክሳብ ሕጂ ኣካውንት ሰራሕተኛ የለን',
+                          )
+                        : s.pick(
+                            en: 'No matching team members',
+                            am: 'የሚመሳሰል የቡድን አባል የለም',
+                            om: 'Miseensi garee walsimu hin jiru',
+                            ti: 'ዝሰማማዕ ኣባል ጋንታ የለን',
+                          ),
                     subtitle: _staff.isEmpty
-                        ? 'Add a doctor or receptionist to get started.'
-                        : 'Try a different search or role filter.',
+                        ? s.pick(
+                            en: 'Add a doctor or receptionist to get started.',
+                            am: 'ለመጀመር ዶክተር ወይም አቀባበል ያክሉ።',
+                            om: 'Jalqabuuf doktora ykn simataa dabalaa.',
+                            ti: 'ንምጅማር ሓኪም ወይ ኣቀባበላ ወስኹ።',
+                          )
+                        : s.pick(
+                            en: 'Try a different search or role filter.',
+                            am: 'ሌላ ፍለጋ ወይም የሥራ ድርሻ ማጣሪያ ይሞክሩ።',
+                            om: 'Barbaacha ykn calaltuu gahee biraa yaalaa.',
+                            ti: 'ካልእ ምድላይ ወይ መጽረዪ ተራ ፈትኑ።',
+                          ),
                   )
                 else if (wide)
                   _staffTable(context, members)

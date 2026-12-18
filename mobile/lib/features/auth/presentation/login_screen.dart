@@ -138,10 +138,8 @@ class _LoginScreenState extends State<LoginScreen> {
         top: false,
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: s.isAm ? 'እንኳን በደህና ተመለሱ' : 'Welcome back',
-            subtitle: s.isAm
-                ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።'
-                : 'Sign in with your phone number or email to continue.',
+            title: s.t('Welcome back'),
+            subtitle: s.t('Sign in with your phone number or email to continue.'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -196,9 +194,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
-                              hintText: s.isAm
-                                  ? 'የይለፍ ቃልዎን ያስገቡ'
-                                  : 'Enter your password',
+                              hintText: s.pick(
+                                en: 'Enter your password',
+                                am: 'የይለፍ ቃልዎን ያስገቡ',
+                                om: 'Jecha iccitii keessan galchaa',
+                                ti: 'ቃል ምስጢርኩም ኣእትዉ',
+                              ),
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
                                 tooltip: _obscurePassword
@@ -243,7 +244,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     const SizedBox(width: Space.s8),
                                     Flexible(
                                       child: Text(
-                                        s.isAm ? 'አስታውሰኝ' : 'Remember me',
+                                        s.t('Remember me'),
                                         style: t.bodyMedium?.copyWith(
                                           color: c.text2,
                                         ),
@@ -291,9 +292,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       spacing: Space.s4,
                       children: [
                         Text(
-                          s.isAm
-                              ? 'ለሜዲኮኔክት ኢትዮጵያ አዲስ ነዎት?'
-                              : 'New to MediConnect Ethiopia?',
+                          s.t('New to MediConnect Ethiopia?'),
                           style: t.bodyMedium?.copyWith(color: c.text2),
                           textAlign: TextAlign.center,
                         ),
@@ -311,9 +310,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? null
                               : widget.onRegisterFacility,
                           child: Text(
-                            s.isAm
-                                ? 'የጤና ተቋም ይመዝግቡ'
-                                : 'Register a healthcare facility',
+                            s.t('Register a healthcare facility'),
                           ),
                         ),
                       ),

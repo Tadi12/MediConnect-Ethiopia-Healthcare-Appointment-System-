@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -220,6 +222,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     final visible = _visibleItems;
@@ -228,14 +231,19 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
       onRefresh: _load,
       child: MediConnectTealPage(
         header: MediConnectTealHeader(
-          title: 'Appointment Requests',
-          subtitle: 'Approve to issue the patient’s QR ticket.',
+          title: s.t('Appointment Requests'),
+          subtitle: s.pick(
+            en: 'Approve to issue the patient’s QR ticket.',
+            am: 'የታካሚውን QR ቲኬት ለመስጠት ያጽድቁ።',
+            om: 'Tikkeetii QR dhukkubsataa kennuuf mirkaneessaa.',
+            ti: 'ትኬት QR ሕሙም ንምሃብ ኣጽድቑ።',
+          ),
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
           actions: [
             StitchIconButton(
               icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
+              tooltip: s.t('Refresh'),
               onPressed: _load,
               onTeal: true,
               visualSize: 40,
@@ -258,14 +266,14 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
             child: Row(
               children: [
                 _RequestFilterChip(
-                  label: 'Pending',
+                  label: s.t('Pending'),
                   count: _count(_RequestFilter.pending),
                   selected: _filter == _RequestFilter.pending,
                   onTap: () => setState(() => _filter = _RequestFilter.pending),
                 ),
                 const SizedBox(width: Space.s8),
                 _RequestFilterChip(
-                  label: 'Approved',
+                  label: s.t('Approved'),
                   count: _count(_RequestFilter.approved),
                   selected: _filter == _RequestFilter.approved,
                   onTap: () =>
@@ -273,7 +281,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 ),
                 const SizedBox(width: Space.s8),
                 _RequestFilterChip(
-                  label: 'Rejected',
+                  label: s.t('Rejected'),
                   count: _count(_RequestFilter.rejected),
                   selected: _filter == _RequestFilter.rejected,
                   onTap: () =>
@@ -281,7 +289,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 ),
                 const SizedBox(width: Space.s8),
                 StitchIconButton(
-                  tooltip: 'Refresh requests',
+                  tooltip: s.t('Refresh'),
                   icon: Icons.refresh_rounded,
                   onPressed: _loading ? null : _load,
                 ),
@@ -312,17 +320,44 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 _RequestFilter.rejected => Icons.event_busy_outlined,
               },
               title: switch (_filter) {
-                _RequestFilter.pending => 'No pending requests',
-                _RequestFilter.approved => 'No approved appointments',
-                _RequestFilter.rejected => 'No rejected requests',
+                _RequestFilter.pending => s.pick(
+                  en: 'No pending requests',
+                  am: 'በመጠባበቅ ላይ ያሉ ጥያቄዎች የሉም',
+                  om: 'Gaaffiin eegu hin jiru',
+                  ti: 'ዝጽበዩ ሕቶታት የለዉን',
+                ),
+                _RequestFilter.approved => s.pick(
+                  en: 'No approved appointments',
+                  am: 'የጸደቁ ቀጠሮዎች የሉም',
+                  om: 'Beellamni mirkanaa\'e hin jiru',
+                  ti: 'ዝጸደቑ ቆጸራታት የለዉን',
+                ),
+                _RequestFilter.rejected => s.pick(
+                  en: 'No rejected requests',
+                  am: 'ውድቅ የተደረጉ ጥያቄዎች የሉም',
+                  om: 'Gaaffiin kufame hin jiru',
+                  ti: 'ዝተነጽጉ ሕቶታት የለዉን',
+                ),
               },
               subtitle: switch (_filter) {
-                _RequestFilter.pending =>
-                  'New requests assigned to you will appear here.',
-                _RequestFilter.approved =>
-                  'Approved appointments will appear here.',
-                _RequestFilter.rejected =>
-                  'Rejected requests will appear here.',
+                _RequestFilter.pending => s.pick(
+                  en: 'New requests assigned to you will appear here.',
+                  am: 'ለእርስዎ የተመደቡ አዲስ ጥያቄዎች እዚህ ይታያሉ።',
+                  om: 'Gaaffileen haaraan isiniif ramadaman asitti mul\'atu.',
+                  ti: 'ንዓኹም ዝተመደቡ ሓደሽቲ ሕቶታት ኣብዚ ክረኣዩ እዮም።',
+                ),
+                _RequestFilter.approved => s.pick(
+                  en: 'Approved appointments will appear here.',
+                  am: 'የጸደቁ ቀጠሮዎች እዚህ ይታያሉ።',
+                  om: 'Beellamoonni mirkanaa\'an asitti mul\'atu.',
+                  ti: 'ዝጸደቑ ቆጸራታት ኣብዚ ክረኣዩ እዮም።',
+                ),
+                _RequestFilter.rejected => s.pick(
+                  en: 'Rejected requests will appear here.',
+                  am: 'ውድቅ የተደረጉ ጥያቄዎች እዚህ ይታያሉ።',
+                  om: 'Gaaffileen kufaman asitti mul\'atu.',
+                  ti: 'ዝተነጽጉ ሕቶታት ኣብዚ ክረኣዩ እዮም።',
+                ),
               },
             )
           else

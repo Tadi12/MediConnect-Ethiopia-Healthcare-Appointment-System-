@@ -416,17 +416,18 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  String _greeting(bool isAm) {
+  String _greeting(AppStrings s) {
     final hour = toEatTime(DateTime.now().toUtc()).hour;
-    if (hour < 12) return isAm ? 'እንደምን አደሩ' : 'Good morning';
-    if (hour < 17) return isAm ? 'እንደምን ዋሉ' : 'Good afternoon';
-    return isAm ? 'እንደምን አመሹ' : 'Good evening';
+    if (hour < 12) return s.t('Good morning');
+    if (hour < 17) return s.t('Good afternoon');
+    return s.t('Good evening');
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = settings.language == AppLanguage.am;
+    final s = AppStrings(settings.language);
+    final isAm = s.isAm;
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final state = context.watch<DiscoveryBloc>().state;
@@ -450,8 +451,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     }
 
     final greetingText = patientName.isNotEmpty
-        ? (isAm ? '${_greeting(isAm)}፣ $patientName' : '${_greeting(isAm)}, $patientName')
-        : _greeting(isAm);
+        ? (isAm ? '${_greeting(s)}፣ $patientName' : '${_greeting(s)}, $patientName')
+        : _greeting(s);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -459,7 +460,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         return MediConnectTealPage(
           header: MediConnectTealHeader(
             greeting: greetingText,
-            title: isAm ? 'ተቋማትን ያስሱ' : 'Explore facilities',
+            title: s.t('Explore facilities'),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
@@ -666,7 +667,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                             : c.warning,
                                       )
                                     : null,
-                                label: Text(filter),
+                                label: Text(s.t(filter)),
                                 selected: _typeFilter == filter,
                                 onSelected: (_) =>
                                     setState(() => _typeFilter = filter),
@@ -752,15 +753,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     AppColors c,
     double maxWidth,
   ) {
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     if (state is DiscoveryLoading) {
       return const ExploreScreenSkeleton(key: ValueKey('loading'));
     }
     if (state is DiscoveryFailure) {
       return StitchErrorState(
         key: const ValueKey('failure'),
-        title: isAm ? 'ተቋማትን መጫን አልተቻለም' : 'Unable to load facilities',
+        title: s.t('Unable to load facilities'),
         message: state.message,
-        retryLabel: isAm ? 'ዳግም ሞክር' : 'Retry',
+        retryLabel: s.t('Retry'),
         onRetry: () =>
             context.read<DiscoveryBloc>().add(const DiscoveryLoadRequested()),
       );
@@ -848,7 +850,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  isAm ? 'በአቅራቢያ ያሉ ተቋማት' : 'Nearby facilities',
+                  s.t('Nearby facilities'),
                   style: t.titleSmall,
                 ),
               ),
@@ -906,7 +908,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (widget.enableMapTiles) MapTilesFallback(isAm: isAm),
+                    if (widget.enableMapTiles) const MapTilesFallback(),
                     FlutterMap(
                       options: MapOptions(
                         initialCenter: LatLng(
@@ -1008,7 +1010,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  isAm ? 'በአቅራቢያ ያሉ ተቋማት' : 'Nearby facilities',
+                  s.t('Nearby facilities'),
                   style: t.titleMedium,
                 ),
               ),
@@ -1418,7 +1420,11 @@ class _FacilityCard extends StatelessWidget {
                       Expanded(
                         child: FilledButton(
                           onPressed: onTap,
-                          child: Text(isAm ? 'ዝርዝሮችን ይመልከቱ' : 'View Details'),
+                          child: Text(
+                            AppStrings(
+                              context.watch<AppSettingsCubit>().state.language,
+                            ).t('View Details'),
+                          ),
                         ),
                       ),
                       const SizedBox(width: Space.s8),
@@ -1713,7 +1719,7 @@ class _FacilityLocationCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (enableMapTiles) MapTilesFallback(isAm: isAm),
+                      if (enableMapTiles) const MapTilesFallback(),
                       FlutterMap(
                         options: MapOptions(
                           initialCenter: LatLng(

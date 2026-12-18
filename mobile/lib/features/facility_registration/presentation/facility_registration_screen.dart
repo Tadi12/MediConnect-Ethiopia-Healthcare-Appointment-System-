@@ -277,11 +277,16 @@ class _FacilityRegistrationScreenState
   }
 
   Future<bool> _saveDraft({bool silent = false}) async {
-    final isAm = _isAm();
+    final s = _strings();
     if (_facilityName.text.trim().isEmpty) {
       showFacilityApplicationMessage(
         context,
-        isAm ? 'የተቋሙ ስም ያስፈልጋል' : 'Facility name is required to save a draft.',
+        s.pick(
+          en: 'Facility name is required to save a draft.',
+          am: 'የተቋሙ ስም ያስፈልጋል',
+          om: 'Wixinee olkaa\'uuf maqaan dhaabbataa barbaachisa.',
+          ti: 'ረቂቕ ንምዕቃብ ስም ትካል የድሊ።',
+        ),
       );
       return false;
     }
@@ -305,7 +310,12 @@ class _FacilityRegistrationScreenState
       if (mounted && !silent) {
         showFacilityApplicationMessage(
           context,
-          isAm ? 'ረቂቁ ተቀምጧል' : 'Draft saved.',
+          s.pick(
+            en: 'Draft saved.',
+            am: 'ረቂቁ ተቀምጧል',
+            om: 'Wixineen olkaa\'ameera.',
+            ti: 'ረቂቕ ተዓቂቡ።',
+          ),
         );
       }
       return true;
@@ -319,52 +329,65 @@ class _FacilityRegistrationScreenState
     }
   }
 
-  bool _isAm() {
+  AppStrings _strings() {
     final settings = context.read<AppSettingsCubit>().state;
-    return AppStrings(settings.language).isAm;
+    return AppStrings(settings.language);
   }
 
   bool _validateStep(int step) {
-    final isAm = _isAm();
+    final s = _strings();
     String? missing;
     switch (step) {
       case 0:
         if (_facilityName.text.trim().isEmpty) {
-          missing = isAm ? 'የተቋሙ ስም' : 'facility name';
+          missing = s.pick(en: 'facility name', am: 'የተቋሙ ስም', om: 'maqaa dhaabbataa', ti: 'ስም ትካል');
         } else if (_licenseNumber.text.trim().isEmpty) {
-          missing = isAm ? 'የአሠራር ፈቃድ ቁጥር' : 'operating license number';
+          missing = s.pick(en: 'operating license number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'lakkoofsa hayyama hojii', ti: 'ቁጽሪ ፍቓድ ስራሕ');
         } else if (_officialEmail.text.trim().isEmpty) {
-          missing = isAm ? 'ኦፊሴላዊ ኢሜይል' : 'official email';
+          missing = s.pick(en: 'official email', am: 'ኦፊሴላዊ ኢሜይል', om: 'imeelii waajjiraa', ti: 'ወግዓዊ ኢመይል');
         } else if (_officialPhone.text.trim().isEmpty) {
-          missing = isAm ? 'ኦፊሴላዊ ስልክ' : 'official phone';
+          missing = s.pick(en: 'official phone', am: 'ኦፊሴላዊ ስልክ', om: 'bilbila waajjiraa', ti: 'ወግዓዊ ስልኪ');
         }
       case 1:
         if (_city.text.trim().isEmpty) {
-          missing = isAm ? 'ከተማ' : 'city';
+          missing = s.pick(en: 'city', am: 'ከተማ', om: 'magaalaa', ti: 'ከተማ');
         } else if (_streetAddress.text.trim().isEmpty) {
-          missing = isAm ? 'የጎዳና አድራሻ' : 'street address';
+          missing = s.pick(en: 'street address', am: 'የጎዳና አድራሻ', om: 'teessoo daandii', ti: 'ኣድራሻ ጎደና');
         }
       case 3:
         if (_repName.text.trim().isEmpty) {
-          missing = isAm ? 'የወኪሉ ሙሉ ስም' : 'representative full name';
+          missing = s.pick(en: 'representative full name', am: 'የወኪሉ ሙሉ ስም', om: 'maqaa guutuu bakka bu\'aa', ti: 'ምሉእ ስም ወኪል');
         } else if (_repPhone.text.trim().isEmpty) {
-          missing = isAm ? 'የወኪሉ ስልክ' : 'representative phone';
+          missing = s.pick(en: 'representative phone', am: 'የወኪሉ ስልክ', om: 'bilbila bakka bu\'aa', ti: 'ስልኪ ወኪል');
         } else if (_repEmail.text.trim().isEmpty) {
-          missing = isAm ? 'የወኪሉ ኢሜይል' : 'representative email';
+          missing = s.pick(en: 'representative email', am: 'የወኪሉ ኢሜይል', om: 'imeelii bakka bu\'aa', ti: 'ኢመይል ወኪል');
         } else if (!_repAuthorized) {
-          missing = isAm
-              ? 'የሥልጣን ማረጋገጫ'
-              : 'representative authorization confirmation';
+          missing = s.pick(
+            en: 'representative authorization confirmation',
+            am: 'የሥልጣን ማረጋገጫ',
+            om: 'mirkaneessa aangoo bakka bu\'aa',
+            ti: 'ምርግጋጽ ስልጣን ወኪል',
+          );
         }
       case 5:
         if (!_submissionConfirmed) {
-          missing = isAm ? 'የማስገባት ማረጋገጫ' : 'submission confirmation';
+          missing = s.pick(
+            en: 'submission confirmation',
+            am: 'የማስገባት ማረጋገጫ',
+            om: 'mirkaneessa galchuu',
+            ti: 'ምርግጋጽ ምእታው',
+          );
         }
     }
     if (missing != null) {
       showFacilityApplicationMessage(
         context,
-        isAm ? '$missing ያስፈልጋል።' : 'Please provide: $missing.',
+        s.pick(
+          en: 'Please provide: $missing.',
+          am: '$missing ያስፈልጋል።',
+          om: 'Maaloo galchaa: $missing.',
+          ti: 'በጃኹም ኣእትዉ: $missing።',
+        ),
       );
       return false;
     }
@@ -383,7 +406,7 @@ class _FacilityRegistrationScreenState
   }
 
   Future<void> _submit() async {
-    final isAm = _isAm();
+    final s = _strings();
     if (_busy) return;
     setState(() => _busy = true);
     try {
@@ -397,16 +420,26 @@ class _FacilityRegistrationScreenState
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          title: Text(isAm ? 'ማመልከቻው ገብቷል' : 'Application submitted'),
+          title: Text(
+            s.pick(
+              en: 'Application submitted',
+              am: 'ማመልከቻው ገብቷል',
+              om: 'Iyyannoon galmeeffameera',
+              ti: 'መመልከቻ ተላኢኹ',
+            ),
+          ),
           content: Text(
-            isAm
-                ? 'የማመልከቻ ቁጥርዎ ${submitted.applicationReference} ነው። የሥርዓት አስተዳዳሪው ሰነዶቹን ይመረምራል።'
-                : 'Your application reference is ${submitted.applicationReference}. A system administrator will review your documents.',
+            s.pick(
+              en: 'Your application reference is ${submitted.applicationReference}. A system administrator will review your documents.',
+              am: 'የማመልከቻ ቁጥርዎ ${submitted.applicationReference} ነው። የሥርዓት አስተዳዳሪው ሰነዶቹን ይመረምራል።',
+              om: 'Lakkoofsi wabii iyyannoo keessanii ${submitted.applicationReference} dha. Bulchaan sirnaa sanadoota keessan ni gamaaggama.',
+              ti: 'ቁጽሪ መወከሲ መመልከቻኹም ${submitted.applicationReference} እዩ። ኣመሓዳሪ ስርዓት ሰነዳትኩም ክግምግም እዩ።',
+            ),
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(isAm ? 'እሺ' : 'OK'),
+              child: Text(s.t('OK')),
             ),
           ],
         ),
@@ -427,7 +460,7 @@ class _FacilityRegistrationScreenState
   }
 
   Future<void> _pickAndUpload(FacilityDocumentType type) async {
-    final isAm = _isAm();
+    final s = _strings();
     if (_applicationId == null) {
       final saved = await _saveDraft(silent: true);
       if (!saved || !mounted) return;
@@ -444,7 +477,12 @@ class _FacilityRegistrationScreenState
     if (bytes == null) {
       showFacilityApplicationMessage(
         context,
-        isAm ? 'የፋይሉን ይዘት መጫን አልተቻለም።' : 'Could not read the selected file.',
+        s.pick(
+          en: 'Could not read the selected file.',
+          am: 'የፋይሉን ይዘት መጫን አልተቻለም።',
+          om: 'Faayilii filatame dubbisuun hin danda\'amne.',
+          ti: 'ዝተመርጸ ፋይል ምንባብ ኣይተኻእለን።',
+        ),
       );
       return;
     }
@@ -452,16 +490,24 @@ class _FacilityRegistrationScreenState
     if (mime == null) {
       showFacilityApplicationMessage(
         context,
-        isAm
-            ? 'PDF ወይም ምስል (JPG፣ PNG፣ WebP) ይምረጡ።'
-            : 'Please choose a PDF or image (JPG, PNG, WebP).',
+        s.pick(
+          en: 'Please choose a PDF or image (JPG, PNG, WebP).',
+          am: 'PDF ወይም ምስል (JPG፣ PNG፣ WebP) ይምረጡ።',
+          om: 'Maaloo PDF ykn suuraa (JPG, PNG, WebP) filadhaa.',
+          ti: 'በጃኹም PDF ወይ ስእሊ (JPG, PNG, WebP) ምረጹ።',
+        ),
       );
       return;
     }
     if (bytes.length > 8 * 1024 * 1024) {
       showFacilityApplicationMessage(
         context,
-        isAm ? 'ሰነዱ ከ8 MB መብጠት የለበትም።' : 'Document must be 8 MB or smaller.',
+        s.pick(
+          en: 'Document must be 8 MB or smaller.',
+          am: 'ሰነዱ ከ8 MB መብጠት የለበትም።',
+          om: 'Sanadni 8 MB ykn isaa gadi ta\'uu qaba.',
+          ti: 'ሰነድ 8 MB ወይ ካብኡ ዝንእስ ክኸውን ኣለዎ።',
+        ),
       );
       return;
     }
@@ -479,7 +525,12 @@ class _FacilityRegistrationScreenState
       if (mounted) {
         showFacilityApplicationMessage(
           context,
-          isAm ? 'ሰነዱ ተጭኗል' : 'Document uploaded.',
+          s.pick(
+            en: 'Document uploaded.',
+            am: 'ሰነዱ ተጭኗል',
+            om: 'Sanadni olkaa\'ameera.',
+            ti: 'ሰነድ ተጻዒኑ።',
+          ),
         );
       }
     } catch (e) {
@@ -532,16 +583,16 @@ class _FacilityRegistrationScreenState
     );
   }
 
-  List<String> _stepTitles(bool isAm) => [
-    isAm ? 'የተቋም መረጃ' : 'Facility information',
-    isAm ? 'ቦታ' : 'Location',
-    isAm ? 'አገልግሎቶች' : 'Healthcare services',
-    isAm ? 'ተወካይ' : 'Authorized representative',
-    isAm ? 'ሰነዶች' : 'Supporting documents',
-    isAm ? 'ግምገማ እና ማስገባት' : 'Review and submit',
+  List<String> _stepTitles(AppStrings s) => [
+    s.pick(en: 'Facility information', am: 'የተቋም መረጃ', om: 'Odeeffannoo dhaabbataa', ti: 'ሓበሬታ ትካል'),
+    s.pick(en: 'Location', am: 'ቦታ', om: 'Bakka', ti: 'ቦታ'),
+    s.pick(en: 'Healthcare services', am: 'አገልግሎቶች', om: 'Tajaajiloota fayyaa', ti: 'ኣገልግሎታት ጥዕና'),
+    s.pick(en: 'Authorized representative', am: 'ተወካይ', om: 'Bakka bu\'aa hayyamame', ti: 'ዝተፈቕደ ወኪል'),
+    s.pick(en: 'Supporting documents', am: 'ሰነዶች', om: 'Sanadoota deeggarsaa', ti: 'ደገፍቲ ሰነዳት'),
+    s.pick(en: 'Review and submit', am: 'ግምገማ እና ማስገባት', om: 'Gamaaggamaatii galchi', ti: 'ገምግምን ኣእቱን'),
   ];
 
-  Widget _buildStep(bool isAm) {
+  Widget _buildStep(AppStrings s) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     switch (_step) {
@@ -551,58 +602,67 @@ class _FacilityRegistrationScreenState
           children: [
             _field(
               _facilityName,
-              isAm ? 'የተቋሙ ስም' : 'Facility name',
+              s.pick(en: 'Facility name', am: 'የተቋሙ ስም', om: 'Maqaa dhaabbataa', ti: 'ስም ትካል'),
               required: true,
             ),
             _field(
               _facilityNameAm,
-              isAm ? 'ስም በአማርኛ' : 'Facility name (Amharic)',
+              s.pick(
+                en: 'Facility name (Amharic)',
+                am: 'ስም በአማርኛ',
+                om: 'Maqaa dhaabbataa (Amaariffa)',
+                ti: 'ስም ትካል (ኣምሓርኛ)',
+              ),
             ),
             _dropdown(
-              label: isAm ? 'የተቋም አይነት' : 'Facility type',
+              label: s.pick(en: 'Facility type', am: 'የተቋም አይነት', om: 'Gosa dhaabbataa', ti: 'ዓይነት ትካል'),
               value: _facilityType,
               options: _facilityTypes,
               onChanged: (v) => setState(() => _facilityType = v),
             ),
-            _field(_description, isAm ? 'መግለጫ' : 'Description', maxLines: 3),
+            _field(
+              _description,
+              s.pick(en: 'Description', am: 'መግለጫ', om: 'Ibsa', ti: 'መግለጺ'),
+              maxLines: 3,
+            ),
             _field(
               _registrationNumber,
-              isAm ? 'የምዝገባ ቁጥር' : 'Official registration number',
+              s.pick(en: 'Official registration number', am: 'የምዝገባ ቁጥር', om: 'Lakkoofsa galmee waajjiraa', ti: 'ወግዓዊ ቁጽሪ ምዝገባ'),
             ),
             _field(
               _licenseNumber,
-              isAm ? 'የአሠራር ፈቃድ ቁጥር' : 'Operating license number',
+              s.pick(en: 'Operating license number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'Lakkoofsa hayyama hojii', ti: 'ቁጽሪ ፍቓድ ስራሕ'),
               required: true,
             ),
             _field(
               _licenseAuthority,
-              isAm ? 'ፈቃድ አውጪ ባለስልጣን' : 'License issuing authority',
+              s.pick(en: 'License issuing authority', am: 'ፈቃድ አውጪ ባለስልጣን', om: 'Qaama hayyama kenne', ti: 'ፍቓድ ዝሃበ ኣካል'),
             ),
             _field(
               _yearEstablished,
-              isAm ? 'የተቋቋመበት ዓመት' : 'Year established',
+              s.pick(en: 'Year established', am: 'የተቋቋመበት ዓመት', om: 'Bara hundeeffame', ti: 'ዝተመስረተሉ ዓመት'),
               keyboardType: TextInputType.number,
             ),
             _field(
               _officialEmail,
-              isAm ? 'ኦፊሴላዊ ኢሜይል' : 'Official contact email',
+              s.pick(en: 'Official contact email', am: 'ኦፊሴላዊ ኢሜይል', om: 'Imeelii quunnamtii waajjiraa', ti: 'ወግዓዊ ኢመይል'),
               required: true,
               keyboardType: TextInputType.emailAddress,
             ),
             _field(
               _officialPhone,
-              isAm ? 'ኦፊሴላዊ ስልክ' : 'Official phone number',
+              s.pick(en: 'Official phone number', am: 'ኦፊሴላዊ ስልክ', om: 'Bilbila waajjiraa', ti: 'ወግዓዊ ስልኪ'),
               required: true,
               keyboardType: TextInputType.phone,
             ),
             _field(
               _alternatePhone,
-              isAm ? 'አማራጭ ስልክ' : 'Alternative phone number',
+              s.pick(en: 'Alternative phone number', am: 'አማራጭ ስልክ', om: 'Bilbila biraa', ti: 'ተወሳኺ ስልኪ'),
               keyboardType: TextInputType.phone,
             ),
             _field(
               _website,
-              isAm ? 'ድረ-ገጽ (አማራጭ)' : 'Official website (optional)',
+              s.pick(en: 'Official website (optional)', am: 'ድረ-ገጽ (አማራጭ)', om: 'Weebsaayitii (dirqama miti)', ti: 'መርበብ ሓበሬታ (ኣማራጺ)'),
               keyboardType: TextInputType.url,
             ),
           ],
@@ -612,23 +672,23 @@ class _FacilityRegistrationScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _dropdown(
-              label: isAm ? 'ክልል' : 'Region',
+              label: s.pick(en: 'Region', am: 'ክልል', om: 'Naannoo', ti: 'ክልል'),
               value: _region,
               options: _regions,
               onChanged: (v) => setState(() => _region = v),
             ),
-            _field(_zone, isAm ? 'ዞን (አማራጭ)' : 'Zone (optional)'),
-            _field(_city, isAm ? 'ከተማ / ከተማ' : 'City or town', required: true),
-            _field(_subCity, isAm ? 'ክፍለ ከተማ / ወረዳ' : 'Sub-city or woreda'),
+            _field(_zone, s.pick(en: 'Zone (optional)', am: 'ዞን (አማራጭ)', om: 'Godina (dirqama miti)', ti: 'ዞባ (ኣማራጺ)')),
+            _field(_city, s.pick(en: 'City or town', am: 'ከተማ / ከተማ', om: 'Magaalaa', ti: 'ከተማ'), required: true),
+            _field(_subCity, s.pick(en: 'Sub-city or woreda', am: 'ክፍለ ከተማ / ወረዳ', om: 'Kutaa magaalaa / aanaa', ti: 'ክፍለ ከተማ / ወረዳ')),
             _field(
               _streetAddress,
-              isAm ? 'የጎዳና አድራሻ' : 'Street address',
+              s.pick(en: 'Street address', am: 'የጎዳና አድራሻ', om: 'Teessoo daandii', ti: 'ኣድራሻ ጎደና'),
               required: true,
               maxLines: 2,
             ),
             _field(
               _latitude,
-              isAm ? 'GPS Latitude (optional)' : 'GPS latitude (optional)',
+              'GPS latitude',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
                 signed: true,
@@ -636,7 +696,7 @@ class _FacilityRegistrationScreenState
             ),
             _field(
               _longitude,
-              isAm ? 'GPS Longitude (optional)' : 'GPS longitude (optional)',
+              'GPS longitude',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
                 signed: true,
@@ -650,26 +710,37 @@ class _FacilityRegistrationScreenState
           children: [
             _field(
               _services,
-              isAm ? 'የጤና አገልግሎቶች' : 'Healthcare services',
+              s.pick(en: 'Healthcare services', am: 'የጤና አገልግሎቶች', om: 'Tajaajiloota fayyaa', ti: 'ኣገልግሎታት ጥዕና'),
               maxLines: 3,
             ),
             _field(
               _specialties,
-              isAm
-                  ? 'ልዩ ሙያዎች (በኮማ ይለዩ)'
-                  : 'Medical specialties (comma-separated)',
+              s.pick(
+                en: 'Medical specialties (comma-separated)',
+                am: 'ልዩ ሙያዎች (በኮማ ይለዩ)',
+                om: 'Ogummaa yaalaa addaa (qoodduudhaan adda baasi)',
+                ti: 'ፍሉያት ሕክምናዊ ክእለታት (ብኮማ ዝተፈለየ)',
+              ),
               maxLines: 2,
             ),
             _field(
               _departments,
-              isAm ? 'ክፍሎች (በኮማ ይለዩ)' : 'Departments (comma-separated)',
+              s.pick(
+                en: 'Departments (comma-separated)',
+                am: 'ክፍሎች (በኮማ ይለዩ)',
+                om: 'Kutaalee (qoodduudhaan adda baasi)',
+                ti: 'ክፍልታት (ብኮማ ዝተፈለየ)',
+              ),
               maxLines: 2,
             ),
-            _field(_operatingHours, isAm ? 'የአሠራር ሰዓታት' : 'Operating hours'),
+            _field(
+              _operatingHours,
+              s.pick(en: 'Operating hours', am: 'የአሠራር ሰዓታት', om: 'Sa\'aatii hojii', ti: 'ሰዓታት ስራሕ'),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                isAm ? 'የድንገተኛ አገልግሎት' : 'Emergency services available',
+                s.pick(en: 'Emergency services available', am: 'የድንገተኛ አገልግሎት', om: 'Tajaajilli hatattamaa ni jira', ti: 'ህጹጽ ረድኤት ኣሎ'),
               ),
               value: _emergencyServices,
               onChanged: (v) => setState(() => _emergencyServices = v),
@@ -677,7 +748,7 @@ class _FacilityRegistrationScreenState
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                isAm ? 'የቀጠሮ አገልግሎት' : 'Appointment booking available',
+                s.pick(en: 'Appointment booking available', am: 'የቀጠሮ አገልግሎት', om: 'Beellama qabachuun ni danda\'ama', ti: 'ቆጸራ ምሓዝ ይከኣል'),
               ),
               value: _appointmentAvailability,
               onChanged: (v) => setState(() => _appointmentAvailability = v),
@@ -688,17 +759,20 @@ class _FacilityRegistrationScreenState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _field(_repName, isAm ? 'ሙሉ ስም' : 'Full name', required: true),
-            _field(_repTitle, isAm ? 'የሥራ ማዕረግ' : 'Job title'),
+            _field(_repName, s.t('Full name'), required: true),
+            _field(
+              _repTitle,
+              s.pick(en: 'Job title', am: 'የሥራ ማዕረግ', om: 'Gahee hojii', ti: 'መዓርግ ስራሕ'),
+            ),
             _field(
               _repPhone,
-              isAm ? 'ስልክ ቁጥር' : 'Phone number',
+              s.t('Phone number'),
               required: true,
               keyboardType: TextInputType.phone,
             ),
             _field(
               _repEmail,
-              isAm ? 'ኢሜይል አድራሻ' : 'Email address',
+              s.t('Email address'),
               required: true,
               keyboardType: TextInputType.emailAddress,
             ),
@@ -706,7 +780,12 @@ class _FacilityRegistrationScreenState
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(
-                isAm ? 'ይህን ድርጅት ወክዬ ማመልከት የተፈቀደልኝ መሆኑን አረጋግጣለሁ።' : 'I confirm I am authorized to submit this application on behalf of the healthcare organization.',
+                s.pick(
+                  en: 'I confirm I am authorized to submit this application on behalf of the healthcare organization.',
+                  am: 'ይህን ድርጅት ወክዬ ማመልከት የተፈቀደልኝ መሆኑን አረጋግጣለሁ።',
+                  om: 'Maqaa dhaabbata fayyaatiin iyyannoo kana galchuuf aangoo qabaachuu koo nan mirkaneessa.',
+                  ti: 'ብስም እዚ ትካል ጥዕና ነዚ መመልከቻ ከእቱ ፍቓድ ከምዘለኒ አረጋግጽ።',
+                ),
               ),
               value: _repAuthorized,
               onChanged: (v) => setState(() => _repAuthorized = v ?? false),
@@ -718,14 +797,17 @@ class _FacilityRegistrationScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              isAm
-                  ? 'የአሠራር ፈቃዱ እና የምዝገባ ሰርተፊኬቱ ያስፈልጋሉ። ሰነዶችዎ በሜጆሮቹ ይረጋገጣሉ፤ መጫኑ ማለት መረጋገጡ አይደለም።'
-                  : 'The operating license and registration certificate are required. Documents are verified manually by a system administrator; uploading does not mean verified.',
+              s.pick(
+                en: 'The operating license and registration certificate are required. Documents are verified manually by a system administrator; uploading does not mean verified.',
+                am: 'የአሠራር ፈቃዱ እና የምዝገባ ሰርተፊኬቱ ያስፈልጋሉ። ሰነዶችዎ በሜጆሮቹ ይረጋገጣሉ፤ መጫኑ ማለት መረጋገጡ አይደለም።',
+                om: 'Hayyamni hojii fi waraqaan ragaa galmee barbaachisoodha. Sanadoonni bulchaa sirnaatiin ni mirkanaa\'u; olkaa\'uun mirkanaa\'e jechuu miti.',
+                ti: 'ፍቓድ ስራሕን ምስክር ወረቐት ምዝገባን የድልዩ። ሰነዳት ብኣመሓዳሪ ስርዓት ይረጋገጹ፤ ምጽዓን ማለት ተረጋጊጹ ማለት ኣይኮነን።',
+              ),
               style: t.bodySmall?.copyWith(color: c.text2),
             ),
             const SizedBox(height: Space.s12),
             for (final type in FacilityDocumentType.values) ...[
-              _documentRow(type, isAm),
+              _documentRow(type, s),
               const SizedBox(height: Space.s8),
             ],
           ],
@@ -743,36 +825,39 @@ class _FacilityRegistrationScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'የተቋሙ ስም' : 'Facility name',
+              label: s.pick(en: 'Facility name', am: 'የተቋሙ ስም', om: 'Maqaa dhaabbataa', ti: 'ስም ትካል'),
               value: _facilityName.text.trim(),
             ),
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'አይነት' : 'Type',
+              label: s.pick(en: 'Type', am: 'አይነት', om: 'Gosa', ti: 'ዓይነት'),
               value: _facilityType,
             ),
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'የአሠራር ፈቃድ ቁጥር' : 'License number',
+              label: s.pick(en: 'License number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'Lakkoofsa hayyamaa', ti: 'ቁጽሪ ፍቓድ'),
               value: _licenseNumber.text.trim(),
             ),
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'ከተማ' : 'City',
+              label: s.pick(en: 'City', am: 'ከተማ', om: 'Magaalaa', ti: 'ከተማ'),
               value: '$_region · ${_city.text.trim()}',
             ),
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'ወኪል' : 'Representative',
+              label: s.pick(en: 'Representative', am: 'ወኪል', om: 'Bakka bu\'aa', ti: 'ወኪል'),
               value: '${_repName.text.trim()} · ${_repEmail.text.trim()}',
             ),
             FacilityApplicationKeyValueRow(
-              label: isAm ? 'ሰነዶች' : 'Documents',
+              label: s.pick(en: 'Documents', am: 'ሰነዶች', om: 'Sanadoota', ti: 'ሰነዳት'),
               value:
-                  '${docs.where((d) => d.isCurrent).length} ${isAm ? 'ተጭነዋል' : 'uploaded'}',
+                  '${docs.where((d) => d.isCurrent).length} ${s.pick(en: 'uploaded', am: 'ተጭነዋል', om: 'olkaa\'aman', ti: 'ተጻዒኖም')}',
             ),
             if (missingDocs.isNotEmpty) ...[
               const SizedBox(height: Space.s8),
               Text(
-                isAm
-                    ? 'ያልተጫኑ የሚያስፈልጉ ሰነዶች፡ ${missingDocs.map((d) => facilityDocumentTypeLabel(d, isAm)).join(', ')}'
-                    : 'Missing required documents: ${missingDocs.map((d) => facilityDocumentTypeLabel(d, isAm)).join(', ')}',
+                s.pick(
+                  en: 'Missing required documents: ${missingDocs.map((d) => facilityDocumentTypeLabel(d, s)).join(', ')}',
+                  am: 'ያልተጫኑ የሚያስፈልጉ ሰነዶች፡ ${missingDocs.map((d) => facilityDocumentTypeLabel(d, s)).join(', ')}',
+                  om: 'Sanadoota barbaachisan hir\'atan: ${missingDocs.map((d) => facilityDocumentTypeLabel(d, s)).join(', ')}',
+                  ti: 'ዝጎደሉ ዘድልዩ ሰነዳት፡ ${missingDocs.map((d) => facilityDocumentTypeLabel(d, s)).join(', ')}',
+                ),
                 style: t.bodySmall?.copyWith(color: c.text2),
               ),
             ],
@@ -781,9 +866,12 @@ class _FacilityRegistrationScreenState
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(
-                isAm
-                    ? 'የሰጠኋቸው መረጃዎች ትክክል ናቸው ብዬ አረጋግጣለሁ።'
-                    : 'I confirm the information provided is accurate.',
+                s.pick(
+                  en: 'I confirm the information provided is accurate.',
+                  am: 'የሰጠኋቸው መረጃዎች ትክክል ናቸው ብዬ አረጋግጣለሁ።',
+                  om: 'Odeeffannoon kenname sirrii ta\'uu isaa nan mirkaneessa.',
+                  ti: 'ዝተዋህበ ሓበሬታ ትኽክል ምዃኑ አረጋግጽ።',
+                ),
               ),
               value: _submissionConfirmed,
               onChanged: (v) =>
@@ -794,7 +882,7 @@ class _FacilityRegistrationScreenState
     }
   }
 
-  Widget _documentRow(FacilityDocumentType type, bool isAm) {
+  Widget _documentRow(FacilityDocumentType type, AppStrings s) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final required =
@@ -813,13 +901,13 @@ class _FacilityRegistrationScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${facilityDocumentTypeLabel(type, isAm)}${required ? ' *' : ''}',
+                  '${facilityDocumentTypeLabel(type, s)}${required ? ' *' : ''}',
                   style: t.titleSmall,
                 ),
                 const SizedBox(height: Space.s4),
                 Text(
                   current == null
-                      ? (isAm ? 'አልተጫነም' : 'Not uploaded')
+                      ? s.pick(en: 'Not uploaded', am: 'አልተጫነም', om: 'Hin olkaa\'amne', ti: 'ኣይተጻዕነን')
                       : '${current.fileName} · ${facilityDocumentSizeLabel(current.fileSize)}',
                   style: t.bodySmall?.copyWith(color: c.text2),
                 ),
@@ -827,7 +915,7 @@ class _FacilityRegistrationScreenState
                   const SizedBox(height: Space.s2),
                   FacilityDocumentStatusText(
                     status: current.verificationStatus,
-                    isAm: isAm,
+                    lang: s.lang,
                   ),
                 ],
               ],
@@ -838,8 +926,8 @@ class _FacilityRegistrationScreenState
             onPressed: _busy ? null : () => _pickAndUpload(type),
             child: Text(
               current == null
-                  ? (isAm ? 'ይጫኑ' : 'Upload')
-                  : (isAm ? 'ይቀይሩ' : 'Replace'),
+                  ? s.pick(en: 'Upload', am: 'ይጫኑ', om: 'Olkaa\'i', ti: 'ጽዓን')
+                  : s.pick(en: 'Replace', am: 'ይቀይሩ', om: 'Jijjiiri', ti: 'ቀይር'),
             ),
           ),
         ],
@@ -850,10 +938,10 @@ class _FacilityRegistrationScreenState
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
-    final titles = _stepTitles(isAm);
+    final titles = _stepTitles(s);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final headerBg = isDark ? c.brandNavy : c.brand;
@@ -868,7 +956,12 @@ class _FacilityRegistrationScreenState
             children: [
               MediConnectTealHeader(
                 centerTitle: true,
-                title: isAm ? 'የተቋም ምዝገባ' : 'Facility registration',
+                title: s.pick(
+                  en: 'Facility registration',
+                  am: 'የተቋም ምዝገባ',
+                  om: 'Galmee dhaabbataa',
+                  ti: 'ምዝገባ ትካል',
+                ),
               ),
               Expanded(
                 child: MediConnectCurvedBody(
@@ -890,9 +983,12 @@ class _FacilityRegistrationScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isAm
-                              ? 'ደረጃ ${_step + 1} ከ$_stepCount · ${titles[_step]}'
-                              : 'Step ${_step + 1} of $_stepCount · ${titles[_step]}',
+                          s.pick(
+                            en: 'Step ${_step + 1} of $_stepCount · ${titles[_step]}',
+                            am: 'ደረጃ ${_step + 1} ከ$_stepCount · ${titles[_step]}',
+                            om: 'Tarkaanfii ${_step + 1} / $_stepCount · ${titles[_step]}',
+                            ti: 'ደረጃ ${_step + 1} ካብ $_stepCount · ${titles[_step]}',
+                          ),
                           style: t.labelLarge?.copyWith(
                             color: c.text1,
                             fontFeatures: AppType.tabular,
@@ -908,7 +1004,7 @@ class _FacilityRegistrationScreenState
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.all(Space.s16),
-                      children: [_buildStep(isAm)],
+                      children: [_buildStep(s)],
                     ),
                   ),
                   Padding(
@@ -933,8 +1029,8 @@ class _FacilityRegistrationScreenState
                                   },
                             child: Text(
                               _step == 0
-                                  ? (isAm ? 'ረቂቅ አስቀምጥ' : 'Save draft')
-                                  : (isAm ? 'ተመለስ' : 'Back'),
+                                  ? s.pick(en: 'Save draft', am: 'ረቂቅ አስቀምጥ', om: 'Wixinee olkaa\'i', ti: 'ረቂቕ ዓቅብ')
+                                  : s.t('Back'),
                             ),
                           ),
                         ),
@@ -944,12 +1040,10 @@ class _FacilityRegistrationScreenState
                             onPressed: _busy ? null : _continue,
                             child: Text(
                               _busy
-                                  ? (isAm ? 'እንጠብቃለን…' : 'Please wait…')
+                                  ? s.pick(en: 'Please wait…', am: 'እንጠብቃለን…', om: 'Maaloo eegaa…', ti: 'በጃኹም ተጸበዩ…')
                                   : _step == _stepCount - 1
-                                  ? (isAm
-                                        ? 'ማመልከቻውን ያስገቡ'
-                                        : 'Submit application')
-                                  : (isAm ? 'ቀጥል' : 'Continue'),
+                                  ? s.pick(en: 'Submit application', am: 'ማመልከቻውን ያስገቡ', om: 'Iyyannoo galchi', ti: 'መመልከቻ ኣእቱ')
+                                  : s.t('Continue'),
                             ),
                           ),
                         ),

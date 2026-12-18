@@ -181,15 +181,23 @@ class WelcomeScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: Space.s16),
                                   Text(
-                                    s.isAm ? 'በመላው ኢትዮጵያ የሚታመን የጤና እንክብካቤ በአንድ ቦታ' : 'Trusted care across Ethiopia, in one place',
+                                    s.pick(
+                                      en: 'Trusted care across Ethiopia, in one place',
+                                      am: 'በመላው ኢትዮጵያ የሚታመን የጤና እንክብካቤ በአንድ ቦታ',
+                                      om: 'Kunuunsa fayyaa amanamaa Itoophiyaa guutuu keessatti, bakka tokkotti',
+                                      ti: 'ኣብ መላእ ኢትዮጵያ እሙን ክንክን ጥዕና ኣብ ሓደ ቦታ',
+                                    ),
                                     style: t.displaySmall?.copyWith(color: Colors.white),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: Space.s12),
                                   Text(
-                                    s.isAm
-                                        ? 'የተረጋገጡ ሆስፒታሎችንና ክሊኒኮችን ያግኙ፣ ከዶክተሮች ጋር ቀጥታ ቀጠሮ ይያዙ እና በዲጂታል QR ቲኬት በቀላሉ ይግቡ።'
-                                        : 'Discover verified hospitals and clinics, book appointments directly with doctors, and check in smoothly with your digital QR ticket.',
+                                    s.pick(
+                                      en: 'Discover verified hospitals and clinics, book appointments directly with doctors, and check in smoothly with your digital QR ticket.',
+                                      am: 'የተረጋገጡ ሆስፒታሎችንና ክሊኒኮችን ያግኙ፣ ከዶክተሮች ጋር ቀጥታ ቀጠሮ ይያዙ እና በዲጂታል QR ቲኬት በቀላሉ ይግቡ።',
+                                      om: 'Hospitaalawwanii fi kiliinikota mirkanaa’an argadhaa, doktara waliin kallattiin beellama qabadhaa, akkasumas tikeettii QR dijitaalaan salphaatti seenaa.',
+                                      ti: 'ዝተረጋገጹ ሆስፒታላትን ክሊኒካትን ርኸቡ፣ ምስ ሓካይም ብቐጥታ ቆጸራ ሓዙ፣ ብዲጂታል QR ቲኬት ብቐሊሉ እተዉ።',
+                                    ),
                                     style: t.bodyMedium?.copyWith(color: Colors.white),
                                     textAlign: TextAlign.center,
                                   ),
@@ -202,7 +210,7 @@ class WelcomeScreen extends StatelessWidget {
                             children: [
                               FilledButton(
                                 onPressed: onGetStarted,
-                                child: Text(s.isAm ? 'ይጀምሩ' : 'Get Started'),
+                                child: Text(s.t('Get Started')),
                               ),
                               const SizedBox(height: Space.s12),
                               OutlinedButton(
@@ -214,9 +222,7 @@ class WelcomeScreen extends StatelessWidget {
                                 TextButton(
                                   onPressed: onRegisterFacility,
                                   child: Text(
-                                    s.isAm
-                                        ? 'የጤና ተቋም ይመዝግቡ'
-                                        : 'Register a healthcare facility',
+                                    s.t('Register a healthcare facility'),
                                     style: const TextStyle(color: Colors.white),
                                   ),
                                 ),

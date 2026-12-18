@@ -78,10 +78,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         top: false,
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: s.isAm ? 'የታካሚ መለያ ይፍጠሩ' : 'Create Patient Account',
-            subtitle: s.isAm
-                ? 'ቀጠሮዎችን ለመያዝ እና ለመከታተል ይመዝገቡ።'
-                : 'Create your patient account to book and manage visits.',
+            title: s.t('Create Patient Account'),
+            subtitle: s.t('Create your patient account to book and manage visits.'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -192,7 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           const SizedBox(height: Space.s12),
                           Text(
-                            s.isAm ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password',
+                            s.t('Confirm password'),
                             style: t.labelMedium,
                           ),
                           const SizedBox(height: Space.s2),
@@ -230,9 +228,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 const SizedBox(width: Space.s8),
                                 Expanded(
                                   child: Text(
-                                    s.isAm
-                                        ? 'የአገልግሎት ውሎችን እና የግላዊነት ፖሊሲን እቀበላለሁ።'
-                                        : 'I agree to the Terms of Service and Privacy Policy.',
+                                    s.t('I agree to the Terms of Service and Privacy Policy.'),
                                     style: t.bodySmall?.copyWith(
                                       color: c.text2,
                                     ),
@@ -263,9 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       spacing: Space.s4,
                       children: [
                         Text(
-                          s.isAm
-                              ? 'ቀድሞውኑ መለያ አለዎት?'
-                              : 'Already have an account?',
+                          s.t('Already have an account?'),
                           style: t.bodyMedium?.copyWith(color: c.text2),
                           textAlign: TextAlign.center,
                         ),

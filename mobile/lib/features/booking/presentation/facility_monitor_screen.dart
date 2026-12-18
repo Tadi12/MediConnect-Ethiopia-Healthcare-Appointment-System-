@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -518,10 +520,11 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
           icon: const Icon(Icons.calendar_today_outlined),
           label: Text(_dateYmd ?? 'All dates'),
         );
+        final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
         final clearDate = _dateYmd == null
             ? const SizedBox.shrink()
             : IconButton(
-                tooltip: 'Clear date filter',
+                tooltip: s.t('Clear date filter'),
                 onPressed: () {
                   setState(() => _dateYmd = null);
                   _load();
@@ -530,14 +533,18 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
               );
         return MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: 'Appointment monitoring',
-            subtitle:
-                'Track bookings, doctor approvals, and front-desk check-ins.',
+            title: s.t('Appointment monitoring'),
+            subtitle: s.pick(
+              en: 'Track bookings, doctor approvals, and front-desk check-ins.',
+              am: 'ቀጠሮዎችን፣ የዶክተሮች ማረጋገጫን እና የአቀባበል መግቢያን ይከታተሉ።',
+              om: 'Beellamoota, mirkaneessa doktoraa fi galmee simannaa hordofaa.',
+              ti: 'ቆጸራታት፣ ፍቓድ ሓኪምን ምዝገባ ኣቀባበላን ተኸታተሉ።',
+            ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
             actions: [
               StitchIconButton(
-                tooltip: 'Refresh appointments',
+                tooltip: s.t('Refresh'),
                 onPressed: _loading ? null : _load,
                 icon: Icons.refresh_rounded,
                 onTeal: true,
@@ -714,10 +721,10 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                 const SizedBox(height: Space.s12),
                 if (_error != null)
                   StitchErrorState(
-                    title: 'Could not load appointments',
+                    title: s.t('Could not load appointments'),
                     message: _error!,
                     icon: Icons.wifi_off_rounded,
-                    retryLabel: 'Retry connection',
+                    retryLabel: s.t('Retry connection'),
                     onRetry: _load,
                     codeLabel: 'Appointments · facility monitor',
                   )
@@ -734,10 +741,19 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                 else if (_items.isEmpty)
                   StitchEmptyState(
                     icon: Icons.event_busy_outlined,
-                    title: 'No matching appointments',
-                    subtitle:
-                        'Change the filters or date range to see other visits.',
-                    actionLabel: 'Clear filters',
+                    title: s.pick(
+                      en: 'No matching appointments',
+                      am: 'የሚመሳሰል ቀጠሮ የለም',
+                      om: 'Beellamni walsimu hin jiru',
+                      ti: 'ዝሰማማዕ ቆጸራ የለን',
+                    ),
+                    subtitle: s.pick(
+                      en: 'Change the filters or date range to see other visits.',
+                      am: 'ሌሎች ጉብኝቶችን ለማየት ማጣሪያዎቹን ወይም ቀኑን ይቀይሩ።',
+                      om: 'Daawwannaa biraa arguuf calaltuu ykn guyyaa jijjiiraa.',
+                      ti: 'ካልእ ምብጻሓት ንምርኣይ መጽረዪ ወይ ዕለት ቀይሩ።',
+                    ),
+                    actionLabel: s.t('Clear filters'),
                     onAction: () {
                       setState(() {
                         _searchController.clear();

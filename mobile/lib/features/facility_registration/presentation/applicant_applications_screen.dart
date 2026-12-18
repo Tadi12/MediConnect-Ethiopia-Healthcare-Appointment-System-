@@ -91,7 +91,7 @@ class _ApplicantApplicationsScreenState
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsCubit>().state;
-    final isAm = AppStrings(settings.language).isAm;
+    final s = AppStrings(settings.language);
     final t = Theme.of(context).textTheme;
     final c = context.colors;
 
@@ -103,7 +103,12 @@ class _ApplicantApplicationsScreenState
           child: MediConnectTealPage(
             header: MediConnectTealHeader(
               centerTitle: true,
-              title: isAm ? 'የተቋም ማመልከቻዎቼ' : 'My facility applications',
+              title: s.pick(
+                en: 'My facility applications',
+                am: 'የተቋም ማመልከቻዎቼ',
+                om: 'Iyyannoowwan dhaabbataa koo',
+                ti: 'መመልከቻታት ትካለይ',
+              ),
               onBack: () => Navigator.of(context).maybePop(),
             ),
             body: _loading
@@ -115,11 +120,14 @@ class _ApplicantApplicationsScreenState
                 ? Padding(
                     padding: const EdgeInsets.all(Space.s24),
                     child: StitchErrorState(
-                      title: isAm
-                          ? 'ማመልከቻዎችን መጫን አልተቻለም'
-                          : 'Could not load applications',
+                      title: s.pick(
+                        en: 'Could not load applications',
+                        am: 'ማመልከቻዎችን መጫን አልተቻለም',
+                        om: 'Iyyannoowwan fe\'uun hin danda\'amne',
+                        ti: 'መመልከቻታት ምጽዓን ኣይተኻእለን',
+                      ),
                       message: _error!,
-                      retryLabel: isAm ? 'እንደገና ይሞክሩ' : 'Try again',
+                      retryLabel: s.t('Try again'),
                       onRetry: _load,
                     ),
                   )
@@ -128,11 +136,24 @@ class _ApplicantApplicationsScreenState
                     padding: const EdgeInsets.all(Space.s24),
                     child: StitchEmptyState(
                       icon: Icons.local_hospital_outlined,
-                      title: isAm ? 'ምንም ማመልከቻ የለም' : 'No applications yet',
-                      subtitle: isAm
-                          ? 'የተቋምዎን ምዝገባ ለመጀመር አዲስ ማመልከቻ ይፍጠሩ።'
-                          : 'Create a new application to register your healthcare facility.',
-                      actionLabel: isAm ? 'አዲስ ማመልከቻ' : 'New application',
+                      title: s.pick(
+                        en: 'No applications yet',
+                        am: 'ምንም ማመልከቻ የለም',
+                        om: 'Hanga ammaatti iyyannoon hin jiru',
+                        ti: 'ክሳብ ሕጂ መመልከቻ የለን',
+                      ),
+                      subtitle: s.pick(
+                        en: 'Create a new application to register your healthcare facility.',
+                        am: 'የተቋምዎን ምዝገባ ለመጀመር አዲስ ማመልከቻ ይፍጠሩ።',
+                        om: 'Dhaabbata fayyaa keessan galmeessuuf iyyannoo haaraa uumaa.',
+                        ti: 'ትካል ጥዕናኹም ንምምዝጋብ ሓድሽ መመልከቻ ፍጠሩ።',
+                      ),
+                      actionLabel: s.pick(
+                        en: 'New application',
+                        am: 'አዲስ ማመልከቻ',
+                        om: 'Iyyannoo haaraa',
+                        ti: 'ሓድሽ መመልከቻ',
+                      ),
                       onAction: () => _openForm(),
                     ),
                   )
@@ -174,7 +195,7 @@ class _ApplicantApplicationsScreenState
                               Flexible(
                                 child: FacilityApplicationStatusText(
                                   status: app.status,
-                                  isAm: isAm,
+                                  lang: s.lang,
                                 ),
                               ),
                               const SizedBox(width: Space.s8),
@@ -210,7 +231,14 @@ class _ApplicantApplicationsScreenState
           child: FilledButton.icon(
             onPressed: _loading ? null : () => _openForm(),
             icon: const Icon(Icons.add),
-            label: Text(isAm ? 'አዲስ ማመልከቻ' : 'New facility application'),
+            label: Text(
+              s.pick(
+                en: 'New facility application',
+                am: 'አዲስ ማመልከቻ',
+                om: 'Iyyannoo dhaabbataa haaraa',
+                ti: 'ሓድሽ መመልከቻ ትካል',
+              ),
+            ),
           ),
         ),
       ),

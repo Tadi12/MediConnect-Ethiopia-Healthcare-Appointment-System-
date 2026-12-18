@@ -648,7 +648,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               onBack: () => setState(() => _selectedIndex = 0),
               trailing: StitchIconButton(
                 icon: Icons.edit_outlined,
-                tooltip: 'Edit Profile',
+                tooltip: s.t('Edit Profile'),
                 onPressed: _openEditProfile,
                 filledWhite: true,
                 visualSize: 40,
@@ -731,16 +731,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            infoField('Phone', displayPhone, tabular: true),
+                            infoField(s.t('Phone'), displayPhone, tabular: true),
                             const Divider(height: 1),
-                            infoField('Email', allowBreaks(displayEmail)),
+                            infoField(s.t('Email'), allowBreaks(displayEmail)),
                             const Divider(height: 1),
                             if (widget.session.user.role ==
                                 UserRole.patient) ...[
-                              infoField('Location', displayLocation),
+                              infoField(s.t('Location'), displayLocation),
                               const Divider(height: 1),
                             ],
-                            infoField('Language', languageLabel),
+                            infoField(s.t('Language'), languageLabel),
                           ],
                         ),
                       ),
@@ -763,7 +763,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                   size: 20,
                                   color: c.brand,
                                 ),
-                                title: const Text('Facility profile'),
+                                title: Text(
+                                  s.pick(
+                                    en: 'Facility profile',
+                                    am: 'የተቋም መገለጫ',
+                                    om: 'Piroofaayilii dhaabbataa',
+                                    ti: 'መግለጺ ትካል',
+                                  ),
+                                ),
                                 trailing: const Icon(
                                   Icons.chevron_right_outlined,
                                 ),
@@ -787,7 +794,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                               children: [
                                                 MediConnectTealHeader(
                                                   centerTitle: true,
-                                                  title: 'Facility profile',
+                                                  title: s.pick(
+                                                    en: 'Facility profile',
+                                                    am: 'የተቋም መገለጫ',
+                                                    om: 'Piroofaayilii dhaabbataa',
+                                                    ti: 'መግለጺ ትካል',
+                                                  ),
                                                   onBack: () => Navigator.of(
                                                     routeContext,
                                                   ).maybePop(),
@@ -821,9 +833,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                 size: 20,
                                 color: c.brand,
                               ),
-                              title: const Text('Settings'),
-                              subtitle: const Text(
-                                'Calendar, language, theme, and accessibility',
+                              title: Text(s.t('Settings')),
+                              subtitle: Text(
+                                s.pick(
+                                  en: 'Calendar, language, theme, and accessibility',
+                                  am: 'የቀን አቆጣጠር፣ ቋንቋ፣ ገጽታ እና ተደራሽነት',
+                                  om: 'Kalandarii, afaan, bifa fi dhaqqabummaa',
+                                  ti: 'ዓውደ ኣዋርሕ፣ ቋንቋ፣ መልክዕን ተበጻሕነትን',
+                                ),
                               ),
                               trailing: const Icon(
                                 Icons.chevron_right_outlined,
@@ -841,7 +858,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                 size: 20,
                                 color: c.brand,
                               ),
-                              title: const Text('Change password'),
+                              title: Text(s.t('Change password')),
                               trailing: const Icon(
                                 Icons.chevron_right_outlined,
                               ),
@@ -860,7 +877,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                 size: 20,
                                 color: c.brand,
                               ),
-                              title: const Text('Notifications'),
+                              title: Text(s.t('Notifications')),
                               trailing: const Icon(
                                 Icons.chevron_right_outlined,
                               ),
@@ -896,9 +913,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final tabs = <({NavigationDestination nav, Widget Function() build})>[
       if (role == UserRole.checkInStaff)
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: 'Check-In',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.qr_code_scanner_outlined),
+            label: s.t('Check-in'),
           ),
           build: () => StaffCheckInScreen(
             accessToken: widget.session.accessToken,
@@ -910,9 +927,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         )
       else if (role == UserRole.doctor) ...[
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            label: 'Dashboard',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.dashboard_outlined),
+            label: s.t('Dashboard'),
           ),
           build: () => DoctorDashboardScreen(
             accessToken: widget.session.accessToken,
@@ -933,9 +950,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            label: 'Requests',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.fact_check_outlined),
+            label: s.t('Requests'),
           ),
           build: () => StaffApprovalsScreen(
             accessToken: widget.session.accessToken,
@@ -945,9 +962,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.queue_outlined),
-            label: 'Queue',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.queue_outlined),
+            label: s.t('Queue'),
           ),
           build: () => DoctorAppointmentQueueScreen(
             accessToken: widget.session.accessToken,
@@ -957,9 +974,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            label: 'Schedule',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.schedule_outlined),
+            label: s.t('Schedule'),
           ),
           build: () => DoctorScheduleScreen(
             accessToken: widget.session.accessToken,
@@ -973,9 +990,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
       ] else if (role == UserRole.facilityAdmin) ...[
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.monitor_heart_outlined),
-            label: 'Monitor',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.monitor_heart_outlined),
+            label: s.t('Monitor'),
           ),
           build: () => FacilityMonitorScreen(
             accessToken: widget.session.accessToken,
@@ -984,9 +1001,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.medical_services_outlined),
-            label: 'Staff',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.medical_services_outlined),
+            label: s.t('Staff'),
           ),
           build: () => FacilityDoctorsScreen(
             accessToken: widget.session.accessToken,
@@ -998,9 +1015,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.domain_outlined),
-            label: 'Departments',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.domain_outlined),
+            label: s.pick(
+              en: 'Departments',
+              am: 'ክፍሎች',
+              om: 'Kutaalee',
+              ti: 'ክፍልታት',
+            ),
           ),
           build: () => DepartmentManagementScreen(
             accessToken: widget.session.accessToken,
@@ -1010,9 +1032,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.analytics_outlined),
-            label: 'Reports',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.analytics_outlined),
+            label: s.t('Reports'),
           ),
           build: () => FacilityReportsScreen(
             accessToken: widget.session.accessToken,
@@ -1024,9 +1046,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
       ] else if (role == UserRole.systemAdmin) ...[
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.business_outlined),
-            label: 'Facilities',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.business_outlined),
+            label: s.t('Facilities'),
           ),
           build: () => SystemAdminFacilitiesScreen(
             accessToken: widget.session.accessToken,
@@ -1037,7 +1059,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         (
           nav: NavigationDestination(
             icon: const Icon(Icons.assignment_outlined),
-            label: s.isAm ? 'ማመልከቻዎች' : 'Applications',
+            label: s.t('Applications'),
           ),
           build: () => AdminFacilityApplicationsScreen(
             accessToken: widget.session.accessToken,
@@ -1045,9 +1067,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ),
         (
-          nav: const NavigationDestination(
-            icon: Icon(Icons.analytics_outlined),
-            label: 'Reports',
+          nav: NavigationDestination(
+            icon: const Icon(Icons.analytics_outlined),
+            label: s.t('Reports'),
           ),
           build: () => FacilityReportsScreen(
             accessToken: widget.session.accessToken,

@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -211,6 +213,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
   }
 
   Future<void> _openStandaloneEditor() async {
+    final s = AppStrings(context.read<AppSettingsCubit>().state.language);
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => Scaffold(
@@ -219,9 +222,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
             child: MediConnectTealPage(
               header: MediConnectTealHeader(
                 centerTitle: true,
-                title: 'Edit Profile',
+                title: s.t('Edit Profile'),
                 onBack: () => Navigator.of(context).maybePop(),
-                backTooltip: 'Back to Profile',
+                backTooltip: s.t('Back'),
               ),
               body: DoctorProfileEditorScreen(
                 accessToken: widget.accessToken,
@@ -300,6 +303,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     final avatarUrl = _avatarController.text.trim();
@@ -310,10 +314,15 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     if (_loadError != null) {
       return ScrollCenter(
         child: StitchErrorState(
-          title: 'Could not load your profile',
+          title: s.pick(
+            en: 'Could not load your profile',
+            am: 'መገለጫዎን መጫን አልተቻለም',
+            om: 'Profaayilii keessan fe\'uun hin danda\'amne',
+            ti: 'መገለጺኹም ምጽዓን ኣይተኻእለን',
+          ),
           message: _loadError!,
           icon: Icons.wifi_off_rounded,
-          retryLabel: 'Retry connection',
+          retryLabel: s.t('Retry connection'),
           onRetry: _load,
         ),
       );
@@ -625,9 +634,21 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                   children: [
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('New appointment requests'),
-                      subtitle: const Text(
-                        'Alert when a patient requests a slot.',
+                      title: Text(
+                        s.pick(
+                          en: 'New appointment requests',
+                          am: 'አዲስ የቀጠሮ ጥያቄዎች',
+                          om: 'Gaaffilee beellamaa haaraa',
+                          ti: 'ሓደሽቲ ሕቶታት ቆጸራ',
+                        ),
+                      ),
+                      subtitle: Text(
+                        s.pick(
+                          en: 'Alert when a patient requests a slot.',
+                          am: 'ታካሚ ሰዓት ሲጠይቅ ማሳወቂያ ይላክ።',
+                          om: 'Yeroo dhukkubsataan sa\'aatii gaafatu beeksisi.',
+                          ti: 'ሕሙም ሰዓት ምስ ዝሓትት ኣፍልጥ።',
+                        ),
                       ),
                       value: _appointmentRequests,
                       onChanged: _savingPreferences
@@ -640,9 +661,21 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                     const Divider(height: 1),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Patient check-in alerts'),
-                      subtitle: const Text(
-                        'Alert when reception checks in a patient.',
+                      title: Text(
+                        s.pick(
+                          en: 'Patient check-in alerts',
+                          am: 'የታካሚ መድረስ ማሳወቂያ',
+                          om: 'Beeksisa dhufaatii dhukkubsataa',
+                          ti: 'ምልክታ ምብጻሕ ሕሙም',
+                        ),
+                      ),
+                      subtitle: Text(
+                        s.pick(
+                          en: 'Alert when reception checks in a patient.',
+                          am: 'አቀባበል ታካሚን ሲያስገባ ማሳወቂያ ይላክ።',
+                          om: 'Yeroo simannaan dhukkubsataa galchu beeksisi.',
+                          ti: 'ኣቀባበላ ሕሙም ምስ ዝምዝግብ ኣፍልጥ።',
+                        ),
                       ),
                       value: _checkInAlerts,
                       onChanged: _savingPreferences
@@ -665,9 +698,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                         size: 20,
                         color: colors.brand,
                       ),
-                      title: const Text('Settings'),
-                      subtitle: const Text(
-                        'Calendar, language, theme, and accessibility',
+                      title: Text(s.t('Settings')),
+                      subtitle: Text(
+                        s.t('Calendar, language, theme, and accessibility'),
                       ),
                       trailing: const Icon(Icons.chevron_right_outlined),
                       onTap: () => Navigator.of(context).push(
@@ -684,7 +717,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                         size: 20,
                         color: colors.brand,
                       ),
-                      title: const Text('Change password'),
+                      title: Text(s.t('Change password')),
                       trailing: const Icon(Icons.chevron_right_outlined),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -706,7 +739,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 ),
                 onPressed: widget.onSignOut,
                 icon: const Icon(Icons.logout_outlined, size: 20),
-                label: const Text('Sign out'),
+                label: Text(s.t('Sign out')),
               ),
             ],
           ],
@@ -720,11 +753,11 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     return MediConnectTealPage(
       header: MediConnectTealHeader(
         centerTitle: true,
-        title: 'Profile',
+        title: s.t('Profile'),
         onBack: widget.onBack,
         trailing: StitchIconButton(
           icon: Icons.edit_outlined,
-          tooltip: 'Edit Profile',
+          tooltip: s.t('Edit Profile'),
           onPressed: _openStandaloneEditor,
           filledWhite: true,
           visualSize: 40,

@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -213,6 +215,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     return LayoutBuilder(builder: (context, constraints) {
+      final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
       final wide = constraints.maxWidth >= 850;
       final departments = _visibleDepartments;
       final activeCount = _departments.where((department) => department.isActive).length;
@@ -220,14 +223,18 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
       final doctorCount = _departments.fold<int>(0, (sum, department) => sum + department.doctorCount);
       return MediConnectTealPage(
         header: MediConnectTealHeader(
-          title: 'Department management',
-          subtitle:
-              'Organize clinical services and manage department availability.',
+          title: s.t('Department management'),
+          subtitle: s.pick(
+            en: 'Organize clinical services and manage department availability.',
+            am: 'የክሊኒክ አገልግሎቶችን ያደራጁ እና የክፍሎችን ተገኝነት ያስተዳድሩ።',
+            om: 'Tajaajiloota yaalaa qindeessaa fi argama kutaalee bulchaa.',
+            ti: 'ክሊኒካዊ ኣገልግሎታት ኣወዳድቡን ተረኽቦ ክፍልታት ኣመሓድሩን።',
+          ),
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
           actions: [
             StitchIconButton(
-              tooltip: 'Refresh departments',
+              tooltip: s.t('Refresh'),
               onPressed: _loading ? null : _load,
               icon: Icons.refresh_outlined,
               onTeal: true,
@@ -318,21 +325,70 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
               FilledButton.icon(
                 onPressed: () => _editDepartment(),
                 icon: const Icon(Icons.add_outlined),
-                label: const Text('Add department'),
+                label: Text(
+                  s.pick(
+                    en: 'Add department',
+                    am: 'ክፍል ያክሉ',
+                    om: 'Kutaa dabali',
+                    ti: 'ክፍሊ ወስኽ',
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: Space.s16),
           if (_error != null)
-            StitchErrorState(title: 'Could not load departments', message: _error!, icon: Icons.wifi_off_rounded, retryLabel: 'Retry connection', onRetry: _load)
+            StitchErrorState(
+              title: s.pick(
+                en: 'Could not load departments',
+                am: 'ክፍሎችን መጫን አልተቻለም',
+                om: 'Kutaalee fe\'uun hin danda\'amne',
+                ti: 'ክፍልታት ምጽዓን ኣይተኻእለን',
+              ),
+              message: _error!,
+              icon: Icons.wifi_off_rounded,
+              retryLabel: s.t('Retry connection'),
+              onRetry: _load,
+            )
           else if (_loading)
             const StitchSkeletonCard()
           else if (departments.isEmpty)
             StitchEmptyState(
               icon: _departments.isEmpty ? Icons.domain_outlined : Icons.search_off_outlined,
-              title: _departments.isEmpty ? 'No departments yet' : 'No matching departments',
-              subtitle: _departments.isEmpty ? 'Add the clinical departments that patients can book.' : 'Try another search term.',
-              actionLabel: _departments.isEmpty ? 'Add department' : null,
+              title: _departments.isEmpty
+                  ? s.pick(
+                      en: 'No departments yet',
+                      am: 'እስካሁን ምንም ክፍል የለም',
+                      om: 'Hanga ammaatti kutaan hin jiru',
+                      ti: 'ክሳብ ሕጂ ክፍሊ የለን',
+                    )
+                  : s.pick(
+                      en: 'No matching departments',
+                      am: 'የሚመሳሰል ክፍል የለም',
+                      om: 'Kutaan walsimu hin jiru',
+                      ti: 'ዝሰማማዕ ክፍሊ የለን',
+                    ),
+              subtitle: _departments.isEmpty
+                  ? s.pick(
+                      en: 'Add the clinical departments that patients can book.',
+                      am: 'ታካሚዎች ቀጠሮ ሊይዙባቸው የሚችሉ ክፍሎችን ያክሉ።',
+                      om: 'Kutaalee yaalaa dhukkubsattoonni beellama qabachuu danda\'an dabalaa.',
+                      ti: 'ሕሙማት ቆጸራ ክሕዙሎም ዝኽእሉ ክፍልታት ወስኹ።',
+                    )
+                  : s.pick(
+                      en: 'Try another search term.',
+                      am: 'ሌላ የፍለጋ ቃል ይሞክሩ።',
+                      om: 'Jecha barbaachaa biraa yaalaa.',
+                      ti: 'ካልእ ናይ ምድላይ ቃል ፈትኑ።',
+                    ),
+              actionLabel: _departments.isEmpty
+                  ? s.pick(
+                      en: 'Add department',
+                      am: 'ክፍል ያክሉ',
+                      om: 'Kutaa dabali',
+                      ti: 'ክፍሊ ወስኽ',
+                    )
+                  : null,
               onAction: _departments.isEmpty ? () => _editDepartment() : null,
             )
           else if (wide)

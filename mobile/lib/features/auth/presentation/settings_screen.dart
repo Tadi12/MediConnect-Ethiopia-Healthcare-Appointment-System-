@@ -28,9 +28,9 @@ class SettingsScreen extends StatelessWidget {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            title: 'Settings',
+            title: s.t('Settings'),
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: 'Back to Profile',
+            backTooltip: s.t('Back'),
           ),
           bodyBackgroundColor: c.surface1,
           body: Center(
@@ -53,11 +53,28 @@ class SettingsScreen extends StatelessWidget {
                           ListTile(
                             leading: const Icon(Icons.event_outlined),
                             title: Text(s.calendarLabel),
-                            subtitle: const Text('Gregorian or Ge\'ez calendar'),
+                            subtitle: Text(
+                              s.pick(
+                                en: "Gregorian or Ge'ez calendar",
+                                am: 'ግሪጎሪያን ወይም የኢትዮጵያ ቀን አቆጣጠር',
+                                om: 'Kalandarii Girigooriyaanii ykn Itoophiyaa',
+                                ti: 'ግሪጎሪያን ወይ ግእዝ ዓውደ ኣዋርሕ',
+                              ),
+                            ),
                             trailing: Text(
                               settings.calendar == CalendarPreference.gc
-                                  ? 'Gregorian'
-                                  : "Ge'ez",
+                                  ? s.pick(
+                                      en: 'Gregorian',
+                                      am: 'ግሪጎሪያን',
+                                      om: 'Girigooriyaanii',
+                                      ti: 'ግሪጎሪያን',
+                                    )
+                                  : s.pick(
+                                      en: "Ge'ez",
+                                      am: 'ግዕዝ',
+                                      om: 'Gi’iizii',
+                                      ti: 'ግእዝ',
+                                    ),
                               style: t.labelMedium?.copyWith(color: c.brand),
                             ),
                             onTap: cubit.toggleCalendar,
@@ -66,7 +83,14 @@ class SettingsScreen extends StatelessWidget {
                           ListTile(
                             leading: const Icon(Icons.translate_outlined),
                             title: Text(s.languageLabel),
-                            subtitle: const Text('Applied throughout the app'),
+                            subtitle: Text(
+                              s.pick(
+                                en: 'Applied throughout the app',
+                                am: 'በመላው መተግበሪያው ላይ ይተገበራል',
+                                om: 'Appii guutuu irratti hojiirra oola',
+                                ti: 'ኣብ መላእ መተግበሪ ይትግበር',
+                              ),
+                            ),
                             onTap: cubit.toggleLanguage,
                           ),
                           for (final (lang, label) in const [
@@ -89,15 +113,22 @@ class SettingsScreen extends StatelessWidget {
                               controlAffinity: ListTileControlAffinity.trailing,
                             ),
                           const Divider(height: 1),
-                          const ListTile(
-                            leading: Icon(Icons.brightness_6_outlined),
-                            title: Text('Theme'),
-                            subtitle: Text('Follow device theme or choose light/dark'),
+                          ListTile(
+                            leading: const Icon(Icons.brightness_6_outlined),
+                            title: Text(s.t('Theme')),
+                            subtitle: Text(
+                              s.pick(
+                                en: 'Follow device theme or choose light/dark',
+                                am: 'የመሣሪያውን ገጽታ ይከተሉ ወይም ብርሃን/ጨለማ ይምረጡ',
+                                om: 'Bifa bilbilaa hordofaa ykn ifa/dukkana filadhaa',
+                                ti: 'መልክዕ መሳርሒ ተኸተሉ ወይ ብርሃን/ጸልማት ምረጹ',
+                              ),
+                            ),
                           ),
-                          for (final (mode, label) in const [
-                            (ThemeMode.system, 'System default'),
-                            (ThemeMode.light, 'Light'),
-                            (ThemeMode.dark, 'Dark'),
+                          for (final (mode, label) in [
+                            (ThemeMode.system, s.t('System default')),
+                            (ThemeMode.light, s.t('Light')),
+                            (ThemeMode.dark, s.t('Dark')),
                           ])
                             RadioListTile<ThemeMode>(
                               value: mode,
@@ -121,9 +152,14 @@ class SettingsScreen extends StatelessWidget {
                             leading: const Icon(
                               Icons.accessibility_new_outlined,
                             ),
-                            title: const Text('Accessibility'),
-                            subtitle: const Text(
-                              'Text, contrast, and voice options',
+                            title: Text(s.t('Accessibility')),
+                            subtitle: Text(
+                              s.pick(
+                                en: 'Text, contrast, and voice options',
+                                am: 'የጽሑፍ፣ ንፅፅር እና የድምጽ አማራጮች',
+                                om: 'Filannoowwan barruu, garaagarummaa ifaa fi sagalee',
+                                ti: 'ኣማራጽታት ጽሑፍ፣ ንጽጽርን ድምጽን',
+                              ),
                             ),
                             trailing: const Icon(Icons.chevron_right_outlined),
                             onTap: () => Navigator.of(context).push(

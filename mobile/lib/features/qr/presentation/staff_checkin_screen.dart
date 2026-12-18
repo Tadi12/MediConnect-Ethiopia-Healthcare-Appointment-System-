@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -256,18 +258,19 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
           (name) => name != null && name.isNotEmpty,
           orElse: () => null,
         );
+    final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
     final verified = _verifiedAppointment;
 
     return MediConnectTealPage(
       header: MediConnectTealHeader(
-        title: 'Front Desk Check-In',
-        subtitle: '${facilityName ?? 'Reception desk'} · Reception',
+        title: s.t('Front Desk Check-In'),
+        subtitle: '${facilityName ?? s.t('Reception desk')} · ${s.t('Reception')}',
         onOpenNotifications: widget.onOpenNotifications,
         hasUnreadNotifications: widget.hasUnreadNotifications,
         actions: [
           StitchIconButton(
             icon: Icons.refresh_rounded,
-            tooltip: 'Refresh queue',
+            tooltip: s.t('Refresh queue'),
             onPressed: _loadingQueue ? null : _loadQueue,
             onTeal: true,
             visualSize: 40,
@@ -288,7 +291,15 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            Text('Check in a patient', style: text.titleMedium),
+            Text(
+              s.pick(
+                en: 'Check in a patient',
+                am: 'ታካሚን ያስገቡ',
+                om: 'Dhukkubsataa galchi',
+                ti: 'ሕሙም ኣእቱ',
+              ),
+              style: text.titleMedium,
+            ),
             const SizedBox(height: Space.s8),
             _panel(
               context,
@@ -298,7 +309,14 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   FilledButton.icon(
                     onPressed: _busy ? null : _openScanner,
                     icon: const Icon(Icons.qr_code_scanner_outlined),
-                    label: const Text('Scan QR Ticket'),
+                    label: Text(
+                      s.pick(
+                        en: 'Scan QR Ticket',
+                        am: 'QR ቲኬት ይቃኙ',
+                        om: 'Tikkeetii QR iskaanii godhi',
+                        ti: 'ትኬት QR ስካን ግበር',
+                      ),
+                    ),
                   ),
                   const SizedBox(height: Space.s16),
                   TextField(
@@ -453,16 +471,26 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     const SizedBox(height: Space.s8),
                     OutlinedButton(
                       onPressed: _loadQueue,
-                      child: const Text('Retry'),
+                      child: Text(s.t('Retry')),
                     ),
                   ],
                 ),
               )
             else if (_queue.isEmpty)
-              const StitchEmptyState(
+              StitchEmptyState(
                 icon: Icons.event_available_outlined,
-                title: 'No confirmed visits today',
-                subtitle: 'Confirmed appointments for today will appear here.',
+                title: s.pick(
+                  en: 'No confirmed visits today',
+                  am: 'ዛሬ የተረጋገጠ ጉብኝት የለም',
+                  om: 'Har\'a daawwannaan mirkanaa\'e hin jiru',
+                  ti: 'ሎሚ ዝተረጋገጸ ምብጻሕ የለን',
+                ),
+                subtitle: s.pick(
+                  en: 'Confirmed appointments for today will appear here.',
+                  am: 'ለዛሬ የተረጋገጡ ቀጠሮዎች እዚህ ይታያሉ።',
+                  om: 'Beellamoonni har\'aaf mirkanaa\'an asitti mul\'atu.',
+                  ti: 'ንሎሚ ዝተረጋገጹ ቆጸራታት ኣብዚ ክረኣዩ እዮም።',
+                ),
               )
             else
               for (var index = 0; index < _queue.length; index++) ...[
