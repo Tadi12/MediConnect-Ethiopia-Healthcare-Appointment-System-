@@ -85,7 +85,7 @@ export function createAuthRouter(
     Number.isFinite(envMax) && envMax > 0
       ? envMax
       : process.env.NODE_ENV === 'production'
-        ? 5
+        ? 30
         : 100;
   const limiter = createAuthRateLimiter(options?.rateLimitMax ?? defaultMax);
 
