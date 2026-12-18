@@ -48,9 +48,9 @@ async function main() {
 
   const app = createApp({ pushProvider, deviceTokenStore });
 
-  app.listen(env.port, () => {
-    console.log(`MediConnect API listening on http://localhost:${env.port}`);
-    console.log(`Swagger UI available at http://localhost:${env.port}/api/docs`);
+  app.listen(env.port, '0.0.0.0', () => {
+    console.log(`MediConnect API listening on http://0.0.0.0:${env.port}`);
+    console.log(`Swagger UI available at http://0.0.0.0:${env.port}/api/docs`);
   });
 
   if (env.schedulerEnabled) {

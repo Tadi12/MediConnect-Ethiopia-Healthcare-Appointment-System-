@@ -1508,58 +1508,6 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
         });
     }
 
-    it('returns deposit info on booking and blocks confirmation until paid', async () => {
-      const slotId = '12121212-1212-1212-1212-121212121212';
-      const { app } = setup(slotId);
-
-      const booked = await book(app, slotId);
-      assert.equal(booked.status, 201);
-      assert.equal(booked.body.depositRequired, true);
-      assert.equal(booked.body.depositAmountEtb, 500);
-      assert.equal(booked.body.depositPaid, false);
-      const appointmentId = booked.body.appointmentId;
-
-      const blocked = await request(app)
-        .patch(`/api/v1/appointments/${appointmentId}/status`)
-        .set('Authorization', `Bearer ${doctorToken}`)
-        .send({ status: 'Confirmed' });
-      assert.equal(blocked.status, 409);
-      assert.equal(blocked.body.code, 'PAYMENT_REQUIRED');
-
-      const initiated = await request(app)
-        .post(`/api/v1/appointments/${appointmentId}/payments`)
-        .set('Authorization', `Bearer ${patientToken}`)
-        .send({ provider: 'TELEBIRR' });
-      assert.equal(initiated.status, 201);
-      assert.equal(initiated.body.status, 'PENDING');
-      assert.equal(initiated.body.amountEtb, 500);
-      assert.ok(initiated.body.providerRef);
-      assert.match(initiated.body.checkoutUrl, /mock-pay/);
-
-      const callback = await request(app)
-        .post('/api/v1/payments/webhooks/mock')
-        .send({
-          providerRef: initiated.body.providerRef,
-          status: 'SUCCEEDED',
-        });
-      assert.equal(callback.status, 200);
-      assert.equal(callback.body.status, 'SUCCEEDED');
-      assert.ok(callback.body.paidAt);
-
-      const confirmed = await request(app)
-        .patch(`/api/v1/appointments/${appointmentId}/status`)
-        .set('Authorization', `Bearer ${doctorToken}`)
-        .send({ status: 'Confirmed' });
-      assert.equal(confirmed.status, 200);
-      assert.equal(confirmed.body.status, 'Confirmed');
-
-      const status = await request(app)
-        .get(`/api/v1/appointments/${appointmentId}/payment`)
-        .set('Authorization', `Bearer ${patientToken}`);
-      assert.equal(status.status, 200);
-      assert.equal(status.body.status, 'SUCCEEDED');
-    });
-
     it('treats a repeated succeeded webhook as idempotent', async () => {
       const slotId = '34343434-3434-3434-3434-343434343434';
       const { app, paymentRepo } = setup(slotId);

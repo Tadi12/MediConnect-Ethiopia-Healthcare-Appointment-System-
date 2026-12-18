@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/storage/login_preferences.dart';
-import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import 'auth_bloc.dart';
@@ -115,275 +114,194 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: edge,
-                vertical: Space.s20,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 448,
-                    minHeight: (constraints.maxHeight - Space.s40).clamp(
-                      0.0,
-                      double.infinity,
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            title: s.isAm ? 'እንኳን በደህና ተመለሱ' : 'Welcome back',
+            subtitle: s.isAm
+                ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።'
+                : 'Sign in with your phone number or email to continue.',
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: AppMotion.medium,
+                      switchInCurve: AppMotion.ease,
+                      switchOutCurve: AppMotion.ease,
+                      child: feedbackMessage != null
+                          ? Padding(
+                              key: ValueKey(feedbackMessage),
+                              padding: const EdgeInsets.only(bottom: Space.s16),
+                              child: AuthFeedbackBanner(
+                                message: feedbackMessage,
+                                isSuccess: feedbackSuccess,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Top bar: Brand + Language Pill
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  const MediConnectLogo(
-                                    size: 28,
-                                    borderRadius: Radii.full,
-                                  ),
-                                  const SizedBox(width: Space.s8),
-                                  Flexible(
-                                    child: FitText(
-                                      'MediConnect',
-                                      style: t.titleSmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.s24),
 
-                        // Centered Logo + Headline + Form Card
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: c.borderSubtle),
-                                  boxShadow: AppShadow.s1,
+                    // Stitch White Form Card
+                    StitchCard(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(s.emailOrPhoneLabel, style: t.labelMedium),
+                          const SizedBox(height: Space.s4),
+                          TextFormField(
+                            controller: _identifierController,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              hintText: '+251 911 234 567',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Enter your email or phone number.'
+                                : null,
+                          ),
+                          const SizedBox(height: Space.s16),
+                          Text(s.passwordLabel, style: t.labelMedium),
+                          const SizedBox(height: Space.s4),
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              hintText: s.isAm
+                                  ? 'የይለፍ ቃልዎን ያስገቡ'
+                                  : 'Enter your password',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
                                 ),
-                                child: const MediConnectLogo(
-                                  size: 56,
-                                  borderRadius: Radii.full,
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: Space.s12),
-                            Text(
-                              s.isAm ? 'እንኳን በደህና ተመለሱ' : 'Welcome back',
-                              style: t.headlineSmall,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              s.isAm ? 'ለመቀጠል በስልክ ቁጥርዎ ወይም በኢሜይልዎ ይግቡ።' : 'Sign in with your phone number or email to continue.',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                              textAlign: TextAlign.center,
-                            ),
-                            AnimatedSwitcher(
-                              duration: AppMotion.medium,
-                              switchInCurve: AppMotion.ease,
-                              switchOutCurve: AppMotion.ease,
-                              child: feedbackMessage != null
-                                  ? Padding(
-                                      key: ValueKey(feedbackMessage),
-                                      padding: const EdgeInsets.only(
-                                        top: Space.s16,
-                                      ),
-                                      child: AuthFeedbackBanner(
-                                        message: feedbackMessage,
-                                        isSuccess: feedbackSuccess,
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                            const SizedBox(height: Space.s20),
-
-                            // Stitch White Form Card
-                            StitchCard(
-                              padding: const EdgeInsets.all(Space.s16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    s.emailOrPhoneLabel,
-                                    style: t.labelMedium,
-                                  ),
-                                  const SizedBox(height: Space.s4),
-                                  TextFormField(
-                                    controller: _identifierController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      hintText: '+251 911 234 567',
-                                      prefixIcon: Icon(Icons.person_outline),
-                                    ),
-                                    validator: (v) =>
-                                        (v == null || v.trim().isEmpty)
-                                        ? 'Enter your email or phone number.'
-                                        : null,
-                                  ),
-                                  const SizedBox(height: Space.s16),
-                                  Text(s.passwordLabel, style: t.labelMedium),
-                                  const SizedBox(height: Space.s4),
-                                  TextFormField(
-                                    controller: _passwordController,
-                                    obscureText: _obscurePassword,
-                                    textInputAction: TextInputAction.done,
-                                    onFieldSubmitted: (_) => _submit(),
-                                    decoration: InputDecoration(
-                                      hintText: s.isAm
-                                          ? 'የይለፍ ቃልዎን ያስገቡ'
-                                          : 'Enter your password',
-                                      prefixIcon: const Icon(
-                                        Icons.lock_outline,
-                                      ),
-                                      suffixIcon: IconButton(
-                                        tooltip: _obscurePassword
-                                            ? 'Show password'
-                                            : 'Hide password',
-                                        onPressed: () => setState(
-                                          () => _obscurePassword =
-                                              !_obscurePassword,
-                                        ),
-                                        icon: Icon(
-                                          _obscurePassword
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (v) => (v == null || v.isEmpty)
-                                        ? 'Enter your password.'
-                                        : null,
-                                  ),
-                                  const SizedBox(height: Space.s12),
-                                  Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: Space.s8,
-                                    runSpacing: Space.s4,
-                                    children: [
-                                      InkWell(
-                                        borderRadius: Radii.sm,
-                                        onTap: () =>
-                                            _setRememberMe(!_rememberMe),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: Checkbox(
-                                                value: _rememberMe,
-                                                onChanged: (v) =>
-                                                    _setRememberMe(v ?? false),
-                                              ),
-                                            ),
-                                            const SizedBox(width: Space.s8),
-                                            Flexible(
-                                              child: Text(
-                                                s.isAm
-                                                    ? 'አስታውሰኝ'
-                                                    : 'Remember me',
-                                                style: t.bodyMedium?.copyWith(
-                                                  color: c.text2,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (widget.onForgotPassword != null)
-                                        TextButton(
-                                          onPressed: isLoading
-                                              ? null
-                                              : widget.onForgotPassword,
-                                          style: TextButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: Space.s8,
-                                            ),
-                                            minimumSize: const Size(44, 36),
-                                          ),
-                                          child: Text(s.forgotPassword),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: Space.s16),
-                                  FilledButton(
-                                    onPressed: isLoading ? null : _submit,
-                                    child: isLoading
-                                        ? const SizedBox.square(
-                                            dimension: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : Text(s.signIn),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.s24),
-
-                        // Footer link
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: Space.s4,
-                          children: [
-                            Text(
-                              s.isAm
-                                  ? 'ለሜዲኮኔክት ኢትዮጵያ አዲስ ነዎት?'
-                                  : 'New to MediConnect Ethiopia?',
-                              style: t.bodyMedium?.copyWith(color: c.text2),
-                              textAlign: TextAlign.center,
-                            ),
-                            TextButton(
-                              onPressed: isLoading
-                                  ? null
-                                  : widget.onCreateAccount,
-                              child: Text(s.register),
-                            ),
-                          ],
-                        ),
-                        if (widget.onRegisterFacility != null) ...[
+                            validator: (v) => (v == null || v.isEmpty)
+                                ? 'Enter your password.'
+                                : null,
+                          ),
                           const SizedBox(height: Space.s12),
-                          Center(
-                            child: TextButton(
-                              onPressed: isLoading
-                                  ? null
-                                  : widget.onRegisterFacility,
-                              child: Text(
-                                s.isAm
-                                    ? 'የጤና ተቋም ይመዝግቡ'
-                                    : 'Register a healthcare facility',
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: Space.s8,
+                            runSpacing: Space.s4,
+                            children: [
+                              InkWell(
+                                borderRadius: Radii.sm,
+                                onTap: () => _setRememberMe(!_rememberMe),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: Checkbox(
+                                        value: _rememberMe,
+                                        onChanged: (v) =>
+                                            _setRememberMe(v ?? false),
+                                      ),
+                                    ),
+                                    const SizedBox(width: Space.s8),
+                                    Flexible(
+                                      child: Text(
+                                        s.isAm ? 'አስታውሰኝ' : 'Remember me',
+                                        style: t.bodyMedium?.copyWith(
+                                          color: c.text2,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                              if (widget.onForgotPassword != null)
+                                TextButton(
+                                  onPressed: isLoading
+                                      ? null
+                                      : widget.onForgotPassword,
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Space.s8,
+                                    ),
+                                    minimumSize: const Size(44, 36),
+                                  ),
+                                  child: Text(s.forgotPassword),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.s16),
+                          FilledButton(
+                            onPressed: isLoading ? null : _submit,
+                            child: isLoading
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(s.signIn),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.s24),
+
+                    // Footer link
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Space.s4,
+                      children: [
+                        Text(
+                          s.isAm
+                              ? 'ለሜዲኮኔክት ኢትዮጵያ አዲስ ነዎት?'
+                              : 'New to MediConnect Ethiopia?',
+                          style: t.bodyMedium?.copyWith(color: c.text2),
+                          textAlign: TextAlign.center,
+                        ),
+                        TextButton(
+                          onPressed: isLoading ? null : widget.onCreateAccount,
+                          child: Text(s.register),
+                        ),
                       ],
                     ),
-                  ),
+                    if (widget.onRegisterFacility != null) ...[
+                      const SizedBox(height: Space.s12),
+                      Center(
+                        child: TextButton(
+                          onPressed: isLoading
+                              ? null
+                              : widget.onRegisterFacility,
+                          child: Text(
+                            s.isAm
+                                ? 'የጤና ተቋም ይመዝግቡ'
+                                : 'Register a healthcare facility',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

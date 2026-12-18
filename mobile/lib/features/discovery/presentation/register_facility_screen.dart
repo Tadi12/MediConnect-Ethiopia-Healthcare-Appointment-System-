@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
 import '../../../core/utils/error_message.dart';
@@ -404,10 +405,9 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
     BuildContext context,
     String title,
     List<(String, String)> rows,
-  ) => Card(
-    margin: const EdgeInsets.only(bottom: Space.s12),
-    child: Padding(
-      padding: const EdgeInsets.all(Space.s16),
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.s12),
+    child: StitchCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -514,153 +514,129 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Register New Facility'),
-      leading: IconButton(
-        tooltip: 'Back to facilities',
-        onPressed: () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back, size: 20),
-      ),
-    ),
-    body: LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.s16,
-                    Space.s16,
-                    Space.s16,
-                    Space.s12,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Complete all 5 onboarding steps to register and publish a facility.',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: context.colors.text2),
-                      ),
-                      const SizedBox(height: Space.s16),
-                      if (wide)
-                        Row(
-                          children: [
-                            for (var i = 0; i < _steps.length; i++)
-                              Expanded(child: _stepIndicator(context, i)),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            LinearProgressIndicator(
-                              value: (_step + 1) / _steps.length,
-                            ),
-                            const SizedBox(height: Space.s8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Form(
-                    key: _formKey,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(Space.s16),
-                      child: Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: wide ? 760 : double.infinity,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (_error != null) ...[
-                                  AuthFeedbackBanner(message: _error!),
-                                  const SizedBox(height: Space.s16),
-                                ],
-                                _stepFields(context),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.s16),
-                    child: Row(
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    return Scaffold(
+      body: SafeArea(
+        top: false,
+        child: MediConnectTealPage(
+          header: MediConnectTealHeader(
+            centerTitle: true,
+            showBrandBar: false,
+            title: 'Register New Facility',
+            subtitle:
+                'Complete all 5 onboarding steps to register and publish a facility.',
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide)
+                    Row(
                       children: [
-                        if (_step > 0)
-                          OutlinedButton.icon(
-                            onPressed: _submitting
-                                ? null
-                                : () => setState(() {
-                                    _step--;
-                                    _error = null;
-                                  }),
-                            icon: const Icon(Icons.arrow_back, size: 20),
-                            label: const Text('Previous'),
-                          )
-                        else
-                          TextButton(
-                            onPressed: () => Navigator.maybePop(context),
-                            child: const Text('Cancel'),
-                          ),
-                        const Spacer(),
-                        FilledButton.icon(
-                          onPressed: _submitting ? null : _continue,
-                          icon: _submitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  _step == 4
-                                      ? Icons.publish_outlined
-                                      : Icons.arrow_forward,
-                                ),
-                          label: Text(
-                            _submitting
-                                ? 'Publishing…'
-                                : _step == 4
-                                ? (wide
-                                      ? 'Activate & Publish Facility'
-                                      : 'Publish facility')
-                                : (wide
-                                      ? 'Continue to ${_steps[_step + 1]}'
-                                      : 'Continue'),
+                        for (var i = 0; i < _steps.length; i++)
+                          Expanded(child: _stepIndicator(context, i)),
+                      ],
+                    )
+                  else
+                    Column(
+                      children: [
+                        LinearProgressIndicator(
+                          value: (_step + 1) / _steps.length,
+                        ),
+                        const SizedBox(height: Space.s8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
                           ),
                         ),
                       ],
                     ),
+                  const SizedBox(height: Space.s16),
+                  Form(
+                    key: _formKey,
+                    child: StitchCard(
+                      padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: wide ? 760 : double.infinity,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_error != null) ...[
+                                AuthFeedbackBanner(message: _error!),
+                                const SizedBox(height: Space.s16),
+                              ],
+                              _stepFields(context),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        );
-      },
-    ),
-  );
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s16),
+          child: Row(
+            children: [
+              if (_step > 0)
+                OutlinedButton.icon(
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(() {
+                          _step--;
+                          _error = null;
+                        }),
+                  icon: const Icon(Icons.arrow_back, size: 20),
+                  label: const Text('Previous'),
+                )
+              else
+                TextButton(
+                  onPressed: () => Navigator.maybePop(context),
+                  child: const Text('Cancel'),
+                ),
+              const Spacer(),
+              FilledButton.icon(
+                onPressed: _submitting ? null : _continue,
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        _step == 4
+                            ? Icons.publish_outlined
+                            : Icons.arrow_forward,
+                      ),
+                label: Text(
+                  _submitting
+                      ? 'Publishing…'
+                      : _step == 4
+                      ? (wide
+                            ? 'Activate & Publish Facility'
+                            : 'Publish facility')
+                      : (wide ? 'Continue to ${_steps[_step + 1]}' : 'Continue'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _stepIndicator(BuildContext context, int index) {
     final active = index == _step;
