@@ -50,3 +50,9 @@ pgdata/
 *.db
 *.sqlite
 *.sqlite3
+
+# Local Tooling, Runtime & Internal Docs
+.agents/
+mobile/.sentry-native/
+docs/
+v1 SRS/
