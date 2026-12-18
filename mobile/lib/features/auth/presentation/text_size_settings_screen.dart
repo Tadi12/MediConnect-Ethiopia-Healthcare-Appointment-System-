@@ -33,7 +33,10 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
   void _apply() {
     context.read<AppSettingsCubit>().setTextScale(_scales[_selected]);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Text size set to $_scaleLabel.')),
+      SnackBar(
+        content: Text('Text size set to $_scaleLabel.'),
+        duration: const Duration(milliseconds: 1500),
+      ),
     );
     Navigator.of(context).pop();
   }

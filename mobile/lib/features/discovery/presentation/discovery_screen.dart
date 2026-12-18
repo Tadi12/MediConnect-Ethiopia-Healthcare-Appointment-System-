@@ -8,6 +8,7 @@ import '../../../core/config/api_config.dart';
 import '../../../core/services/app_services.dart';
 import '../../../core/services/voice_input_service.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../booking/domain/booking_models.dart';
@@ -752,19 +753,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     double maxWidth,
   ) {
     if (state is DiscoveryLoading) {
-      return const Column(
-        key: ValueKey('loading'),
-        children: [
-          SizedBox(
-            height: 200,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          SizedBox(
-            height: 200,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        ],
-      );
+      return const ExploreScreenSkeleton(key: ValueKey('loading'));
     }
     if (state is DiscoveryFailure) {
       return StitchErrorState(

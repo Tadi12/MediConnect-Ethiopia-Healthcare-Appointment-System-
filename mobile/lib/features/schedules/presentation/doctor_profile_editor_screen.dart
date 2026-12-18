@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/doctor_management_api_client.dart';
@@ -304,7 +305,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     final avatarUrl = _avatarController.text.trim();
 
     if (_loading) {
-      return const Center(child: StitchSkeletonCard());
+      return const ProfileScreenSkeleton();
     }
     if (_loadError != null) {
       return ScrollCenter(

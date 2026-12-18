@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -562,19 +563,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     AppColors c,
   ) {
     if (state is BookingLoading) {
-      return const Column(
-        key: ValueKey('loading'),
-        children: [
-          SizedBox(
-            height: 80,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          SizedBox(
-            height: 80,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        ],
-      );
+      return const BookingsScreenSkeleton(key: ValueKey('loading'));
     }
     if (state is BookingFailure) {
       return StitchErrorState(

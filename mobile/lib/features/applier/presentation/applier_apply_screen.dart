@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/error_message.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../facility_registration/data/facility_application_api_client.dart';
@@ -97,10 +98,7 @@ class _ApplierApplyScreenState extends State<ApplierApplyScreen> {
               centerTitle: true,
               title: 'Facility registration',
             ),
-            body: Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            ),
+            body: DetailSectionsSkeleton(sectionCount: 3),
           ),
         ),
       );

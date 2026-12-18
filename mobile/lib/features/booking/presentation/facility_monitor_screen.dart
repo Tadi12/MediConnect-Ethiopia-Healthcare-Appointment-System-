@@ -148,6 +148,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Daily log copied as CSV. Paste it into a spreadsheet.'),
+        duration: Duration(milliseconds: 1500),
       ),
     );
   }

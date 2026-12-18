@@ -272,10 +272,24 @@ class _AuthGateState extends State<_AuthGate> {
           if (_pushService.consumePendingTap() != null) {
             _openNotifications();
           }
-        } else if (state is AuthUnauthenticated && _lastAccessToken != null) {
-          final accessToken = _lastAccessToken!;
-          _lastAccessToken = null;
-          unawaited(_pushService.clearForSession(accessToken));
+        } else if (state is AuthUnauthenticated) {
+          if (_lastAccessToken != null) {
+            final accessToken = _lastAccessToken!;
+            _lastAccessToken = null;
+            unawaited(_pushService.clearForSession(accessToken));
+          }
+          if (state.isSuccess &&
+              (_showRegister ||
+                  _showApplicantRegistration ||
+                  _showForgotPassword ||
+                  _showWelcome)) {
+            setState(() {
+              _showRegister = false;
+              _showApplicantRegistration = false;
+              _showForgotPassword = false;
+              _showWelcome = false;
+            });
+          }
         }
       },
       child: AnimatedSwitcher(

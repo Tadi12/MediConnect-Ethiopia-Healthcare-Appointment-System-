@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -22,10 +23,23 @@ class OtpVerifyScreen extends StatefulWidget {
 
 class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _otpController = TextEditingController();
-  final _focusNode = FocusNode();
+  final List<TextEditingController> _digitControllers = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
+  final List<FocusNode> _digitFocusNodes = List.generate(
+    6,
+    (_) => FocusNode(),
+  );
+  final List<FocusNode> _keyListenerFocusNodes = List.generate(
+    6,
+    (_) => FocusNode(skipTraversal: true),
+  );
   int _secondsRemaining = 60;
   Timer? _timer;
+  String? _otpError;
+
+  String get _otpCode => _digitControllers.map((c) => c.text).join();
 
   @override
   void initState() {
@@ -53,17 +67,61 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _otpController.dispose();
-    _focusNode.dispose();
+    for (final c in _digitControllers) {
+      c.dispose();
+    }
+    for (final f in _digitFocusNodes) {
+      f.dispose();
+    }
+    for (final f in _keyListenerFocusNodes) {
+      f.dispose();
+    }
     super.dispose();
   }
 
+  void _handleDigitChanged(int index, String raw, bool isLoading) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length > 1) {
+      final start = digits.length >= 6 ? 0 : index;
+      for (var offset = 0; offset < digits.length && start + offset < 6; offset++) {
+        _digitControllers[start + offset].text = digits[offset];
+      }
+      final nextIndex = (start + digits.length).clamp(0, 5);
+      _digitFocusNodes[nextIndex].requestFocus();
+    } else if (digits.length == 1) {
+      if (_digitControllers[index].text != digits) {
+        _digitControllers[index].text = digits;
+        _digitControllers[index].selection = const TextSelection.collapsed(
+          offset: 1,
+        );
+      }
+      if (index < 5) {
+        _digitFocusNodes[index + 1].requestFocus();
+      } else {
+        _digitFocusNodes[index].unfocus();
+      }
+    } else {
+      if (index > 0) {
+        _digitFocusNodes[index - 1].requestFocus();
+      }
+    }
+    setState(() => _otpError = null);
+    if (_otpCode.length == 6 && !isLoading) {
+      _submit();
+    }
+  }
+
   void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+    final code = _otpCode.trim();
+    if (code.length != 6) {
+      setState(() => _otpError = 'Enter the 6-digit code.');
+      return;
+    }
+    setState(() => _otpError = null);
     context.read<AuthBloc>().add(
       AuthVerifyOtpRequested(
         email: widget.email,
-        otpCode: _otpController.text.trim(),
+        otpCode: code,
       ),
     );
   }
@@ -86,7 +144,6 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final isLoading = context.watch<AuthBloc>().state is AuthLoading;
-    final code = _otpController.text;
 
     return Scaffold(
       body: SafeArea(
@@ -203,89 +260,132 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                     style: t.labelMedium,
                                   ),
                                   const SizedBox(height: Space.s12),
-                                  GestureDetector(
-                                    onTap: () => _focusNode.requestFocus(),
-                                    child: LayoutBuilder(
-                                      builder: (context, boxConstraints) {
-                                        final gap =
-                                            boxConstraints.maxWidth < 280
-                                            ? Space.s4
-                                            : Space.s8;
-                                        return Row(
-                                          children: [
-                                            for (var i = 0; i < 6; i++) ...[
-                                              if (i > 0) SizedBox(width: gap),
-                                              Expanded(
-                                                child: AnimatedContainer(
-                                                  duration: AppMotion.fast,
-                                                  curve: AppMotion.ease,
-                                                  height: 52,
-                                                  alignment: Alignment.center,
-                                                  decoration: BoxDecoration(
-                                                    color: c.surface1,
-                                                    borderRadius: Radii.md,
-                                                    border: Border.all(
-                                                      color:
-                                                          (i == code.length ||
-                                                                  (i == 5 &&
-                                                                      code.length ==
-                                                                          6)) ||
-                                                              (i < code.length)
-                                                          ? c.brand
-                                                          : c.borderSubtle,
-                                                      width:
-                                                          (i == code.length ||
-                                                              (i == 5 &&
-                                                                  code.length ==
-                                                                      6))
-                                                          ? 2
-                                                          : 1,
-                                                    ),
-                                                  ),
-                                                  child: Text(
-                                                    i < code.length
-                                                        ? code[i]
-                                                        : '•',
+                                  LayoutBuilder(
+                                    builder: (context, boxConstraints) {
+                                      final gap = boxConstraints.maxWidth < 280
+                                          ? Space.s4
+                                          : Space.s8;
+                                      return Row(
+                                        children: [
+                                          for (var i = 0; i < 6; i++) ...[
+                                            if (i > 0) SizedBox(width: gap),
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: 54,
+                                                child: KeyboardListener(
+                                                  focusNode:
+                                                      _keyListenerFocusNodes[i],
+                                                  onKeyEvent: (event) {
+                                                    if (event is KeyDownEvent &&
+                                                        event.logicalKey ==
+                                                            LogicalKeyboardKey
+                                                                .backspace &&
+                                                        _digitControllers[i]
+                                                            .text
+                                                            .isEmpty &&
+                                                        i > 0) {
+                                                      _digitControllers[i - 1]
+                                                          .clear();
+                                                      _digitFocusNodes[i - 1]
+                                                          .requestFocus();
+                                                      setState(
+                                                        () => _otpError = null,
+                                                      );
+                                                    }
+                                                  },
+                                                  child: TextField(
+                                                    controller:
+                                                        _digitControllers[i],
+                                                    focusNode:
+                                                        _digitFocusNodes[i],
+                                                    autofocus: i == 0,
+                                                    enabled: !isLoading,
+                                                    textAlign: TextAlign.center,
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                    textInputAction: i < 5
+                                                        ? TextInputAction.next
+                                                        : TextInputAction.done,
+                                                    inputFormatters: [
+                                                      FilteringTextInputFormatter
+                                                          .digitsOnly,
+                                                    ],
                                                     style: AppType.mono(
                                                       context,
-                                                      color: i >= code.length
-                                                          ? c.text3
-                                                          : c.text1,
+                                                      color: c.text1,
                                                     ).copyWith(fontSize: 18),
+                                                    decoration: InputDecoration(
+                                                      hintText: '•',
+                                                      hintStyle: AppType.mono(
+                                                        context,
+                                                        color: c.text3,
+                                                      ).copyWith(fontSize: 18),
+                                                      counterText: '',
+                                                      contentPadding:
+                                                          EdgeInsets.zero,
+                                                      filled: true,
+                                                      fillColor: c.surface1,
+                                                      border:
+                                                          OutlineInputBorder(
+                                                            borderRadius:
+                                                                Radii.md,
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: c
+                                                                      .borderSubtle,
+                                                                ),
+                                                          ),
+                                                      enabledBorder:
+                                                          OutlineInputBorder(
+                                                            borderRadius:
+                                                                Radii.md,
+                                                            borderSide: BorderSide(
+                                                              color:
+                                                                  _digitControllers[i]
+                                                                      .text
+                                                                      .isNotEmpty
+                                                                  ? c.brand
+                                                                  : c.borderSubtle,
+                                                            ),
+                                                          ),
+                                                      focusedBorder:
+                                                          OutlineInputBorder(
+                                                            borderRadius:
+                                                                Radii.md,
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color:
+                                                                      c.brand,
+                                                                  width: 2,
+                                                                ),
+                                                          ),
+                                                    ),
+                                                    onChanged: (v) =>
+                                                        _handleDigitChanged(
+                                                          i,
+                                                          v,
+                                                          isLoading,
+                                                        ),
+                                                    onSubmitted: (_) =>
+                                                        _submit(),
                                                   ),
                                                 ),
                                               ),
-                                            ],
+                                            ),
                                           ],
-                                        );
-                                      },
-                                    ),
+                                        ],
+                                      );
+                                    },
                                   ),
-                                  // Hidden input driving the 6 boxes
-                                  SizedBox(
-                                    height: 1,
-                                    child: Opacity(
-                                      opacity: 0,
-                                      child: TextFormField(
-                                        controller: _otpController,
-                                        focusNode: _focusNode,
-                                        autofocus: true,
-                                        keyboardType: TextInputType.number,
-                                        maxLength: 6,
-                                        onChanged: (v) {
-                                          setState(() {});
-                                          if (v.trim().length == 6 &&
-                                              !isLoading) {
-                                            _submit();
-                                          }
-                                        },
-                                        validator: (v) =>
-                                            (v == null || v.trim().length != 6)
-                                            ? 'Enter the 6-digit code.'
-                                            : null,
+                                  if (_otpError != null) ...[
+                                    const SizedBox(height: Space.s8),
+                                    Text(
+                                      _otpError!,
+                                      style: t.bodySmall?.copyWith(
+                                        color: c.danger,
                                       ),
                                     ),
-                                  ),
+                                  ],
                                   const SizedBox(height: Space.s16),
                                   Container(
                                     padding: const EdgeInsets.symmetric(

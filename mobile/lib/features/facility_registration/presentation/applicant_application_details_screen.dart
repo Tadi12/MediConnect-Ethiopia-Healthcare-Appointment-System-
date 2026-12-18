@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/facility_application_api_client.dart';
@@ -254,10 +255,7 @@ class _ApplicantApplicationDetailsScreenState
             backTooltip: isAm ? 'ተመለስ' : 'Back',
           ),
           body: _loading
-              ? const Padding(
-                  padding: EdgeInsets.all(Space.s24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+              ? const DetailSectionsSkeleton(sectionCount: 3)
               : _error != null || app == null
               ? Padding(
                   padding: const EdgeInsets.all(Space.s24),

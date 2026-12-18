@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/facility_application_api_client.dart';
@@ -872,7 +873,9 @@ class _FacilityRegistrationScreenState
               Expanded(
                 child: MediConnectCurvedBody(
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const SingleChildScrollView(
+                          child: DetailSectionsSkeleton(sectionCount: 3),
+                        )
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

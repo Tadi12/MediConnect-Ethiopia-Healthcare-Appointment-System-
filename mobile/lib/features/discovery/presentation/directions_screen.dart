@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +17,19 @@ import '../domain/discovery_models.dart';
 import 'location_permission_screen.dart';
 import 'safe_tile_layer.dart';
 
-enum _RouteStatus { loading, unavailable }
+enum _RouteStatus { loading, ready, unavailable }
+
+class _LiveRouteData {
+  const _LiveRouteData({
+    required this.points,
+    required this.distanceKm,
+    required this.durationMinutes,
+  });
+
+  final List<LatLng> points;
+  final double distanceKm;
+  final int durationMinutes;
+}
 
 bool _isAmharic(BuildContext context, {bool listen = true}) {
   try {
@@ -52,6 +66,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   _RouteStatus _status = _RouteStatus.unavailable;
   bool _locationShared = false;
   DeviceLocation? _origin;
+  _LiveRouteData? _route;
   Timer? _timer;
   LocationService? _locationService;
 
@@ -67,10 +82,88 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     super.dispose();
   }
 
+  Future<void> _fetchLiveRoute() async {
+    final origin = _origin;
+    final f = widget.facility;
+    if (origin == null || f.latitude == null || f.longitude == null) {
+      if (!mounted) return;
+      setState(() {
+        _route = null;
+        _status = _RouteStatus.unavailable;
+      });
+      return;
+    }
+
+    setState(() => _status = _RouteStatus.loading);
+    try {
+      final uri = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${origin.longitude},${origin.latitude};'
+        '${f.longitude},${f.latitude}'
+        '?overview=full&geometries=geojson',
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        setState(() {
+          _route = null;
+          _status = _RouteStatus.unavailable;
+        });
+        return;
+      }
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final routes = body['routes'] as List<dynamic>?;
+      if (routes == null || routes.isEmpty) {
+        setState(() {
+          _route = null;
+          _status = _RouteStatus.unavailable;
+        });
+        return;
+      }
+      final first = routes.first as Map<String, dynamic>;
+      final geometry = first['geometry'] as Map<String, dynamic>?;
+      final coords = geometry?['coordinates'] as List<dynamic>? ?? const [];
+      final points = <LatLng>[
+        for (final raw in coords)
+          if (raw is List && raw.length >= 2)
+            LatLng((raw[1] as num).toDouble(), (raw[0] as num).toDouble()),
+      ];
+      if (points.isEmpty) {
+        setState(() {
+          _route = null;
+          _status = _RouteStatus.unavailable;
+        });
+        return;
+      }
+      final distanceKm = ((first['distance'] as num?) ?? 0).toDouble() / 1000.0;
+      final durationMinutes = (((first['duration'] as num?) ?? 0).toDouble() / 60.0)
+          .round()
+          .clamp(1, 9999);
+      setState(() {
+        _route = _LiveRouteData(
+          points: points,
+          distanceKm: distanceKm,
+          durationMinutes: durationMinutes,
+        );
+        _status = _RouteStatus.ready;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _route = null;
+        _status = _RouteStatus.unavailable;
+      });
+    }
+  }
+
   void _retry() {
     _timer?.cancel();
+    if (_origin != null && widget.enableMapTiles) {
+      unawaited(_fetchLiveRoute());
+      return;
+    }
     setState(() => _status = _RouteStatus.loading);
-    _timer = Timer(const Duration(milliseconds: 1200), () {
+    _timer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       setState(() => _status = _RouteStatus.unavailable);
     });
@@ -120,6 +213,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       _locationShared = granted;
       _origin = origin;
     });
+    if (granted && origin != null && widget.enableMapTiles) {
+      unawaited(_fetchLiveRoute());
+    }
     if (!granted) {
       final isAm = _isAmharic(context, listen: false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -241,15 +337,22 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             const SizedBox(height: Space.s16),
             _LocationPreview(
               facility: f,
+              origin: _origin,
+              route: _route,
               enableTiles: widget.enableMapTiles,
               isAm: isAm,
             ),
             const SizedBox(height: Space.s8),
             Text(
-              tr(
-                'Illustrative location preview. No route line is drawn.',
-                'ምሳሌያዊ የአካባቢ ቅድመ እይታ። የመንገድ መስመር አልተሳለም።',
-              ),
+              _route != null
+                  ? tr(
+                      'Live driving route preview · ${_route!.distanceKm.toStringAsFixed(1)} km · ~${_route!.durationMinutes} min',
+                      'የቀጥታ መንገድ ቅድመ እይታ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቂቃ',
+                    )
+                  : tr(
+                      'Tap "Use location" below to preview the live route.',
+                      'የቀጥታ መንገዱን ለማየት ከታች "አካባቢ ተጠቀም" የሚለውን ይንኩ።',
+                    ),
               textAlign: TextAlign.center,
               style: t.bodySmall?.copyWith(color: c.text2),
             ),
@@ -257,6 +360,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             _RouteStatusCard(
               status: _status,
               facility: f,
+              route: _route,
               isAm: isAm,
               onRetry: _retry,
               onCopyMapsLink: _copyMapsLink,
@@ -333,11 +437,15 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
 class _LocationPreview extends StatelessWidget {
   const _LocationPreview({
     required this.facility,
+    this.origin,
+    this.route,
     required this.enableTiles,
     required this.isAm,
   });
 
   final FacilitySummary facility;
+  final DeviceLocation? origin;
+  final _LiveRouteData? route;
   final bool enableTiles;
   final bool isAm;
 
@@ -376,33 +484,77 @@ class _LocationPreview extends StatelessWidget {
       );
     }
 
+    final destPoint = LatLng(facility.latitude!, facility.longitude!);
+    final originPoint = origin != null
+        ? LatLng(origin!.latitude, origin!.longitude)
+        : null;
+    final routePoints = route?.points ?? const <LatLng>[];
+    final boundsPoints = routePoints.isNotEmpty
+        ? routePoints
+        : (originPoint != null ? [originPoint, destPoint] : const <LatLng>[]);
+
     return StitchCard(
       padding: const EdgeInsets.all(Space.s8),
       child: ClipRRect(
         borderRadius: Radii.md,
         child: SizedBox(
-          height: 180,
+          height: 220,
           child: Stack(
             fit: StackFit.expand,
             children: [
               if (enableTiles) MapTilesFallback(isAm: isAm),
               FlutterMap(
+                key: ValueKey(
+                  'route-map-${originPoint?.latitude}-${originPoint?.longitude}-${routePoints.length}',
+                ),
                 options: MapOptions(
-                  initialCenter: LatLng(
-                    facility.latitude!,
-                    facility.longitude!,
-                  ),
+                  initialCenter: destPoint,
                   initialZoom: 14,
+                  initialCameraFit: boundsPoints.length >= 2
+                      ? CameraFit.bounds(
+                          bounds: LatLngBounds.fromPoints(boundsPoints),
+                          padding: const EdgeInsets.all(36),
+                        )
+                      : null,
                   interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.none,
+                    flags: InteractiveFlag.drag | InteractiveFlag.pinchZoom,
                   ),
                 ),
                 children: [
                   if (enableTiles) const SafeMapTiles(),
+                  if (routePoints.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: routePoints,
+                          color: c.brand,
+                          strokeWidth: 4.5,
+                        ),
+                      ],
+                    ),
                   MarkerLayer(
                     markers: [
+                      if (originPoint != null)
+                        Marker(
+                          point: originPoint,
+                          width: 36,
+                          height: 36,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: c.onBrand,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: c.brand, width: 3),
+                              boxShadow: AppShadow.s1,
+                            ),
+                            child: Icon(
+                              Icons.my_location,
+                              size: 16,
+                              color: c.brand,
+                            ),
+                          ),
+                        ),
                       Marker(
-                        point: LatLng(facility.latitude!, facility.longitude!),
+                        point: destPoint,
                         width: 48,
                         height: 48,
                         child: Semantics(
@@ -432,6 +584,7 @@ class _RouteStatusCard extends StatelessWidget {
   const _RouteStatusCard({
     required this.status,
     required this.facility,
+    this.route,
     required this.isAm,
     required this.onRetry,
     required this.onCopyMapsLink,
@@ -439,6 +592,7 @@ class _RouteStatusCard extends StatelessWidget {
 
   final _RouteStatus status;
   final FacilitySummary facility;
+  final _LiveRouteData? route;
   final bool isAm;
   final VoidCallback onRetry;
   final VoidCallback onCopyMapsLink;
@@ -448,6 +602,7 @@ class _RouteStatusCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final loading = status == _RouteStatus.loading;
+    final ready = status == _RouteStatus.ready && route != null;
 
     return StitchCard(
       child: Column(
@@ -460,6 +615,10 @@ class _RouteStatusCard extends StatelessWidget {
                 ? (isAm
                       ? 'መንገድ በመስላት ላይ። ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።'
                       : 'Calculating route. Fetching distance and travel time.')
+                : ready
+                ? (isAm
+                      ? 'የቀጥታ መንገድ ዝግጁ ነው። ${route!.distanceKm.toStringAsFixed(1)} ኪሜ፣ ${route!.durationMinutes} ደቂቃ።'
+                      : 'Live route ready. ${route!.distanceKm.toStringAsFixed(1)} km, ${route!.durationMinutes} minutes.')
                 : (isAm
                       ? 'የመንገድ መረጃ አይገኝም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።'
                       : 'Route data unavailable. You can copy the hospital location to Google Maps.'),
@@ -476,6 +635,8 @@ class _RouteStatusCard extends StatelessWidget {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2.5),
                         )
+                      else if (ready)
+                        Icon(Icons.directions_car, size: 20, color: c.brand)
                       else
                         Icon(Icons.directions_off, size: 20, color: c.text2),
                       const SizedBox(width: Space.s8),
@@ -483,6 +644,8 @@ class _RouteStatusCard extends StatelessWidget {
                         child: Text(
                           loading
                               ? (isAm ? 'መንገድ በመስላት ላይ' : 'Calculating route')
+                              : ready
+                              ? (isAm ? 'የቀጥታ መንገድ ዝግጁ ነው' : 'Live route ready')
                               : (isAm
                                     ? 'የመንገድ መረጃ አይገኝም'
                                     : 'Route data unavailable'),
@@ -497,6 +660,10 @@ class _RouteStatusCard extends StatelessWidget {
                         ? (isAm
                               ? 'ወደ ${facility.name} ያለው ርቀት እና የጉዞ ጊዜ በመጠየቅ ላይ።'
                               : 'Fetching distance and travel time to ${facility.name}.')
+                        : ready
+                        ? (isAm
+                              ? 'ወደ ${facility.name} የሚወስደው የመኪና መንገድ ከላይ በካርታው ላይ ተስሏል።'
+                              : 'Driving route to ${facility.name} is shown on the map above.')
                         : (isAm
                               ? 'የቀጥታ የመንገድ ቅድመ እይታ ሊመጣ አልቻለም። የሆስፒታሉን አካባቢ ወደ Google Maps መቅዳት ይችላሉ።'
                               : 'Live route preview could not be retrieved. You can still copy the hospital location to Google Maps.'),
@@ -509,8 +676,12 @@ class _RouteStatusCard extends StatelessWidget {
           if (!loading) ...[
             const SizedBox(height: Space.s16),
             _FactRow(
-              label: isAm ? 'ከመዝገቡ የተገኘ ርቀት' : 'Distance from record',
-              value: facility.distanceKm == null
+              label: ready
+                  ? (isAm ? 'የመኪና ርቀት' : 'Driving distance')
+                  : (isAm ? 'ከመዝገቡ የተገኘ ርቀት' : 'Distance from record'),
+              value: ready
+                  ? '${route!.distanceKm.toStringAsFixed(1)} km'
+                  : facility.distanceKm == null
                   ? (isAm ? 'አልተመዘገበም' : 'Not recorded')
                   : '${facility.distanceKm!.toStringAsFixed(1)} km '
                         '${isAm ? '(ቀጥታ መስመር)' : '(straight line)'}',
@@ -518,9 +689,13 @@ class _RouteStatusCard extends StatelessWidget {
             const SizedBox(height: Space.s8),
             _FactRow(
               label: isAm ? 'የጉዞ ጊዜ' : 'Travel time',
-              value: isAm
-                  ? 'ያለ ቀጥታ መንገድ አይገኝም'
-                  : 'Unavailable without live routing',
+              value: ready
+                  ? (isAm
+                        ? '~${route!.durationMinutes} ደቂቃ'
+                        : '~${route!.durationMinutes} min')
+                  : (isAm
+                        ? 'ያለ ቀጥታ መንገድ አይገኝም'
+                        : 'Unavailable without live routing'),
             ),
             const SizedBox(height: Space.s16),
             FilledButton.icon(

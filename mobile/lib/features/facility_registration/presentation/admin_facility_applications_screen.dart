@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/facility_application_api_client.dart';
@@ -167,9 +168,10 @@ class _AdminFacilityApplicationsScreenState
               ],
             ),
             body: _loading && _items.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(Space.s24),
-                    child: Center(child: CircularProgressIndicator()),
+                ? const StructuredListSkeleton(
+                    itemCount: 4,
+                    showFilterBar: true,
+                    showLeadingAvatar: false,
                   )
                 : _error != null && _items.isEmpty
                 ? Padding(

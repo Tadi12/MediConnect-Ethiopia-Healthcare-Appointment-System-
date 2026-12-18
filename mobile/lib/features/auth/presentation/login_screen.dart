@@ -36,6 +36,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  Timer? _successBannerTimer;
+  String? _scheduledSuccessMessage;
+  String? _dismissedSuccessMessage;
 
   late final LoginPreferences _loginPreferences =
       widget.preferences ?? SharedPreferencesLoginPreferences();
@@ -72,9 +75,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _successBannerTimer?.cancel();
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _scheduleSuccessBannerDismiss(String message) {
+    if (_scheduledSuccessMessage == message) return;
+    _scheduledSuccessMessage = message;
+    _successBannerTimer?.cancel();
+    _successBannerTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      setState(() => _dismissedSuccessMessage = message);
+    });
   }
 
   void _submit() {
@@ -110,6 +124,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (authState is AuthUnauthenticated && authState.message != null) {
       feedbackMessage = authState.message;
       feedbackSuccess = authState.isSuccess;
+      if (feedbackSuccess && feedbackMessage != null) {
+        if (feedbackMessage == _dismissedSuccessMessage) {
+          feedbackMessage = null;
+        } else {
+          _scheduleSuccessBannerDismiss(feedbackMessage);
+        }
+      }
     }
 
     return Scaffold(

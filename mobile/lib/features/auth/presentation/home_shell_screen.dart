@@ -373,7 +373,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   content: Text(
                     'Reschedule request sent. The doctor will review and approve it.',
                   ),
-                  duration: Duration(seconds: 4),
+                  duration: Duration(milliseconds: 1500),
                 ),
               );
             }

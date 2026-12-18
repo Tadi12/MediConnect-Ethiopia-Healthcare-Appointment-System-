@@ -104,6 +104,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Password reset successful. Please sign in.'),
+          duration: Duration(milliseconds: 1500),
         ),
       );
       widget.onDone();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
@@ -256,7 +257,10 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Reschedule request ${status.toLowerCase()}.')),
+        SnackBar(
+          content: Text('Reschedule request ${status.toLowerCase()}.'),
+          duration: const Duration(milliseconds: 1500),
+        ),
       );
       unawaited(_load());
     } catch (error) {
@@ -295,18 +299,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     final checkedIn = today.where((item) => item.status == 'Checked-In').length;
 
     if (_loading && profile == null) {
-      return const SingleChildScrollView(
-        padding: EdgeInsets.all(Space.s20),
-        child: Column(
-          children: [
-            StitchSkeletonCard(height: 156),
-            SizedBox(height: Space.s16),
-            StitchSkeletonCard(height: 112),
-            SizedBox(height: Space.s16),
-            StitchSkeletonCard(height: 112),
-          ],
-        ),
-      );
+      return const DoctorDashboardSkeleton();
     }
     if (_failed && profile == null) {
       // ScrollCenter: a plain Center overflows in short (landscape)

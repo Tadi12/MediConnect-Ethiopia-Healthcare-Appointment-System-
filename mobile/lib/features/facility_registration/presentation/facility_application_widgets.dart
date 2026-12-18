@@ -22,7 +22,12 @@ String facilityDocumentSizeLabel(int bytes) {
 void showFacilityApplicationMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(milliseconds: 1500),
+      ),
+    );
 }
 
 class FacilityApplicationSection extends StatelessWidget {

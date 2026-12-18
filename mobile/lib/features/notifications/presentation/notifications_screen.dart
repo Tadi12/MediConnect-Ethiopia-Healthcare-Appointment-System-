@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/app_services.dart';
 import '../../../core/utils/app_haptics.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/notification_api_client.dart';
@@ -213,15 +214,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const SizedBox(height: Space.s16),
 
               if (_loading)
-                const Column(
-                  children: [
-                    StaticLoadingCard(height: 72),
-                    SizedBox(height: Space.s12),
-                    StaticLoadingCard(height: 72),
-                    SizedBox(height: Space.s12),
-                    StaticLoadingCard(height: 72),
-                  ],
-                )
+                const StructuredListSkeleton(itemCount: 4)
               else if (_error != null)
                 StitchErrorState(
                   title: isAm ? 'መጫን አልተቻለም' : 'Unable to load notifications',

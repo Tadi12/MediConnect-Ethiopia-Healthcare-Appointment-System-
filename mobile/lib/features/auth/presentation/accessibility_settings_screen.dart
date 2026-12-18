@@ -17,7 +17,10 @@ class AccessibilitySettingsScreen extends StatelessWidget {
   void _reset(BuildContext context) {
     context.read<AppSettingsCubit>().resetAccessibilitySettings();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Accessibility settings reset.')),
+      const SnackBar(
+        content: Text('Accessibility settings reset.'),
+        duration: Duration(milliseconds: 1500),
+      ),
     );
   }
 

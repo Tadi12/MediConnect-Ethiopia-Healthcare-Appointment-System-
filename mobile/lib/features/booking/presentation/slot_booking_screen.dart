@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -347,7 +348,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
         _localSubmitting = false;
       });
       _successTimer = Timer(
-        Duration(milliseconds: _reduceMotion ? 650 : 1700),
+        Duration(milliseconds: _reduceMotion ? 450 : 950),
         () {
           if (!mounted) return;
           final navigator = _navigator;
@@ -458,17 +459,12 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    LinearProgressIndicator(
-                      value: 4 / 6,
-                      backgroundColor: c.surface2,
-                      color: c.brand,
-                    ),
-                    const SizedBox(height: Space.s8),
-                    Text(
-                      isAm
-                          ? 'ደረጃ 4 ከ 6 · ቀን እና ሰዓት'
-                          : 'Step 4 of 6 · Date & time',
-                      style: t.labelSmall?.copyWith(color: c.text3),
+                    _BookingStepTracker(
+                      isAm: isAm,
+                      isReschedule: widget.isReschedule,
+                      hasSlot: _selected != null,
+                      hasReason: _reasonController.text.trim().isNotEmpty,
+                      completed: _success,
                     ),
                     const SizedBox(height: Space.s12),
                     StitchCard(
@@ -556,12 +552,8 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                       switchInCurve: AppMotion.ease,
                       switchOutCurve: AppMotion.ease,
                       child: _loadingSlots
-                          ? const Padding(
+                          ? const SlotBookingSkeleton(
                               key: ValueKey('slots-loading'),
-                              padding: EdgeInsets.symmetric(
-                                vertical: Space.s24,
-                              ),
-                              child: Center(child: CircularProgressIndicator()),
                             )
                           : !_slots.any((s) => s.isAvailable)
                           ? Column(
@@ -1101,6 +1093,155 @@ class _MonthCalendarCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BookingStepTracker extends StatelessWidget {
+  const _BookingStepTracker({
+    required this.isAm,
+    required this.isReschedule,
+    required this.hasSlot,
+    required this.hasReason,
+    required this.completed,
+  });
+
+  final bool isAm;
+  final bool isReschedule;
+  final bool hasSlot;
+  final bool hasReason;
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+
+    final steps = isReschedule
+        ? <(String, String)>[
+            (isAm ? 'አዲስ ቀን' : 'New date', '1'),
+            (isAm ? 'አዲስ ሰዓት' : 'New time', '2'),
+            (isAm ? 'አረጋግጥ' : 'Confirm', '3'),
+          ]
+        : <(String, String)>[
+            (isAm ? 'ቀን' : 'Date', '1'),
+            (isAm ? 'ሰዓት' : 'Time slot', '2'),
+            (isAm ? 'ዝርዝር' : 'Visit details', '3'),
+            (isAm ? 'አረጋግጥ' : 'Confirm', '4'),
+          ];
+
+    final activeIndex = completed
+        ? steps.length - 1
+        : !hasSlot
+        ? 1
+        : hasReason
+        ? steps.length - 1
+        : (isReschedule ? 2 : 2);
+
+    final progress = completed
+        ? 1.0
+        : (activeIndex + 1) / steps.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: Radii.full,
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            backgroundColor: c.surface2,
+            color: c.brand,
+          ),
+        ),
+        const SizedBox(height: Space.s8),
+        Text(
+          isAm
+              ? 'ደረጃ ${activeIndex + 1} ከ ${steps.length} · ${steps[activeIndex].$1}'
+              : 'Step ${activeIndex + 1} of ${steps.length} · ${steps[activeIndex].$1}',
+          style: t.labelSmall?.copyWith(color: c.text2),
+        ),
+        const SizedBox(height: Space.s8),
+        Wrap(
+          spacing: Space.s8,
+          runSpacing: Space.s8,
+          children: [
+            for (var i = 0; i < steps.length; i++)
+              _BookingStepPill(
+                number: steps[i].$2,
+                label: steps[i].$1,
+                done: completed || i < activeIndex,
+                active: !completed && i == activeIndex,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BookingStepPill extends StatelessWidget {
+  const _BookingStepPill({
+    required this.number,
+    required this.label,
+    required this.done,
+    required this.active,
+  });
+
+  final String number;
+  final String label;
+  final bool done;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    final bg = active
+        ? c.brand
+        : done
+        ? c.primaryContainer
+        : c.surface1;
+    final fg = active
+        ? c.onBrand
+        : done
+        ? c.brand
+        : c.text2;
+    final border = active || done ? c.brand : c.borderSubtle;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s12,
+        vertical: Space.s4,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: Radii.full,
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (done)
+            Icon(Icons.check_rounded, size: 14, color: fg)
+          else
+            Text(
+              '$number.',
+              style: t.labelSmall?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          const SizedBox(width: Space.s4),
+          Text(
+            label,
+            style: t.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

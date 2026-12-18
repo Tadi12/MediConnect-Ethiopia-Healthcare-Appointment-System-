@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/error_message.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/user_profile_api_client.dart';
@@ -41,7 +42,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _addressController = TextEditingController();
   final _emergencyNameController = TextEditingController();
   final _emergencyPhoneController = TextEditingController();
-  final _jobTitleController = TextEditingController();
   final _dobController = TextEditingController();
 
   UserProfile? _profile;
@@ -73,7 +73,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _addressController.dispose();
     _emergencyNameController.dispose();
     _emergencyPhoneController.dispose();
-    _jobTitleController.dispose();
     _dobController.dispose();
     super.dispose();
   }
@@ -100,7 +99,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _addressController.text = profile.address ?? '';
         _emergencyNameController.text = profile.emergencyContactName ?? '';
         _emergencyPhoneController.text = profile.emergencyContactPhone ?? '';
-        _jobTitleController.text = profile.jobTitle ?? '';
         _gender = profile.gender;
         _dateOfBirth = _parseDate(profile.dateOfBirth);
         _dobController.text = _formatDate(_dateOfBirth);
@@ -140,7 +138,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'address': _addressController.text.trim(),
     'emergencyName': _emergencyNameController.text.trim(),
     'emergencyPhone': _emergencyPhoneController.text.trim(),
-    'jobTitle': _jobTitleController.text.trim(),
     'gender': _gender,
     'dateOfBirth': _formatDate(_dateOfBirth),
     'photoChanged': _pickedBytes != null || _removePhoto,
@@ -284,11 +281,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ? null
               : emergencyPhone;
         }
-      } else {
-        final jobTitle = _jobTitleController.text.trim();
-        if ((jobTitle.isEmpty ? null : jobTitle) != profile.jobTitle) {
-          patch['jobTitle'] = jobTitle.isEmpty ? null : jobTitle;
-        }
       }
 
       if (_removePhoto) patch['profilePictureUrl'] = null;
@@ -369,7 +361,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         body: SafeArea(
           top: false,
           child: _loading
-              ? const Center(child: StitchSkeletonCard())
+              ? const EditProfileScreenSkeleton()
               : _loadError != null
               ? ScrollCenter(
                   child: StitchErrorState(
@@ -593,17 +585,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       labelText: 'Emergency contact phone',
                                     ),
                                     validator: _validateOptionalPhone,
-                                  ),
-                                ] else ...[
-                                  const SizedBox(height: Space.s12),
-                                  TextFormField(
-                                    controller: _jobTitleController,
-                                    enabled: !_saving,
-                                    keyboardType: TextInputType.name,
-                                    textInputAction: TextInputAction.done,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Job title',
-                                    ),
                                   ),
                                 ],
                               ],

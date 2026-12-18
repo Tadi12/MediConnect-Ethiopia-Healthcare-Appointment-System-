@@ -55,7 +55,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password updated successfully.')),
+        const SnackBar(
+          content: Text('Password updated successfully.'),
+          duration: Duration(milliseconds: 1500),
+        ),
       );
       Navigator.of(context).pop(true);
     } catch (e) {

@@ -196,7 +196,12 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
       );
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${department.name} ${department.isActive ? 'paused' : 'activated'}.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${department.name} ${department.isActive ? 'paused' : 'activated'}.'),
+          duration: const Duration(milliseconds: 1500),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessageOf(error))));

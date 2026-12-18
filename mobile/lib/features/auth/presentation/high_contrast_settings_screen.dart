@@ -37,8 +37,12 @@ class HighContrastSettingsScreen extends StatelessWidget {
   const HighContrastSettingsScreen({super.key});
 
   void _save(BuildContext context) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Contrast mode saved.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Contrast mode saved.'),
+        duration: Duration(milliseconds: 1500),
+      ),
+    );
     Navigator.of(context).maybePop();
   }
 

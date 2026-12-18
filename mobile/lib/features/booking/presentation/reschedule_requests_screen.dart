@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/ethiopian_calendar.dart';
+import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
@@ -173,7 +174,7 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
               ),
             ],
             if (_loading)
-              const LinearProgressIndicator()
+              const StructuredListSkeleton(itemCount: 3)
             else if (_failed)
               StitchErrorState(
                 title: 'Could not load reschedule requests',
