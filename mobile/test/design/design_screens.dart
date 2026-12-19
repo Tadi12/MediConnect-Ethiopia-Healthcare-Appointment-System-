@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/core/storage/secure_token_storage.dart';
 import 'package:mediconnect_mobile/features/auth/data/auth_api_client.dart';
@@ -35,6 +38,8 @@ import 'package:mediconnect_mobile/features/discovery/data/discovery_api_client.
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 import 'package:mediconnect_mobile/features/discovery/presentation/directions_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/presentation/location_permission_screen.dart';
+import 'package:mediconnect_mobile/features/discovery/presentation/system_admin_facilities_screen.dart';
+import 'package:mediconnect_mobile/features/discovery/presentation/system_admin_facility_details_screen.dart';
 import 'package:mediconnect_mobile/features/facility_registration/data/facility_application_api_client.dart';
 import 'package:mediconnect_mobile/features/facility_registration/domain/facility_application.dart';
 import 'package:mediconnect_mobile/features/facility_registration/presentation/admin_facility_application_details_screen.dart';
@@ -777,6 +782,86 @@ const _directionsFacility = FacilitySummary(
   services: 'Cardiology, Neurology, 24/7 Emergency',
 );
 
+final _previewAdminFacilitiesBody = jsonEncode({
+  'items': [
+    {
+      'facilityId': 'f1',
+      'name': 'Black Lion Specialized Hospital',
+      'facilityType': 'Public Referral Hospital',
+      'city': 'Addis Ababa',
+      'subCity': 'Lideta',
+      'address': 'Churchill Avenue, Lideta Sub-City',
+      'region': 'Addis Ababa',
+      'verificationStatus': 'PENDING',
+      'isActive': true,
+      'doctorCount': 42,
+    },
+    {
+      'facilityId': 'f2',
+      'name':
+          'Selam General Hospital Internationalization-considerations wing',
+      'facilityType': 'General Hospital',
+      'city': 'Bahir Dar',
+      'subCity': 'Bahir Dar Zuria',
+      'address': 'Main Road Near Lake Tana Shore',
+      'region': 'Amhara',
+      'verificationStatus': 'VERIFIED',
+      'isActive': true,
+      'doctorCount': 18,
+    },
+    {
+      'facilityId': 'f3',
+      'name': 'Hawassa Teaching and Referral Comprehensive Clinic',
+      'facilityType': 'Specialized Clinic',
+      'city': 'Hawassa',
+      'address': 'Lake Awassa Ring Road',
+      'region': 'Sidama',
+      'verificationStatus': 'SUSPENDED',
+      'isActive': false,
+      'doctorCount': 7,
+    },
+  ],
+});
+
+final _previewAdminFacilityDetailsBody = jsonEncode({
+  'facility': {
+    'facilityId': 'f1',
+    'name': 'Black Lion Specialized Hospital',
+    'facilityType': 'Public Referral Hospital',
+    'city': 'Addis Ababa',
+    'subCity': 'Lideta',
+    'address': 'Churchill Avenue, Lideta Sub-City',
+    'region': 'Addis Ababa',
+    'verificationStatus': 'PENDING',
+    'isActive': true,
+    'efdaLicenseNumber': 'EFDA-123456',
+    'operatingHours': 'Mon–Sat 08:00–18:00',
+  },
+  'activeDoctorCount': 42,
+  'activeDepartmentCount': 6,
+  'receptionDeskCount': 3,
+  'monthlyVisits': 512,
+  'monthlyBookings': 640,
+  'approvalRatePct': 89.4,
+  'facilityAdmin': {
+    'fullName': 'Hanna Tesfaye',
+    'title': 'Facility Administrator',
+    'email': 'hanna@blacklion.et',
+  },
+});
+
+final _previewAdminFacilityDepartmentsBody = jsonEncode({
+  'items': [
+    {
+      'name': 'Internal Medicine Internationalization-considerations unit',
+      'isActive': true,
+      'doctorCount': 12,
+      'dailySlots': 96,
+    },
+    {'name': 'Radiology', 'isActive': false, 'doctorCount': 3, 'dailySlots': 0},
+  ],
+});
+
 final Map<String, Widget Function()> designScreens = {
   'login_idle': () => _wrap(LoginScreen(onCreateAccount: () {})),
   'login_error_long': () => _wrap(
@@ -1205,6 +1290,41 @@ final Map<String, Widget Function()> designScreens = {
       accessToken: 'preview',
       gateway: _PreviewFacilityApplicationGateway(),
       applicationId: 'app1',
+    ),
+  ),
+  'system_admin_facilities': () => _wrap(
+    Scaffold(
+      body: SafeArea(
+        child: SystemAdminFacilitiesScreen(
+          accessToken: 'preview',
+          baseUrl: 'http://preview.local',
+          client: MockClient(
+            (request) async => http.Response(
+              _previewAdminFacilitiesBody,
+              200,
+              headers: {'Content-Type': 'application/json'},
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+  'system_admin_facility_details': () => _wrap(
+    Scaffold(
+      body: SafeArea(
+        child: SystemAdminFacilityDetailsScreen(
+          accessToken: 'preview',
+          facilityId: 'f1',
+          baseUrl: 'http://preview.local',
+          client: MockClient((request) async => http.Response(
+            request.url.path.endsWith('/departments')
+                ? _previewAdminFacilityDepartmentsBody
+                : _previewAdminFacilityDetailsBody,
+            200,
+            headers: {'Content-Type': 'application/json'},
+          )),
+        ),
+      ),
     ),
   ),
   'invitation_acceptance': () => _wrap(

@@ -796,14 +796,6 @@ class _AdminFacilityApplicationDetailsScreenState
               ti: 'ግምገማ መመልከቻ',
             ),
             onBack: () => Navigator.of(context).maybePop(),
-            trailing: StitchIconButton(
-              icon: Icons.refresh_outlined,
-              tooltip: s.t('Refresh'),
-              onPressed: _busy ? null : _load,
-              onTeal: true,
-              visualSize: 38,
-              iconSize: 18,
-            ),
           ),
           body: _loading
               ? const DetailSectionsSkeleton(sectionCount: 3)

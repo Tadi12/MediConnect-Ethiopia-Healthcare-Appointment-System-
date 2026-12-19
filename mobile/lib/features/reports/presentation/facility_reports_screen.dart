@@ -289,7 +289,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
               ),
               const SizedBox(height: Space.s8),
               ClipRRect(
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: Radii.full,
                 child: LinearProgressIndicator(value: fraction, minHeight: 8),
               ),
             ],
@@ -300,6 +300,8 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   }
 
   Widget _periodButton(String label, _ReportPeriod period) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
     final selected = _period == period;
     return ChoiceChip(
       label: Text(label),
@@ -309,6 +311,12 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
         setState(() => _period = period);
         _load();
       },
+      selectedColor: c.brand,
+      backgroundColor: c.surface1,
+      showCheckmark: false,
+      shape: const StadiumBorder(),
+      side: BorderSide(color: selected ? c.brand : c.borderSubtle),
+      labelStyle: t.labelMedium?.copyWith(color: selected ? c.onBrand : c.text1),
     );
   }
 
@@ -409,34 +417,22 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                     ),
                   ],
                   const SizedBox(height: Space.s20),
-                  Wrap(
-                    spacing: Space.s8,
-                    runSpacing: Space.s8,
-                    children: [
-                      _periodButton('Last 30 days', _ReportPeriod.last30Days),
-                      _periodButton('This quarter', _ReportPeriod.thisQuarter),
-                      _periodButton('Year to date', _ReportPeriod.yearToDate),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _periodButton('Last 30 days', _ReportPeriod.last30Days),
+                        const SizedBox(width: Space.s8),
+                        _periodButton('This quarter', _ReportPeriod.thisQuarter),
+                        const SizedBox(width: Space.s8),
+                        _periodButton('Year to date', _ReportPeriod.yearToDate),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: Space.s8),
-                  // Own row: inside the buttons Wrap the refresh icon ended
-                  // up stranded far from the window text it belongs to.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}',
-                          style: t.bodySmall?.copyWith(
-                            color: context.colors.text2,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Refresh report',
-                        onPressed: _load,
-                        icon: const Icon(Icons.refresh_outlined),
-                      ),
-                    ],
+                  Text(
+                    'Reporting window: ${_displayDate(_fromDate)} – ${_displayDate(_toDate)}',
+                    style: t.bodySmall?.copyWith(color: context.colors.text2),
                   ),
                   if (_feedback != null) ...[
                     const SizedBox(height: Space.s12),

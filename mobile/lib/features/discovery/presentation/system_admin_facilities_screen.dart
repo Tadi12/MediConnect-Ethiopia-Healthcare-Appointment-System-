@@ -103,6 +103,8 @@ class _SystemAdminFacilitiesScreenState
   int _countStatus(String status) =>
       _facilities.where((facility) => _status(facility) == status).length;
 
+  bool get _hasAttributeFilters => _regionFilter != null || _typeFilter != null;
+
   @override
   void initState() {
     super.initState();
@@ -160,6 +162,127 @@ class _SystemAdminFacilitiesScreenState
       _feedbackSuccess = true;
     });
     await _load(keepFeedback: true);
+  }
+
+  void _openFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        String? sheetRegion = _regionFilter;
+        String? sheetType = _typeFilter;
+        void apply() {
+          setState(() {
+            _regionFilter = sheetRegion;
+            _typeFilter = sheetType;
+          });
+          Navigator.of(context).pop();
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(
+            left: Space.s16,
+            right: Space.s16,
+            top: Space.s16,
+            bottom:
+                MediaQuery.viewPaddingOf(context).bottom +
+                MediaQuery.viewInsetsOf(context).bottom +
+                Space.s16,
+          ),
+          child: StitchCard(
+            child: StatefulBuilder(
+              builder: (context, setSheetState) {
+                final t = Theme.of(context).textTheme;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text('Filters', style: t.titleMedium)),
+                        IconButton(
+                          tooltip: 'Close filters',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s16),
+                    DropdownButtonFormField<String?>(
+                      initialValue: sheetRegion,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Region'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All regions'),
+                        ),
+                        ..._regions.map(
+                          (region) => DropdownMenuItem<String?>(
+                            value: region,
+                            child: Text(region),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setSheetState(() => sheetRegion = value),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: sheetType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Facility type',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All facility types'),
+                        ),
+                        ..._facilityTypes.map(
+                          (type) => DropdownMenuItem<String?>(
+                            value: type,
+                            child: Text(type, overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setSheetState(() => sheetType = value),
+                    ),
+                    const SizedBox(height: Space.s20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _regionFilter = null;
+                                _typeFilter = null;
+                              });
+                              Navigator.of(context).pop();
+                            },
+                            child: const Text('Reset filters'),
+                          ),
+                        ),
+                        const SizedBox(width: Space.s12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: apply,
+                            child: const Text('Apply'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _verify(String id, String status) async {
@@ -706,72 +829,69 @@ class _SystemAdminFacilitiesScreenState
               ],
             ),
             const SizedBox(height: Space.s20),
-            TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search facilities by name, ID, or location',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: Space.s12),
-            Wrap(
-              spacing: Space.s12,
-              runSpacing: Space.s12,
+            Row(
               children: [
-                SizedBox(
-                  width: medium ? 250 : constraints.maxWidth - edge * 2,
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _regionFilter,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Region'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('All regions'),
-                      ),
-                      ..._regions.map(
-                        (region) => DropdownMenuItem<String?>(
-                          value: region,
-                          child: Text(region),
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() => _regionFilter = value),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Search facilities by name, ID, or location',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                    ),
                   ),
                 ),
-                SizedBox(
-                  width: medium ? 280 : constraints.maxWidth - edge * 2,
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _typeFilter,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Facility type',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('All facility types'),
-                      ),
-                      ..._facilityTypes.map(
-                        (type) => DropdownMenuItem<String?>(
-                          value: type,
-                          child: Text(type, overflow: TextOverflow.ellipsis),
+                const SizedBox(width: Space.s8),
+                Tooltip(
+                  message: 'Filters',
+                  child: Material(
+                    color: c.brand,
+                    borderRadius: Radii.md,
+                    child: InkWell(
+                      onTap: _openFilters,
+                      borderRadius: Radii.md,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              Icons.tune_outlined,
+                              color: c.onBrand,
+                              size: 20,
+                            ),
+                            if (_hasAttributeFilters)
+                              Positioned(
+                                top: Space.s8,
+                                right: Space.s8,
+                                child: Container(
+                                  width: Space.s8,
+                                  height: Space.s8,
+                                  decoration: BoxDecoration(
+                                    color: c.bg,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.brand,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ],
-                    onChanged: (value) => setState(() => _typeFilter = value),
+                    ),
                   ),
                 ),
               ],
@@ -856,7 +976,7 @@ class _SystemAdminFacilitiesScreenState
                       decoration: BoxDecoration(
                         color: c.bg,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
+                          top: Radius.circular(Radii.lgValue),
                         ),
                       ),
                       child: const Row(

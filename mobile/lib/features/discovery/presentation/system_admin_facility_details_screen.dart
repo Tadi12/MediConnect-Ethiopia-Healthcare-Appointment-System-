@@ -139,23 +139,40 @@ class _SystemAdminFacilityDetailsScreenState
   Future<void> _load({bool keepMessage = false}) async {
     setState(() {
       _loading = true;
-      if (!keepMessage) _message = null;
+      // A stale error from an earlier attempt must not survive a reload
+      // that succeeds; success messages from actions are kept.
+      if (!(keepMessage && _messageSuccess)) _message = null;
     });
     try {
-      final results = await Future.wait([
-        _getJson(Uri.parse('$_base/admin/facilities/${widget.facilityId}/overview')),
-        _getJson(Uri.parse('$_base/facilities/${widget.facilityId}/departments')),
-      ]);
-      final overview = _FacilityOverview.fromJson(results[0]);
-      final items = (results[1]['items'] as List<dynamic>?) ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _overview = overview;
-        _departments = items
+      final overviewData = await _getJson(
+        Uri.parse('$_base/admin/facilities/${widget.facilityId}/overview'),
+      );
+      final overview = _FacilityOverview.fromJson(overviewData);
+      // The overview drives the whole screen; a departments failure must
+      // not tear the page down into a full-screen error state.
+      var departments = const <_FacilityDepartment>[];
+      var departmentError = false;
+      try {
+        final departmentData = await _getJson(
+          Uri.parse('$_base/facilities/${widget.facilityId}/departments'),
+        );
+        final items = (departmentData['items'] as List<dynamic>?) ?? const [];
+        departments = items
             .whereType<Map<String, dynamic>>()
             .map(_FacilityDepartment.fromJson)
             .toList(growable: false);
+      } catch (_) {
+        departmentError = true;
+      }
+      if (!mounted) return;
+      setState(() {
+        _overview = overview;
+        _departments = departments;
         _loading = false;
+        if (departmentError) {
+          _message = 'Departments could not be loaded. Other details are current.';
+          _messageSuccess = false;
+        }
       });
     } catch (error) {
       if (!mounted) return;
@@ -260,7 +277,7 @@ class _SystemAdminFacilityDetailsScreenState
                 setDialogState(() { submitting = false; error = errorMessageOf(e); });
               }
             },
-            child: submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign admin'),
+            child: submitting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign admin'),
           ),
         ],
       )),
@@ -270,6 +287,19 @@ class _SystemAdminFacilityDetailsScreenState
     email.dispose();
     phone.dispose();
     password.dispose();
+  }
+
+  String _slotsLabel(int slots) =>
+      slots > 0 ? '$slots estimated daily slots' : 'No daily schedule yet';
+
+  String _locationText(FacilitySummary? facility) {
+    final place = [
+      facility?.subCity ?? '',
+      facility?.city ?? '',
+      facility?.region ?? '',
+    ].where((part) => part.isNotEmpty).join(', ');
+    final type = facility?.facilityType ?? '';
+    return [place, type].where((part) => part.isNotEmpty).join(' · ');
   }
 
   String _dateText(DateTime? value) {
@@ -283,9 +313,9 @@ class _SystemAdminFacilityDetailsScreenState
         child: Padding(
           padding: const EdgeInsets.all(Space.s16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: color, size: 21),
+            Icon(icon, color: color, size: 20),
             const SizedBox(height: Space.s12),
-            Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: color, fontFeatures: AppType.tabular)),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: AppType.tabular)),
             Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.colors.text2)),
           ]),
         ),
@@ -294,7 +324,7 @@ class _SystemAdminFacilityDetailsScreenState
   Widget _infoLine(BuildContext context, String label, String? value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.s8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 145, child: Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.colors.text2))),
+          SizedBox(width: 144, child: Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.colors.text2))),
           Expanded(child: Text(value?.trim().isNotEmpty == true ? value! : '—')),
         ]),
       );
@@ -318,33 +348,36 @@ class _SystemAdminFacilityDetailsScreenState
         subtitle: 'Departments and their booking schedules will appear here.',
       );
     }
-    final wide = MediaQuery.sizeOf(context).width >= 720;
-    if (!wide) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 720;
+      if (!wide) {
+        return Column(children: [
+          for (final department in _departments)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(department.name),
+              subtitle: Text('${department.doctorCount} doctors · ${_slotsLabel(department.dailySlots)}'),
+              trailing: Icon(department.isActive ? Icons.check_circle_outline : Icons.pause_circle_outline, color: department.isActive ? context.colors.success : context.colors.text2),
+            ),
+        ]);
+      }
+      final bodyText = Theme.of(context).textTheme.bodyMedium;
       return Column(children: [
-        for (final department in _departments)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(department.name),
-            subtitle: Text('${department.doctorCount} doctors · ${department.dailySlots} estimated daily slots'),
-            trailing: Icon(department.isActive ? Icons.check_circle_outline : Icons.pause_circle_outline, color: department.isActive ? context.colors.success : context.colors.text2),
-          ),
-      ]);
-    }
-    return Column(children: [
-      Padding(padding: const EdgeInsets.symmetric(vertical: Space.s8), child: Row(children: [
-        const Expanded(flex: 5, child: Text('Department')),
-        const Expanded(flex: 2, child: Text('Doctors')),
-        const Expanded(flex: 3, child: Text('Daily slots')),
-        const Expanded(flex: 2, child: Text('Status')),
-      ])),
-      for (final department in _departments)
-        Padding(padding: const EdgeInsets.symmetric(vertical: Space.s12), child: Row(children: [
-          Expanded(flex: 5, child: Text(department.name)),
-          Expanded(flex: 2, child: Text('${department.doctorCount}')),
-          Expanded(flex: 3, child: Text('${department.dailySlots} slots')),
-          Expanded(flex: 2, child: Text(department.isActive ? 'Active' : 'Paused', style: TextStyle(color: department.isActive ? context.colors.success : context.colors.text2))),
+        Padding(padding: const EdgeInsets.symmetric(vertical: Space.s8), child: Row(children: [
+          const Expanded(flex: 5, child: Text('Department')),
+          const Expanded(flex: 2, child: Text('Doctors')),
+          const Expanded(flex: 3, child: Text('Daily slots')),
+          const Expanded(flex: 2, child: Text('Status')),
         ])),
-    ]);
+        for (final department in _departments)
+          Padding(padding: const EdgeInsets.symmetric(vertical: Space.s12), child: Row(children: [
+            Expanded(flex: 5, child: Text(department.name, style: bodyText)),
+            Expanded(flex: 2, child: Text('${department.doctorCount}', style: bodyText?.copyWith(fontFeatures: AppType.tabular))),
+            Expanded(flex: 3, child: Text(department.dailySlots > 0 ? '${department.dailySlots} slots' : 'Not scheduled', style: bodyText)),
+            Expanded(flex: 2, child: Text(department.isActive ? 'Active' : 'Paused', style: bodyText?.copyWith(color: department.isActive ? context.colors.success : context.colors.text2))),
+          ])),
+      ]);
+    });
   }
 
   @override
@@ -352,7 +385,7 @@ class _SystemAdminFacilityDetailsScreenState
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final overview = _overview;
-    final facility = overview?.facility;
+    final facility = overview?.facility ?? widget.initialFacility;
     return Scaffold(
       body: SafeArea(
         top: false,
@@ -362,14 +395,6 @@ class _SystemAdminFacilityDetailsScreenState
             title: 'Facility Details',
             onBack: () => Navigator.maybePop(context),
             backTooltip: 'Back to facilities',
-            trailing: StitchIconButton(
-              icon: Icons.refresh_outlined,
-              tooltip: 'Refresh',
-              onPressed: _load,
-              onTeal: true,
-              visualSize: 38,
-              iconSize: 18,
-            ),
           ),
           body: _loading && overview == null
               ? const Padding(
@@ -393,20 +418,16 @@ class _SystemAdminFacilityDetailsScreenState
                     child: Center(child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1220),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(facility?.name ?? widget.initialFacility?.name ?? 'Facility', style: t.headlineSmall),
+                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(facility?.name ?? 'Facility', style: t.headlineSmall),
                             const SizedBox(height: Space.s4),
-                            Text('${facility?.subCity ?? ''}${facility?.subCity?.isNotEmpty == true ? ', ' : ''}${facility?.city ?? ''}, ${facility?.region ?? ''} · ${facility?.facilityType ?? ''}', style: t.bodyMedium?.copyWith(color: c.text2)),
+                            Text(_locationText(facility), style: t.bodyMedium?.copyWith(color: c.text2)),
                             const SizedBox(height: Space.s12),
-                            Wrap(spacing: Space.s8, children: [
+                            Wrap(spacing: Space.s8, runSpacing: Space.s8, children: [
                               _statusChip(context, facility?.verificationStatus ?? 'PENDING'),
                               if (facility != null) _statusChip(context, facility.isActive == true ? 'ACTIVE' : 'INACTIVE'),
                             ]),
-                          ])),
-                          if (wide) _primaryActions(context, facility),
                         ]),
-                        if (!wide) ...[const SizedBox(height: Space.s12), _primaryActions(context, facility)],
                         if (_message != null) ...[const SizedBox(height: Space.s12), AuthFeedbackBanner(message: _message!, isSuccess: _messageSuccess)],
                         const SizedBox(height: Space.s20),
                         GridView.count(
@@ -491,28 +512,21 @@ class _SystemAdminFacilityDetailsScreenState
 
   Widget _statusChip(BuildContext context, String status) {
     final c = context.colors;
+    final t = Theme.of(context).textTheme;
     final active = status == 'VERIFIED' || status == 'ACTIVE';
-    final background = active ? c.successContainer : status == 'SUSPENDED' ? c.errorContainer : c.surface2;
-    final color = active ? c.success : status == 'SUSPENDED' ? c.danger : c.text2;
-    return Chip(
-      visualDensity: VisualDensity.compact,
-      backgroundColor: background,
-      label: Text(status.toLowerCase().replaceAll('_', ' ').split(' ').map((part) => part.isEmpty ? part : '${part[0].toUpperCase()}${part.substring(1)}').join(' '), style: TextStyle(color: color)),
-    );
-  }
-
-  Widget _primaryActions(BuildContext context, FacilitySummary? facility) {
-    final shouldVerify = facility?.verificationStatus == 'PENDING' ||
-        facility?.verificationStatus == 'SUSPENDED' ||
-        facility?.verificationStatus == 'REJECTED';
-    return Wrap(spacing: Space.s8, children: [
-      OutlinedButton.icon(
-        onPressed: _busy || facility == null
-            ? null
-            : () => _setVerification(shouldVerify ? 'VERIFIED' : 'SUSPENDED'),
-        icon: Icon(shouldVerify ? Icons.verified_outlined : Icons.block_outlined),
-        label: Text(_busy ? 'Updating…' : shouldVerify ? 'Verify facility' : 'Suspend facility'),
-      ),
+    final suspended = status == 'SUSPENDED' || status == 'REJECTED';
+    final dot = active ? c.success : suspended ? c.danger : c.warning;
+    final label = status
+        .toLowerCase()
+        .split(' ')
+        .map((part) => part.isEmpty
+            ? part
+            : '${part[0].toUpperCase()}${part.substring(1)}')
+        .join(' ');
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: Space.s8, height: Space.s8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+      const SizedBox(width: Space.s8),
+      Text(label, style: t.labelMedium?.copyWith(color: c.text2)),
     ]);
   }
 }

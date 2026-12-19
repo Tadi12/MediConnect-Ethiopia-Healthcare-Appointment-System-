@@ -106,11 +106,118 @@ class _AdminFacilityApplicationsScreenState
     await _load(reset: true);
   }
 
-  Widget _statCard(String label, int value) {
+  bool get _hasTypeFilter => _typeFilter != 'All';
+
+  void _openFilters() {
+    final s = AppStrings(
+      context.read<AppSettingsCubit>().state.language,
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        var sheetType = _typeFilter;
+        void apply() {
+          setState(() => _typeFilter = sheetType);
+          Navigator.of(context).pop();
+          _load(reset: true);
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(
+            left: Space.s16,
+            right: Space.s16,
+            top: Space.s16,
+            bottom:
+                MediaQuery.viewPaddingOf(context).bottom +
+                MediaQuery.viewInsetsOf(context).bottom +
+                Space.s16,
+          ),
+          child: StitchCard(
+            child: StatefulBuilder(
+              builder: (context, setSheetState) {
+                final t = Theme.of(context).textTheme;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(s.t('Filters'), style: t.titleMedium)),
+                        IconButton(
+                          tooltip: s.t('Close'),
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s16),
+                    DropdownButtonFormField<String>(
+                      initialValue: sheetType,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: s.pick(
+                          en: 'Type',
+                          am: 'አይነት',
+                          om: 'Gosa',
+                          ti: 'ዓይነት',
+                        ),
+                      ),
+                      items: [
+                        for (final type in _types)
+                          DropdownMenuItem(
+                            value: type,
+                            child: Text(
+                              type == 'All'
+                                  ? s.pick(
+                                      en: 'All types',
+                                      am: 'ሁሉም አይነት',
+                                      om: 'Gosa hunda',
+                                      ti: 'ኩሎም ዓይነታት',
+                                    )
+                                  : type,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setSheetState(() => sheetType = value);
+                      },
+                    ),
+                    const SizedBox(height: Space.s20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () {
+                              setState(() => _typeFilter = 'All');
+                              Navigator.of(context).pop();
+                              _load(reset: true);
+                            },
+                            child: Text(s.t('Reset filters')),
+                          ),
+                        ),
+                        const SizedBox(width: Space.s12),
+                        Expanded(child: FilledButton(onPressed: apply, child: Text(s.t('Apply')))),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _statCard(String label, int value, {double? width}) {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     return SizedBox(
-      width: 150,
+      width: width,
       child: StitchCard(
         padding: const EdgeInsets.all(Space.s12),
         child: Column(
@@ -220,89 +327,110 @@ class _AdminFacilityApplicationsScreenState
                         _statCard(
                           s.pick(en: 'Total', am: 'ሙሉ', om: 'Waliigala', ti: 'ጠቕላላ'),
                           _stats.total,
+                          width: 150,
                         ),
                         _statCard(
                           s.pick(en: 'New (7 days)', am: 'አዲስ', om: 'Haaraa (guyyaa 7)', ti: 'ሓድሽ (7 መዓልቲ)'),
                           _stats.newCount,
+                          width: 150,
                         ),
                         _statCard(
                           s.pick(en: 'Under review', am: 'በግምገማ', om: 'Gamaaggama irra', ti: 'ኣብ ግምገማ'),
                           _stats.underReview,
+                          width: 150,
                         ),
                         _statCard(
                           s.pick(en: 'Info required', am: 'መረጃ ያስፈልጋል', om: 'Odeeffannoo barbaachisa', ti: 'ሓበሬታ የድሊ'),
                           _stats.infoRequired,
+                          width: 150,
                         ),
                         _statCard(
                           s.pick(en: 'Approved', am: 'ጸድቀዋል', om: 'Mirkanaa\'an', ti: 'ዝጸደቑ'),
                           _stats.approved,
+                          width: 150,
                         ),
                         _statCard(
                           s.pick(en: 'Rejected', am: 'ውድቅ ተደርገዋል', om: 'Kufaman', ti: 'ዝተነጽጉ'),
                           _stats.rejected,
-                        ),
-                        _statCard(
-                          s.pick(
-                            en: 'Documents awaiting verification',
-                            am: 'ሰነዶች በመጠባበቅ',
-                            om: 'Sanadoota mirkaneessa eegan',
-                            ti: 'ምርግጋጽ ዝጽበዩ ሰነዳት',
-                          ),
-                          _stats.pendingDocuments,
+                          width: 150,
                         ),
                       ],
                     ),
-                    const SizedBox(height: Space.s16),
-                    TextField(
-                      controller: _search,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _load(reset: true),
-                      decoration: InputDecoration(
-                        hintText: s.pick(
-                          en: 'Search by name, reference, license, or representative',
-                          am: 'በስም፣ ቁጥር፣ ፈቃድ ወይም ወኪል ይፈልጉ',
-                          om: 'Maqaa, wabii, hayyama ykn bakka bu\'aan barbaadi',
-                          ti: 'ብስም፣ መወከሲ፣ ፍቓድ ወይ ወኪል ድለዩ',
-                        ),
-                        prefixIcon: const Icon(Icons.search_outlined),
-                        suffixIcon: IconButton(
-                          tooltip: s.t('Search'),
-                          onPressed: () => _load(reset: true),
-                          icon: const Icon(Icons.arrow_forward_outlined),
-                        ),
+                    const SizedBox(height: Space.s8),
+                    _statCard(
+                      s.pick(
+                        en: 'Documents awaiting verification',
+                        am: 'ሰነዶች በመጠባበቅ',
+                        om: 'Sanadoota mirkaneessa eegan',
+                        ti: 'ምርግጋጽ ዝጽበዩ ሰነዳት',
                       ),
+                      _stats.pendingDocuments,
                     ),
-                    const SizedBox(height: Space.s12),
+                    const SizedBox(height: Space.s16),
                     Row(
                       children: [
                         Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _typeFilter,
-                            isExpanded: true,
+                          child: TextField(
+                            controller: _search,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => _load(reset: true),
                             decoration: InputDecoration(
-                              labelText: s.pick(en: 'Type', am: 'አይነት', om: 'Gosa', ti: 'ዓይነት'),
+                              hintText: s.pick(
+                                en: 'Search by name, reference, license, or representative',
+                                am: 'በስም፣ ቁጥር፣ ፈቃድ ወይም ወኪል ይፈልጉ',
+                                om: 'Maqaa, wabii, hayyama ykn bakka bu\'aan barbaadi',
+                                ti: 'ብስም፣ መወከሲ፣ ፍቓድ ወይ ወኪል ድለዩ',
+                              ),
+                              prefixIcon: const Icon(Icons.search_outlined),
+                              suffixIcon: IconButton(
+                                tooltip: s.t('Search'),
+                                onPressed: () => _load(reset: true),
+                                icon: const Icon(Icons.arrow_forward_outlined),
+                              ),
                             ),
-                            items: [
-                              for (final type in _types)
-                                DropdownMenuItem(
-                                  value: type,
-                                  child: Text(
-                                    type == 'All'
-                                        ? s.pick(
-                                            en: 'All types',
-                                            am: 'ሁሉም አይነት',
-                                            om: 'Gosa hunda',
-                                            ti: 'ኩሎም ዓይነታት',
-                                          )
-                                        : type,
-                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: Space.s8),
+                        Tooltip(
+                          message: s.t('Filters'),
+                          child: Material(
+                            color: c.brand,
+                            borderRadius: Radii.md,
+                            child: InkWell(
+                              onTap: _openFilters,
+                              borderRadius: Radii.md,
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.tune_outlined,
+                                      color: c.onBrand,
+                                      size: 20,
+                                    ),
+                                    if (_hasTypeFilter)
+                                      Positioned(
+                                        top: Space.s8,
+                                        right: Space.s8,
+                                        child: Container(
+                                          width: Space.s8,
+                                          height: Space.s8,
+                                          decoration: BoxDecoration(
+                                            color: c.bg,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: c.brand,
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                            ],
-                            onChanged: (value) {
-                              if (value == null) return;
-                              setState(() => _typeFilter = value);
-                              _load(reset: true);
-                            },
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -323,9 +451,19 @@ class _AdminFacilityApplicationsScreenState
                                   _load(reset: true);
                                 },
                                 selectedColor: c.brand,
-                                labelStyle: (_statusFilter == status
-                                    ? t.labelMedium?.copyWith(color: c.onBrand)
-                                    : t.labelMedium?.copyWith(color: c.text1)),
+                                backgroundColor: c.surface1,
+                                labelStyle: t.labelMedium?.copyWith(
+                                  color: _statusFilter == status
+                                      ? c.onBrand
+                                      : c.text1,
+                                ),
+                                shape: const StadiumBorder(),
+                                side: BorderSide(
+                                  color: _statusFilter == status
+                                      ? c.brand
+                                      : c.borderSubtle,
+                                ),
+                                showCheckmark: false,
                               ),
                             ),
                         ],
