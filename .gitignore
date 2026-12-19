@@ -44,6 +44,8 @@ mobile/ios/Flutter/Generated.xcconfig
 mobile/ios/Runner/GeneratedPluginRegistrant.*
 mobile/windows/flutter/ephemeral/
 mobile/coverage/
+google-services.json
+mobile/android/app/google-services.json
 
 # Database Volumes & Local DBs
 pgdata/
