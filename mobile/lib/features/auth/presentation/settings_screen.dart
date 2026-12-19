@@ -93,25 +93,32 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             onTap: cubit.toggleLanguage,
                           ),
-                          for (final (lang, label) in const [
-                            (AppLanguage.en, 'English'),
-                            (AppLanguage.am, 'አማርኛ'),
-                            (AppLanguage.om, 'Afaan Oromoo'),
-                            (AppLanguage.ti, 'ትግርኛ'),
-                          ])
-                            RadioListTile<AppLanguage>(
-                              value: lang,
-                              groupValue: settings.language,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  cubit.setLanguage(value);
-                                }
-                              },
-                              title: Text(label, style: t.bodyMedium),
-                              dense: true,
-                              activeColor: c.brand,
-                              controlAffinity: ListTileControlAffinity.trailing,
+                          RadioGroup<AppLanguage>(
+                            groupValue: settings.language,
+                            onChanged: (value) {
+                              if (value != null) {
+                                cubit.setLanguage(value);
+                              }
+                            },
+                            child: Column(
+                              children: [
+                                for (final (lang, label) in const [
+                                  (AppLanguage.en, 'English'),
+                                  (AppLanguage.am, 'አማርኛ'),
+                                  (AppLanguage.om, 'Afaan Oromoo'),
+                                  (AppLanguage.ti, 'ትግርኛ'),
+                                ])
+                                  RadioListTile<AppLanguage>(
+                                    value: lang,
+                                    title: Text(label, style: t.bodyMedium),
+                                    dense: true,
+                                    activeColor: c.brand,
+                                    controlAffinity:
+                                        ListTileControlAffinity.trailing,
+                                  ),
+                              ],
                             ),
+                          ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.brightness_6_outlined),
@@ -125,28 +132,35 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          for (final (mode, label) in [
-                            (ThemeMode.system, s.t('System default')),
-                            (ThemeMode.light, s.t('Light')),
-                            (ThemeMode.dark, s.t('Dark')),
-                          ])
-                            RadioListTile<ThemeMode>(
-                              value: mode,
-                              groupValue: settings.themeMode,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  if (settings.contrastMode !=
-                                      ContrastMode.standard) {
-                                    cubit.setContrastMode(ContrastMode.standard);
-                                  }
-                                  cubit.setThemeMode(value);
+                          RadioGroup<ThemeMode>(
+                            groupValue: settings.themeMode,
+                            onChanged: (value) {
+                              if (value != null) {
+                                if (settings.contrastMode !=
+                                    ContrastMode.standard) {
+                                  cubit.setContrastMode(ContrastMode.standard);
                                 }
-                              },
-                              title: Text(label, style: t.bodyMedium),
-                              dense: true,
-                              activeColor: c.brand,
-                              controlAffinity: ListTileControlAffinity.trailing,
+                                cubit.setThemeMode(value);
+                              }
+                            },
+                            child: Column(
+                              children: [
+                                for (final (mode, label) in [
+                                  (ThemeMode.system, s.t('System default')),
+                                  (ThemeMode.light, s.t('Light')),
+                                  (ThemeMode.dark, s.t('Dark')),
+                                ])
+                                  RadioListTile<ThemeMode>(
+                                    value: mode,
+                                    title: Text(label, style: t.bodyMedium),
+                                    dense: true,
+                                    activeColor: c.brand,
+                                    controlAffinity:
+                                        ListTileControlAffinity.trailing,
+                                  ),
+                              ],
                             ),
+                          ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(
