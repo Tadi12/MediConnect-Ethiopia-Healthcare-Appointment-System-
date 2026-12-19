@@ -68,7 +68,7 @@ void main() {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const MapTilesFallback(isAm: false),
+              const MapTilesFallback(),
               FlutterMap(
                 options: MapOptions(
                   initialCenter: LatLng(9.02, 38.74),

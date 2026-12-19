@@ -82,7 +82,6 @@ class _FacilityRegistrationScreenState
   String? _applicationId;
   bool _loading = true;
   bool _busy = false;
-  bool _changed = false;
   bool _emergencyServices = false;
   bool _appointmentAvailability = true;
   bool _repAuthorized = false;
@@ -306,7 +305,6 @@ class _FacilityRegistrationScreenState
           patch: fields,
         );
       }
-      _changed = true;
       if (mounted && !silent) {
         showFacilityApplicationMessage(
           context,

@@ -74,7 +74,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (unread.isNotEmpty) {
             _spokeUnread = true;
             final lang = settings.language;
-    final s = AppStrings(lang);
     final isAm = lang == AppLanguage.am;
             final first = unread.first;
             _speakNotification(

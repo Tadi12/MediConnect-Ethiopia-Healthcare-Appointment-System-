@@ -10,7 +10,7 @@ import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen
 import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 
-import 'waitlist_ui_test.dart' show _FakeWaitlistBookingGateway;
+import 'waitlist_ui_test.dart' show FakeWaitlistBookingGateway;
 
 void main() {
   testWidgets('SlotBookingScreen allows selecting a dependent for booking', (
@@ -32,6 +32,7 @@ void main() {
       doctorId: 'doc-1',
       facilityId: 'fac-1',
       fullName: 'Dr. Selam Tadesse',
+      spokenLanguages: 'Amharic, English',
       consultationFeeEtb: 450,
     );
     const dependents = [
@@ -42,6 +43,11 @@ void main() {
         relationship: 'CHILD',
       ),
     ];
+
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -80,7 +86,7 @@ void main() {
   testWidgets('BookingsScreen displays dependent name on appointment card', (
     tester,
   ) async {
-    final gateway = _FakeWaitlistBookingGateway(
+    final gateway = FakeWaitlistBookingGateway(
       appointments: const [
         AppointmentItem(
           appointmentId: 'appt-1',
@@ -121,7 +127,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('For: Hanna Kebede (CHILD)'), findsOneWidget);
     await bloc.close();

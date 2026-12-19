@@ -213,9 +213,7 @@ class _DoctorAppointmentQueueScreenState
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
-    final text = Theme.of(context).textTheme;
     final today = _todayAppointments;
     final visible = _itemsFor(_filter);
     String? facility;

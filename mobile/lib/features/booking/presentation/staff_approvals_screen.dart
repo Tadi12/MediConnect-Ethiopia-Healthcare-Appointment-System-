@@ -223,8 +223,6 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
-    final text = Theme.of(context).textTheme;
-    final colors = context.colors;
     final visible = _visibleItems;
 
     return RefreshIndicator(

@@ -212,8 +212,6 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = context.colors;
     return LayoutBuilder(builder: (context, constraints) {
       final s = AppStrings(context.watch<AppSettingsCubit>().state.language);
       final wide = constraints.maxWidth >= 850;

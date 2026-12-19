@@ -8,13 +8,13 @@ import 'package:mediconnect_mobile/features/booking/domain/booking_models.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/booking_bloc.dart';
 import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen.dart';
 
-import 'waitlist_ui_test.dart' show _FakeWaitlistBookingGateway;
+import 'waitlist_ui_test.dart' show FakeWaitlistBookingGateway;
 
 void main() {
   testWidgets(
     'BookingsScreen displays live queue position and wait time on Checked-In card',
     (tester) async {
-      final gateway = _FakeWaitlistBookingGateway(
+      final gateway = FakeWaitlistBookingGateway(
         appointments: const [
           AppointmentItem(
             appointmentId: 'appt-q1',

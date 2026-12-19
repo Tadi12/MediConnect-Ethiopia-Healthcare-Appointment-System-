@@ -613,7 +613,6 @@ class _SystemAdminFacilitiesScreenState
   Widget build(BuildContext context) => _directoryBuild(context);
 
   Widget _directoryBuild(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final c = context.colors;
     return LayoutBuilder(
       builder: (context, constraints) {

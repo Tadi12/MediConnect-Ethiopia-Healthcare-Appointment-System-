@@ -3,7 +3,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/services/app_services.dart';
 import '../../../design/tokens.dart';
 
 /// OpenStreetMap tile layer that degrades gracefully offline.

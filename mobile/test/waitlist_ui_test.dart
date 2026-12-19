@@ -11,10 +11,11 @@ import 'package:mediconnect_mobile/features/booking/presentation/bookings_screen
 import 'package:mediconnect_mobile/features/booking/presentation/slot_booking_screen.dart';
 import 'package:mediconnect_mobile/features/discovery/domain/discovery_models.dart';
 
-class _FakeWaitlistBookingGateway implements BookingGateway {
-  _FakeWaitlistBookingGateway({
+class FakeWaitlistBookingGateway implements BookingGateway {
+  FakeWaitlistBookingGateway({
+    this.appointments = const [],
     this.waitlist = const [],
-  }) : appointments = const [];
+  });
 
   final List<AppointmentItem> appointments;
   final List<WaitlistEntryItem> waitlist;
@@ -205,6 +206,7 @@ void main() {
       doctorId: 'doc-1',
       facilityId: 'fac-1',
       fullName: 'Dr. Selam Tadesse',
+      spokenLanguages: 'Amharic, English',
       consultationFeeEtb: 450,
     );
 
@@ -246,7 +248,7 @@ void main() {
   testWidgets('BookingsScreen renders waitlist offers with countdown and actions', (
     tester,
   ) async {
-    final gateway = _FakeWaitlistBookingGateway(
+    final gateway = FakeWaitlistBookingGateway(
       waitlist: [
         WaitlistEntryItem(
           waitlistId: 'wl-offer',
