@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import { z } from 'zod';
+import { writeFacilityImageFile } from '../utils/avatar';
 import {
   AuthenticatedRequest,
   requireAuth,
@@ -169,6 +170,34 @@ export function createFacilityRouter(facilityService: FacilityService): Router {
       next(err);
     }
   });
+
+  router.post(
+    '/upload-image',
+    requireAuth,
+    requireRole('FACILITY_ADMIN', 'SYSTEM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const schema = z.object({
+          mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+          dataBase64: z.string().min(1),
+        });
+        const body = schema.parse(req.body);
+        const cleanBase64 = body.dataBase64.replace(
+          /^data:image\/[a-zA-Z0-9+.-]+;base64,/,
+          ''
+        );
+        const buffer = Buffer.from(cleanBase64, 'base64');
+        if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) {
+          res.status(400).json({ error: 'Image must be between 1 byte and 3 MB' });
+          return;
+        }
+        const url = writeFacilityImageFile(body.mimeType, buffer);
+        res.status(201).json({ url });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.post(
     '/',

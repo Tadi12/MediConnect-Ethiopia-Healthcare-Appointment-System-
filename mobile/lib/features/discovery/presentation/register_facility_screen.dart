@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
@@ -72,6 +74,9 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
   String _facilityType = _types.first;
   String _region = 'Addis Ababa';
   final Set<String> _departments = {};
+  Uint8List? _coverImageBytes;
+  String? _coverImageMime;
+  String? _coverImageName;
   final _name = TextEditingController();
   final _nameAm = TextEditingController();
   final _license = TextEditingController();
@@ -136,6 +141,33 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
       return 'Enter a valid Ethiopian phone number.';
     }
     return null;
+  }
+
+  Future<void> _pickCoverImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
+      setState(() => _error = 'Facility image must be 3 MB or smaller.');
+      return;
+    }
+    final lower = picked.name.toLowerCase();
+    final mime = lower.endsWith('.png')
+        ? 'image/png'
+        : lower.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+    setState(() {
+      _coverImageBytes = bytes;
+      _coverImageMime = mime;
+      _coverImageName = picked.name;
+      _error = null;
+    });
   }
 
   Widget _field(
@@ -217,6 +249,72 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
               'Primary phone (+251)',
               validator: _phoneValidator,
               keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: Space.s4),
+            Text(
+              'Facility image (optional)',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: Space.s8),
+            Container(
+              padding: const EdgeInsets.all(Space.s12),
+              decoration: BoxDecoration(
+                color: context.colors.surface1,
+                borderRadius: Radii.md,
+                border: Border.all(color: context.colors.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_coverImageBytes != null) ...[
+                    ClipRRect(
+                      borderRadius: Radii.sm,
+                      child: Image.memory(
+                        _coverImageBytes!,
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Text(
+                      _coverImageName ?? 'Selected image',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.colors.text2,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                  ],
+                  Wrap(
+                    spacing: Space.s8,
+                    runSpacing: Space.s8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _submitting ? null : _pickCoverImage,
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: Text(
+                          _coverImageBytes == null
+                              ? 'Upload facility image'
+                              : 'Change image',
+                        ),
+                      ),
+                      if (_coverImageBytes != null)
+                        TextButton(
+                          onPressed: _submitting
+                              ? null
+                              : () => setState(() {
+                                  _coverImageBytes = null;
+                                  _coverImageMime = null;
+                                  _coverImageName = null;
+                                }),
+                          child: const Text('Remove'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         );
@@ -391,6 +489,7 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
       _reviewSection(context, 'Departments & hours', [
         ('Departments', _departments.join(', ')),
         ('Operating hours', _hours.text),
+        ('Facility image', _coverImageName ?? 'Not selected'),
       ]),
       const SizedBox(height: Space.s8),
       Text(
@@ -457,6 +556,29 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
       _error = null;
     });
     try {
+      String? coverImageUrl;
+      if (_coverImageBytes != null && _coverImageMime != null) {
+        final uploadRes = await _client.post(
+          Uri.parse('$_baseUrl/facilities/upload-image'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ${widget.accessToken}',
+          },
+          body: jsonEncode({
+            'mimeType': _coverImageMime,
+            'dataBase64': base64Encode(_coverImageBytes!),
+          }),
+        );
+        if (uploadRes.statusCode < 200 || uploadRes.statusCode >= 300) {
+          final uploadBody = jsonDecode(uploadRes.body) as Map<String, dynamic>;
+          throw Exception(
+            (uploadBody['error'] as String?) ??
+                'Could not upload facility image.',
+          );
+        }
+        final uploadData = jsonDecode(uploadRes.body) as Map<String, dynamic>;
+        coverImageUrl = uploadData['url'] as String?;
+      }
       final response = await _client.post(
         Uri.parse('$_baseUrl/facilities'),
         headers: {
@@ -476,6 +598,8 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
           'phone': _facilityPhone.text.trim(),
           'email': _facilityEmail.text.trim(),
           'operatingHours': _hours.text.trim(),
+          if (coverImageUrl != null && coverImageUrl.isNotEmpty)
+            'coverImageUrl': coverImageUrl,
           'departments': _departments.map((name) => {'name': name}).toList(),
           'admin': {
             'fullName': _adminName.text.trim(),
@@ -522,64 +646,71 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
         child: MediConnectTealPage(
           header: MediConnectTealHeader(
             centerTitle: true,
-            showBrandBar: false,
             title: 'Register New Facility',
             subtitle:
                 'Complete all 5 onboarding steps to register and publish a facility.',
+            onBack: () => Navigator.of(context).maybePop(),
           ),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (wide)
-                    Row(
-                      children: [
-                        for (var i = 0; i < _steps.length; i++)
-                          Expanded(child: _stepIndicator(context, i)),
-                      ],
-                    )
-                  else
-                    Column(
-                      children: [
-                        LinearProgressIndicator(
-                          value: (_step + 1) / _steps.length,
-                        ),
-                        const SizedBox(height: Space.s8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
+              child: Padding(
+                padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (wide)
+                      Row(
+                        children: [
+                          for (var i = 0; i < _steps.length; i++)
+                            Expanded(child: _stepIndicator(context, i)),
+                        ],
+                      )
+                    else
+                      Column(
+                        children: [
+                          ClipRRect(
+                            borderRadius: Radii.full,
+                            child: LinearProgressIndicator(
+                              value: (_step + 1) / _steps.length,
+                              minHeight: 6,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: Space.s16),
-                  Form(
-                    key: _formKey,
-                    child: StitchCard(
-                      padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: wide ? 760 : double.infinity,
+                          const SizedBox(height: Space.s8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
+                            ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_error != null) ...[
-                                AuthFeedbackBanner(message: _error!),
-                                const SizedBox(height: Space.s16),
+                        ],
+                      ),
+                    const SizedBox(height: Space.s16),
+                    Form(
+                      key: _formKey,
+                      child: StitchCard(
+                        padding: EdgeInsets.all(wide ? Space.s24 : Space.s16),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: wide ? 760 : 640,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (_error != null) ...[
+                                  AuthFeedbackBanner(message: _error!),
+                                  const SizedBox(height: Space.s16),
+                                ],
+                                _stepFields(context),
                               ],
-                              _stepFields(context),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

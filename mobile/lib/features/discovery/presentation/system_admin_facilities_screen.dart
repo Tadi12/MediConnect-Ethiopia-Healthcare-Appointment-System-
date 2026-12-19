@@ -633,29 +633,30 @@ class _SystemAdminFacilitiesScreenState
                 'Verify, monitor, and manage registered facilities across Ethiopia.',
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
-            actions: [
-              StitchIconButton(
-                tooltip: 'Refresh',
-                onPressed: _load,
-                icon: Icons.refresh_outlined,
-                onTeal: true,
-                visualSize: 40,
-                iconSize: 20,
-              ),
-            ],
           ),
           body: Padding(
             padding: EdgeInsets.all(edge),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _openRegisterFacilityWizard,
-                    icon: const Icon(Icons.add_business_outlined),
-                    label: const Text('Register facility'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _openRegisterFacilityWizard,
+                        icon: const Icon(Icons.add_business_outlined),
+                        label: const Text('Register facility'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.s8),
+                    StitchIconButton(
+                      tooltip: 'Refresh',
+                      onPressed: _load,
+                      icon: Icons.refresh_outlined,
+                      visualSize: 44,
+                      iconSize: 20,
+                    ),
+                  ],
                 ),
             if (_feedback != null) ...[
               const SizedBox(height: Space.s12),
@@ -776,17 +777,36 @@ class _SystemAdminFacilitiesScreenState
               ],
             ),
             const SizedBox(height: Space.s12),
-            Wrap(
-              spacing: Space.s8,
-              runSpacing: Space.s8,
-              children: [
-                for (final (status, label, count) in statusTabs)
-                  ChoiceChip(
-                    label: Text('$label ($count)'),
-                    selected: _statusFilter == status,
-                    onSelected: (_) => setState(() => _statusFilter = status),
-                  ),
-              ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < statusTabs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: Space.s8),
+                    ChoiceChip(
+                      label: Text('${statusTabs[i].$2} (${statusTabs[i].$3})'),
+                      selected: _statusFilter == statusTabs[i].$1,
+                      onSelected: (_) =>
+                          setState(() => _statusFilter = statusTabs[i].$1),
+                      selectedColor: c.brand,
+                      backgroundColor: c.surface1,
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      side: BorderSide(
+                        color: _statusFilter == statusTabs[i].$1
+                            ? c.brand
+                            : c.borderSubtle,
+                      ),
+                      labelStyle: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(
+                            color: _statusFilter == statusTabs[i].$1
+                                ? c.onBrand
+                                : c.text1,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
             ),
             const SizedBox(height: Space.s12),
             if (_loading)

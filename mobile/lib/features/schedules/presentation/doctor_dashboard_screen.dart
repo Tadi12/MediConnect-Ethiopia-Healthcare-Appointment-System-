@@ -323,7 +323,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       );
     }
 
-    final isCompact = MediaQuery.of(context).size.width < 600;
     final cards = [
       _MetricCard(
         label: s.t('Pending Requests'),
@@ -347,6 +346,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         value: '$checkedIn',
         icon: Icons.how_to_reg_outlined,
         tone: colors.secondary,
+      ),
+      _MetricCard(
+        label: s.t('Reschedule Requests'),
+        value: '${_rescheduleRequests.length}',
+        icon: Icons.schedule_outlined,
+        tone: colors.brand,
       ),
     ];
 
@@ -386,29 +391,63 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-          if (isCompact) ...[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final card in cards) ...[
-                  card,
-                  const SizedBox(height: Space.s8),
+          LayoutBuilder(
+            builder: (context, box) {
+              if (box.maxWidth >= 760) {
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        Expanded(child: cards[i]),
+                        if (i != cards.length - 1)
+                          const SizedBox(width: Space.s8),
+                      ],
+                    ],
+                  ),
+                );
+              }
+              if (box.maxWidth >= 280) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: cards[0]),
+                          const SizedBox(width: Space.s8),
+                          Expanded(child: cards[1]),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: cards[2]),
+                          const SizedBox(width: Space.s8),
+                          Expanded(child: cards[3]),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    cards[i],
+                    if (i != cards.length - 1) const SizedBox(height: Space.s8),
+                  ],
                 ],
-              ],
-            ),
-            const SizedBox(height: Space.s24),
-          ] else ...[
-            Row(
-              children: [
-                for (var i = 0; i < cards.length; i++) ...[
-                  Expanded(child: cards[i]),
-                  if (i != cards.length - 1) const SizedBox(width: Space.s8),
-                ],
-              ],
-            ),
-            const SizedBox(height: Space.s24),
-          ],
+              );
+            },
+          ),
+          const SizedBox(height: Space.s24),
           _SectionHeading(
             title: s.t('Pending Requests'),
             actionLabel: '${s.t('Review all')} (${pending.length})',

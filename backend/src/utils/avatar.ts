@@ -26,3 +26,14 @@ export function avatarUrlFor(filename: string, originBase: string | null): strin
     ? `${originBase}/uploads/avatars/${filename}`
     : `/uploads/avatars/${filename}`;
 }
+
+export function writeFacilityImageFile(
+  mimeType: string,
+  buffer: Buffer
+): string {
+  const facilitiesDir = path.resolve(process.cwd(), 'uploads', 'facilities');
+  fs.mkdirSync(facilitiesDir, { recursive: true });
+  const filename = `facility-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${avatarExtension(mimeType)}`;
+  fs.writeFileSync(path.join(facilitiesDir, filename), buffer);
+  return `/uploads/facilities/${filename}`;
+}

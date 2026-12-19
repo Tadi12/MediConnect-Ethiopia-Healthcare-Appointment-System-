@@ -961,22 +961,17 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                 builder: (_) => Scaffold(
                   body: SafeArea(
                     top: false,
-                    child: MediConnectTealPage(
-                      header: MediConnectTealHeader(
-                        centerTitle: true,
-                        title: member.fullName.isNotEmpty
-                            ? '${member.fullName} schedule'
-                            : 'Doctor schedule',
-                        onBack: () => Navigator.of(context).maybePop(),
-                      ),
-                      body: DoctorScheduleScreen(
-                        accessToken: widget.accessToken,
-                        doctorId: member.doctorId!,
-                        api: widget.scheduleApi ?? ScheduleApiClient(),
-                        managementApi: widget.api,
-                        loadOwnProfile: false,
-                        allowSlotToggle: false,
-                      ),
+                    child: DoctorScheduleScreen(
+                      accessToken: widget.accessToken,
+                      doctorId: member.doctorId!,
+                      api: widget.scheduleApi ?? ScheduleApiClient(),
+                      managementApi: widget.api,
+                      loadOwnProfile: false,
+                      allowSlotToggle: false,
+                      title: member.fullName.isNotEmpty
+                          ? '${member.fullName} schedule'
+                          : 'Doctor schedule',
+                      onBack: () => Navigator.of(context).maybePop(),
                     ),
                   ),
                 ),

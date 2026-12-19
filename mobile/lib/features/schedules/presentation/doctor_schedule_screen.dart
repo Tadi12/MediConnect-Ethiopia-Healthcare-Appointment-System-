@@ -20,6 +20,8 @@ class DoctorScheduleScreen extends StatefulWidget {
     this.managementApi,
     this.loadOwnProfile = true,
     this.allowSlotToggle = true,
+    this.title,
+    this.onBack,
     this.onOpenNotifications,
     this.hasUnreadNotifications = false,
   });
@@ -31,6 +33,8 @@ class DoctorScheduleScreen extends StatefulWidget {
   final DoctorManagementGateway? managementApi;
   final bool loadOwnProfile;
   final bool allowSlotToggle;
+  final String? title;
+  final VoidCallback? onBack;
   final VoidCallback? onOpenNotifications;
   final bool hasUnreadNotifications;
 
@@ -384,8 +388,12 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
       },
       child: MediConnectTealPage(
         header: MediConnectTealHeader(
-          title: 'Schedule & Availability',
-          subtitle: profile?.qualification ?? 'Set your weekly appointment hours',
+          centerTitle: widget.onBack != null,
+          title: widget.title ?? 'Schedule & Availability',
+          subtitle: widget.onBack != null
+              ? null
+              : (profile?.qualification ?? 'Set your weekly appointment hours'),
+          onBack: widget.onBack,
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
           actions: [
