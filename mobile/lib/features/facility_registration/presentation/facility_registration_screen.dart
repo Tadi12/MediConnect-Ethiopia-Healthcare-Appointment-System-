@@ -338,27 +338,67 @@ class _FacilityRegistrationScreenState
     switch (step) {
       case 0:
         if (_facilityName.text.trim().isEmpty) {
-          missing = s.pick(en: 'facility name', am: 'የተቋሙ ስም', om: 'maqaa dhaabbataa', ti: 'ስም ትካል');
+          missing = s.pick(
+            en: 'facility name',
+            am: 'የተቋሙ ስም',
+            om: 'maqaa dhaabbataa',
+            ti: 'ስም ትካል',
+          );
         } else if (_licenseNumber.text.trim().isEmpty) {
-          missing = s.pick(en: 'operating license number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'lakkoofsa hayyama hojii', ti: 'ቁጽሪ ፍቓድ ስራሕ');
+          missing = s.pick(
+            en: 'operating license number',
+            am: 'የአሠራር ፈቃድ ቁጥር',
+            om: 'lakkoofsa hayyama hojii',
+            ti: 'ቁጽሪ ፍቓድ ስራሕ',
+          );
         } else if (_officialEmail.text.trim().isEmpty) {
-          missing = s.pick(en: 'official email', am: 'ኦፊሴላዊ ኢሜይል', om: 'imeelii waajjiraa', ti: 'ወግዓዊ ኢመይል');
+          missing = s.pick(
+            en: 'official email',
+            am: 'ኦፊሴላዊ ኢሜይል',
+            om: 'imeelii waajjiraa',
+            ti: 'ወግዓዊ ኢመይል',
+          );
         } else if (_officialPhone.text.trim().isEmpty) {
-          missing = s.pick(en: 'official phone', am: 'ኦፊሴላዊ ስልክ', om: 'bilbila waajjiraa', ti: 'ወግዓዊ ስልኪ');
+          missing = s.pick(
+            en: 'official phone',
+            am: 'ኦፊሴላዊ ስልክ',
+            om: 'bilbila waajjiraa',
+            ti: 'ወግዓዊ ስልኪ',
+          );
         }
       case 1:
         if (_city.text.trim().isEmpty) {
           missing = s.pick(en: 'city', am: 'ከተማ', om: 'magaalaa', ti: 'ከተማ');
         } else if (_streetAddress.text.trim().isEmpty) {
-          missing = s.pick(en: 'street address', am: 'የጎዳና አድራሻ', om: 'teessoo daandii', ti: 'ኣድራሻ ጎደና');
+          missing = s.pick(
+            en: 'street address',
+            am: 'የጎዳና አድራሻ',
+            om: 'teessoo daandii',
+            ti: 'ኣድራሻ ጎደና',
+          );
         }
       case 3:
         if (_repName.text.trim().isEmpty) {
-          missing = s.pick(en: 'representative full name', am: 'የወኪሉ ሙሉ ስም', om: 'maqaa guutuu bakka bu\'aa', ti: 'ምሉእ ስም ወኪል');
+          missing = s.pick(
+            en: 'representative full name',
+            am: 'የወኪሉ ሙሉ ስም',
+            om: 'maqaa guutuu bakka bu\'aa',
+            ti: 'ምሉእ ስም ወኪል',
+          );
         } else if (_repPhone.text.trim().isEmpty) {
-          missing = s.pick(en: 'representative phone', am: 'የወኪሉ ስልክ', om: 'bilbila bakka bu\'aa', ti: 'ስልኪ ወኪል');
+          missing = s.pick(
+            en: 'representative phone',
+            am: 'የወኪሉ ስልክ',
+            om: 'bilbila bakka bu\'aa',
+            ti: 'ስልኪ ወኪል',
+          );
         } else if (_repEmail.text.trim().isEmpty) {
-          missing = s.pick(en: 'representative email', am: 'የወኪሉ ኢሜይል', om: 'imeelii bakka bu\'aa', ti: 'ኢመይል ወኪል');
+          missing = s.pick(
+            en: 'representative email',
+            am: 'የወኪሉ ኢሜይል',
+            om: 'imeelii bakka bu\'aa',
+            ti: 'ኢመይል ወኪል',
+          );
         } else if (!_repAuthorized) {
           missing = s.pick(
             en: 'representative authorization confirmation',
@@ -582,12 +622,37 @@ class _FacilityRegistrationScreenState
   }
 
   List<String> _stepTitles(AppStrings s) => [
-    s.pick(en: 'Facility information', am: 'የተቋም መረጃ', om: 'Odeeffannoo dhaabbataa', ti: 'ሓበሬታ ትካል'),
+    s.pick(
+      en: 'Facility information',
+      am: 'የተቋም መረጃ',
+      om: 'Odeeffannoo dhaabbataa',
+      ti: 'ሓበሬታ ትካል',
+    ),
     s.pick(en: 'Location', am: 'ቦታ', om: 'Bakka', ti: 'ቦታ'),
-    s.pick(en: 'Healthcare services', am: 'አገልግሎቶች', om: 'Tajaajiloota fayyaa', ti: 'ኣገልግሎታት ጥዕና'),
-    s.pick(en: 'Authorized representative', am: 'ተወካይ', om: 'Bakka bu\'aa hayyamame', ti: 'ዝተፈቕደ ወኪል'),
-    s.pick(en: 'Supporting documents', am: 'ሰነዶች', om: 'Sanadoota deeggarsaa', ti: 'ደገፍቲ ሰነዳት'),
-    s.pick(en: 'Review and submit', am: 'ግምገማ እና ማስገባት', om: 'Gamaaggamaatii galchi', ti: 'ገምግምን ኣእቱን'),
+    s.pick(
+      en: 'Healthcare services',
+      am: 'አገልግሎቶች',
+      om: 'Tajaajiloota fayyaa',
+      ti: 'ኣገልግሎታት ጥዕና',
+    ),
+    s.pick(
+      en: 'Authorized representative',
+      am: 'ተወካይ',
+      om: 'Bakka bu\'aa hayyamame',
+      ti: 'ዝተፈቕደ ወኪል',
+    ),
+    s.pick(
+      en: 'Supporting documents',
+      am: 'ሰነዶች',
+      om: 'Sanadoota deeggarsaa',
+      ti: 'ደገፍቲ ሰነዳት',
+    ),
+    s.pick(
+      en: 'Review and submit',
+      am: 'ግምገማ እና ማስገባት',
+      om: 'Gamaaggamaatii galchi',
+      ti: 'ገምግምን ኣእቱን',
+    ),
   ];
 
   Widget _buildStep(AppStrings s) {
@@ -600,7 +665,12 @@ class _FacilityRegistrationScreenState
           children: [
             _field(
               _facilityName,
-              s.pick(en: 'Facility name', am: 'የተቋሙ ስም', om: 'Maqaa dhaabbataa', ti: 'ስም ትካል'),
+              s.pick(
+                en: 'Facility name',
+                am: 'የተቋሙ ስም',
+                om: 'Maqaa dhaabbataa',
+                ti: 'ስም ትካል',
+              ),
               required: true,
             ),
             _field(
@@ -613,7 +683,12 @@ class _FacilityRegistrationScreenState
               ),
             ),
             _dropdown(
-              label: s.pick(en: 'Facility type', am: 'የተቋም አይነት', om: 'Gosa dhaabbataa', ti: 'ዓይነት ትካል'),
+              label: s.pick(
+                en: 'Facility type',
+                am: 'የተቋም አይነት',
+                om: 'Gosa dhaabbataa',
+                ti: 'ዓይነት ትካል',
+              ),
               value: _facilityType,
               options: _facilityTypes,
               onChanged: (v) => setState(() => _facilityType = v),
@@ -625,42 +700,82 @@ class _FacilityRegistrationScreenState
             ),
             _field(
               _registrationNumber,
-              s.pick(en: 'Official registration number', am: 'የምዝገባ ቁጥር', om: 'Lakkoofsa galmee waajjiraa', ti: 'ወግዓዊ ቁጽሪ ምዝገባ'),
+              s.pick(
+                en: 'Official registration number',
+                am: 'የምዝገባ ቁጥር',
+                om: 'Lakkoofsa galmee waajjiraa',
+                ti: 'ወግዓዊ ቁጽሪ ምዝገባ',
+              ),
             ),
             _field(
               _licenseNumber,
-              s.pick(en: 'Operating license number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'Lakkoofsa hayyama hojii', ti: 'ቁጽሪ ፍቓድ ስራሕ'),
+              s.pick(
+                en: 'Operating license number',
+                am: 'የአሠራር ፈቃድ ቁጥር',
+                om: 'Lakkoofsa hayyama hojii',
+                ti: 'ቁጽሪ ፍቓድ ስራሕ',
+              ),
               required: true,
             ),
             _field(
               _licenseAuthority,
-              s.pick(en: 'License issuing authority', am: 'ፈቃድ አውጪ ባለስልጣን', om: 'Qaama hayyama kenne', ti: 'ፍቓድ ዝሃበ ኣካል'),
+              s.pick(
+                en: 'License issuing authority',
+                am: 'ፈቃድ አውጪ ባለስልጣን',
+                om: 'Qaama hayyama kenne',
+                ti: 'ፍቓድ ዝሃበ ኣካል',
+              ),
             ),
             _field(
               _yearEstablished,
-              s.pick(en: 'Year established', am: 'የተቋቋመበት ዓመት', om: 'Bara hundeeffame', ti: 'ዝተመስረተሉ ዓመት'),
+              s.pick(
+                en: 'Year established',
+                am: 'የተቋቋመበት ዓመት',
+                om: 'Bara hundeeffame',
+                ti: 'ዝተመስረተሉ ዓመት',
+              ),
               keyboardType: TextInputType.number,
             ),
             _field(
               _officialEmail,
-              s.pick(en: 'Official contact email', am: 'ኦፊሴላዊ ኢሜይል', om: 'Imeelii quunnamtii waajjiraa', ti: 'ወግዓዊ ኢመይል'),
+              s.pick(
+                en: 'Official contact email',
+                am: 'ኦፊሴላዊ ኢሜይል',
+                om: 'Imeelii quunnamtii waajjiraa',
+                ti: 'ወግዓዊ ኢመይል',
+              ),
               required: true,
               keyboardType: TextInputType.emailAddress,
             ),
             _field(
               _officialPhone,
-              s.pick(en: 'Official phone number', am: 'ኦፊሴላዊ ስልክ', om: 'Bilbila waajjiraa', ti: 'ወግዓዊ ስልኪ'),
+              s.pick(
+                en: 'Official phone number',
+                am: 'ኦፊሴላዊ ስልክ',
+                om: 'Bilbila waajjiraa',
+                ti: 'ወግዓዊ ስልኪ',
+              ),
               required: true,
               keyboardType: TextInputType.phone,
             ),
             _field(
               _alternatePhone,
-              s.pick(en: 'Alternative phone number', am: 'አማራጭ ስልክ', om: 'Bilbila biraa', ti: 'ተወሳኺ ስልኪ'),
+              s.pick(
+                en: 'Alternative phone number',
+                am: 'አማራጭ ስልክ',
+                om: 'Bilbila biraa',
+                ti: 'ተወሳኺ ስልኪ',
+              ),
               keyboardType: TextInputType.phone,
             ),
             _field(
               _website,
-              s.pick(en: 'Official website (optional)', am: 'ድረ-ገጽ (አማራጭ)', om: 'Weebsaayitii (dirqama miti)', ti: 'መርበብ ሓበሬታ (ኣማራጺ)'),
+              s.pick(
+                en: 'Official website (optional)',
+                am: 'ድረ-ገጽ (አማራጭ)',
+                om: 'Weebsaayitii (dirqama miti)',
+                ti: 'መርበብ ሓበሬታ (ኣማራጺ)',
+              ),
               keyboardType: TextInputType.url,
             ),
           ],
@@ -675,12 +790,42 @@ class _FacilityRegistrationScreenState
               options: _regions,
               onChanged: (v) => setState(() => _region = v),
             ),
-            _field(_zone, s.pick(en: 'Zone (optional)', am: 'ዞን (አማራጭ)', om: 'Godina (dirqama miti)', ti: 'ዞባ (ኣማራጺ)')),
-            _field(_city, s.pick(en: 'City or town', am: 'ከተማ / ከተማ', om: 'Magaalaa', ti: 'ከተማ'), required: true),
-            _field(_subCity, s.pick(en: 'Sub-city or woreda', am: 'ክፍለ ከተማ / ወረዳ', om: 'Kutaa magaalaa / aanaa', ti: 'ክፍለ ከተማ / ወረዳ')),
+            _field(
+              _zone,
+              s.pick(
+                en: 'Zone (optional)',
+                am: 'ዞን (አማራጭ)',
+                om: 'Godina (dirqama miti)',
+                ti: 'ዞባ (ኣማራጺ)',
+              ),
+            ),
+            _field(
+              _city,
+              s.pick(
+                en: 'City or town',
+                am: 'ከተማ / ከተማ',
+                om: 'Magaalaa',
+                ti: 'ከተማ',
+              ),
+              required: true,
+            ),
+            _field(
+              _subCity,
+              s.pick(
+                en: 'Sub-city or woreda',
+                am: 'ክፍለ ከተማ / ወረዳ',
+                om: 'Kutaa magaalaa / aanaa',
+                ti: 'ክፍለ ከተማ / ወረዳ',
+              ),
+            ),
             _field(
               _streetAddress,
-              s.pick(en: 'Street address', am: 'የጎዳና አድራሻ', om: 'Teessoo daandii', ti: 'ኣድራሻ ጎደና'),
+              s.pick(
+                en: 'Street address',
+                am: 'የጎዳና አድራሻ',
+                om: 'Teessoo daandii',
+                ti: 'ኣድራሻ ጎደና',
+              ),
               required: true,
               maxLines: 2,
             ),
@@ -708,7 +853,12 @@ class _FacilityRegistrationScreenState
           children: [
             _field(
               _services,
-              s.pick(en: 'Healthcare services', am: 'የጤና አገልግሎቶች', om: 'Tajaajiloota fayyaa', ti: 'ኣገልግሎታት ጥዕና'),
+              s.pick(
+                en: 'Healthcare services',
+                am: 'የጤና አገልግሎቶች',
+                om: 'Tajaajiloota fayyaa',
+                ti: 'ኣገልግሎታት ጥዕና',
+              ),
               maxLines: 3,
             ),
             _field(
@@ -733,12 +883,22 @@ class _FacilityRegistrationScreenState
             ),
             _field(
               _operatingHours,
-              s.pick(en: 'Operating hours', am: 'የአሠራር ሰዓታት', om: 'Sa\'aatii hojii', ti: 'ሰዓታት ስራሕ'),
+              s.pick(
+                en: 'Operating hours',
+                am: 'የአሠራር ሰዓታት',
+                om: 'Sa\'aatii hojii',
+                ti: 'ሰዓታት ስራሕ',
+              ),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                s.pick(en: 'Emergency services available', am: 'የድንገተኛ አገልግሎት', om: 'Tajaajilli hatattamaa ni jira', ti: 'ህጹጽ ረድኤት ኣሎ'),
+                s.pick(
+                  en: 'Emergency services available',
+                  am: 'የድንገተኛ አገልግሎት',
+                  om: 'Tajaajilli hatattamaa ni jira',
+                  ti: 'ህጹጽ ረድኤት ኣሎ',
+                ),
               ),
               value: _emergencyServices,
               onChanged: (v) => setState(() => _emergencyServices = v),
@@ -746,7 +906,12 @@ class _FacilityRegistrationScreenState
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                s.pick(en: 'Appointment booking available', am: 'የቀጠሮ አገልግሎት', om: 'Beellama qabachuun ni danda\'ama', ti: 'ቆጸራ ምሓዝ ይከኣል'),
+                s.pick(
+                  en: 'Appointment booking available',
+                  am: 'የቀጠሮ አገልግሎት',
+                  om: 'Beellama qabachuun ni danda\'ama',
+                  ti: 'ቆጸራ ምሓዝ ይከኣል',
+                ),
               ),
               value: _appointmentAvailability,
               onChanged: (v) => setState(() => _appointmentAvailability = v),
@@ -760,7 +925,12 @@ class _FacilityRegistrationScreenState
             _field(_repName, s.t('Full name'), required: true),
             _field(
               _repTitle,
-              s.pick(en: 'Job title', am: 'የሥራ ማዕረግ', om: 'Gahee hojii', ti: 'መዓርግ ስራሕ'),
+              s.pick(
+                en: 'Job title',
+                am: 'የሥራ ማዕረግ',
+                om: 'Gahee hojii',
+                ti: 'መዓርግ ስራሕ',
+              ),
             ),
             _field(
               _repPhone,
@@ -823,7 +993,12 @@ class _FacilityRegistrationScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FacilityApplicationKeyValueRow(
-              label: s.pick(en: 'Facility name', am: 'የተቋሙ ስም', om: 'Maqaa dhaabbataa', ti: 'ስም ትካል'),
+              label: s.pick(
+                en: 'Facility name',
+                am: 'የተቋሙ ስም',
+                om: 'Maqaa dhaabbataa',
+                ti: 'ስም ትካል',
+              ),
               value: _facilityName.text.trim(),
             ),
             FacilityApplicationKeyValueRow(
@@ -831,7 +1006,12 @@ class _FacilityRegistrationScreenState
               value: _facilityType,
             ),
             FacilityApplicationKeyValueRow(
-              label: s.pick(en: 'License number', am: 'የአሠራር ፈቃድ ቁጥር', om: 'Lakkoofsa hayyamaa', ti: 'ቁጽሪ ፍቓድ'),
+              label: s.pick(
+                en: 'License number',
+                am: 'የአሠራር ፈቃድ ቁጥር',
+                om: 'Lakkoofsa hayyamaa',
+                ti: 'ቁጽሪ ፍቓድ',
+              ),
               value: _licenseNumber.text.trim(),
             ),
             FacilityApplicationKeyValueRow(
@@ -839,11 +1019,21 @@ class _FacilityRegistrationScreenState
               value: '$_region · ${_city.text.trim()}',
             ),
             FacilityApplicationKeyValueRow(
-              label: s.pick(en: 'Representative', am: 'ወኪል', om: 'Bakka bu\'aa', ti: 'ወኪል'),
+              label: s.pick(
+                en: 'Representative',
+                am: 'ወኪል',
+                om: 'Bakka bu\'aa',
+                ti: 'ወኪል',
+              ),
               value: '${_repName.text.trim()} · ${_repEmail.text.trim()}',
             ),
             FacilityApplicationKeyValueRow(
-              label: s.pick(en: 'Documents', am: 'ሰነዶች', om: 'Sanadoota', ti: 'ሰነዳት'),
+              label: s.pick(
+                en: 'Documents',
+                am: 'ሰነዶች',
+                om: 'Sanadoota',
+                ti: 'ሰነዳት',
+              ),
               value:
                   '${docs.where((d) => d.isCurrent).length} ${s.pick(en: 'uploaded', am: 'ተጭነዋል', om: 'olkaa\'aman', ti: 'ተጻዒኖም')}',
             ),
@@ -905,7 +1095,12 @@ class _FacilityRegistrationScreenState
                 const SizedBox(height: Space.s4),
                 Text(
                   current == null
-                      ? s.pick(en: 'Not uploaded', am: 'አልተጫነም', om: 'Hin olkaa\'amne', ti: 'ኣይተጻዕነን')
+                      ? s.pick(
+                          en: 'Not uploaded',
+                          am: 'አልተጫነም',
+                          om: 'Hin olkaa\'amne',
+                          ti: 'ኣይተጻዕነን',
+                        )
                       : '${current.fileName} · ${facilityDocumentSizeLabel(current.fileSize)}',
                   style: t.bodySmall?.copyWith(color: c.text2),
                 ),
@@ -925,7 +1120,12 @@ class _FacilityRegistrationScreenState
             child: Text(
               current == null
                   ? s.pick(en: 'Upload', am: 'ይጫኑ', om: 'Olkaa\'i', ti: 'ጽዓን')
-                  : s.pick(en: 'Replace', am: 'ይቀይሩ', om: 'Jijjiiri', ti: 'ቀይር'),
+                  : s.pick(
+                      en: 'Replace',
+                      am: 'ይቀይሩ',
+                      om: 'Jijjiiri',
+                      ti: 'ቀይር',
+                    ),
             ),
           ),
         ],
@@ -970,84 +1170,99 @@ class _FacilityRegistrationScreenState
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.s16,
-                      Space.s12,
-                      Space.s16,
-                      Space.s8,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.pick(
-                            en: 'Step ${_step + 1} of $_stepCount · ${titles[_step]}',
-                            am: 'ደረጃ ${_step + 1} ከ$_stepCount · ${titles[_step]}',
-                            om: 'Tarkaanfii ${_step + 1} / $_stepCount · ${titles[_step]}',
-                            ti: 'ደረጃ ${_step + 1} ካብ $_stepCount · ${titles[_step]}',
-                          ),
-                          style: t.labelLarge?.copyWith(
-                            color: c.text1,
-                            fontFeatures: AppType.tabular,
-                          ),
-                        ),
-                        const SizedBox(height: Space.s8),
-                        LinearProgressIndicator(
-                          value: (_step + 1) / _stepCount,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(Space.s16),
-                      children: [_buildStep(s)],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.s16,
-                      Space.s8,
-                      Space.s16,
-                      Space.s16,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () {
-                                    if (_step == 0) {
-                                      _saveDraft();
-                                    } else {
-                                      setState(() => _step -= 1);
-                                    }
-                                  },
-                            child: Text(
-                              _step == 0
-                                  ? s.pick(en: 'Save draft', am: 'ረቂቅ አስቀምጥ', om: 'Wixinee olkaa\'i', ti: 'ረቂቕ ዓቅብ')
-                                  : s.t('Back'),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.s16,
+                                Space.s12,
+                                Space.s16,
+                                Space.s8,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.pick(
+                                      en: 'Step ${_step + 1} of $_stepCount · ${titles[_step]}',
+                                      am: 'ደረጃ ${_step + 1} ከ$_stepCount · ${titles[_step]}',
+                                      om: 'Tarkaanfii ${_step + 1} / $_stepCount · ${titles[_step]}',
+                                      ti: 'ደረጃ ${_step + 1} ካብ $_stepCount · ${titles[_step]}',
+                                    ),
+                                    style: t.labelLarge?.copyWith(
+                                      color: c.text1,
+                                      fontFeatures: AppType.tabular,
+                                    ),
+                                  ),
+                                  const SizedBox(height: Space.s8),
+                                  LinearProgressIndicator(
+                                    value: (_step + 1) / _stepCount,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: Space.s12),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _busy ? null : _continue,
-                            child: Text(
-                              _busy
-                                  ? s.pick(en: 'Please wait…', am: 'እንጠብቃለን…', om: 'Maaloo eegaa…', ti: 'በጃኹም ተጸበዩ…')
-                                  : _step == _stepCount - 1
-                                  ? s.pick(en: 'Submit application', am: 'ማመልከቻውን ያስገቡ', om: 'Iyyannoo galchi', ti: 'መመልከቻ ኣእቱ')
-                                  : s.t('Continue'),
+                            Expanded(
+                              child: ListView(
+                                padding: const EdgeInsets.all(Space.s16),
+                                children: [_buildStep(s)],
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.s16,
+                                Space.s8,
+                                Space.s16,
+                                0,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () {
+                                              if (_step == 0) {
+                                                _saveDraft();
+                                              } else {
+                                                setState(() => _step -= 1);
+                                              }
+                                            },
+                                      child: Text(
+                                        _step == 0
+                                            ? s.pick(
+                                                en: 'Save draft',
+                                                am: 'ረቂቅ አስቀምጥ',
+                                                om: 'Wixinee olkaa\'i',
+                                                ti: 'ረቂቕ ዓቅብ',
+                                              )
+                                            : s.t('Back'),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: Space.s12),
+                                  Expanded(
+                                    child: FilledButton(
+                                      onPressed: _busy ? null : _continue,
+                                      child: Text(
+                                        _busy
+                                            ? s.pick(
+                                                en: 'Please wait…',
+                                                am: 'እንጠብቃለን…',
+                                                om: 'Maaloo eegaa…',
+                                                ti: 'በጃኹም ተጸበዩ…',
+                                              )
+                                            : _step == _stepCount - 1
+                                            ? s.pick(
+                                                en: 'Submit application',
+                                                am: 'ማመልከቻውን ያስገቡ',
+                                                om: 'Iyyannoo galchi',
+                                                ti: 'መመልከቻ ኣእቱ',
+                                              )
+                                            : s.t('Continue'),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                 ),

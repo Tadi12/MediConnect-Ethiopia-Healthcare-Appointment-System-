@@ -153,11 +153,11 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                 controller: nameController,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Department name', prefixIcon: Icon(Icons.domain_outlined)),
+                decoration: InputDecoration(labelText: appStringsOf(context).t('Department name'), prefixIcon: const Icon(Icons.domain_outlined)),
                 validator: (value) => (value == null || value.trim().length < 2) ? 'Enter at least 2 characters.' : null,
               ),
               const SizedBox(height: Space.s12),
-              TextFormField(controller: descriptionController, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(labelText: 'Description (optional)')),
+              TextFormField(controller: descriptionController, maxLines: 3, maxLength: 1000, decoration: InputDecoration(labelText: appStringsOf(context).t('Description (optional)'))),
             ]))),
           ),
           actions: [
@@ -314,8 +314,8 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                 child: TextField(
                   controller: _searchController,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Search departments',
+                  decoration: InputDecoration(
+                    labelText: s.t('Search departments'),
                     prefixIcon: Icon(Icons.search_outlined),
                   ),
                 ),

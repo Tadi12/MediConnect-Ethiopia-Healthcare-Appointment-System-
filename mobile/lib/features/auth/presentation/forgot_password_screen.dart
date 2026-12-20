@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -149,7 +150,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         children: [
                           StitchIconButton(
                             icon: Icons.arrow_back,
-                            tooltip: 'Back to Login',
+                            tooltip: appStringsOf(context).t('Back to Login'),
                             visualSize: 36,
                             iconSize: 18,
                             onPressed: _busy ? null : widget.onDone,

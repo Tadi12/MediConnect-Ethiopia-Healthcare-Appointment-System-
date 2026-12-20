@@ -136,9 +136,11 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
         return;
       }
       final distanceKm = ((first['distance'] as num?) ?? 0).toDouble() / 1000.0;
-      final durationMinutes = (((first['duration'] as num?) ?? 0).toDouble() / 60.0)
-          .round()
-          .clamp(1, 9999);
+      final durationMinutes =
+          (((first['duration'] as num?) ?? 0).toDouble() / 60.0).round().clamp(
+            1,
+            9999,
+          );
       setState(() {
         _route = _LiveRouteData(
           points: points,
@@ -308,142 +310,177 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-            StitchCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: c.primaryContainer,
-                        borderRadius: Radii.md,
-                      ),
-                      child: Icon(
-                        Icons.local_hospital,
-                        color: c.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: Space.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.t('Destination'),
-                          style: t.labelMedium?.copyWith(color: c.text2),
-                        ),
-                        const SizedBox(height: Space.s4),
-                        Text(f.name, style: t.titleMedium),
-                        const SizedBox(height: Space.s4),
-                        Text(
-                          '${f.address}, ${f.city}',
-                          style: t.bodyMedium?.copyWith(color: c.text2),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.s16),
-            _LocationPreview(
-              facility: f,
-              origin: _origin,
-              route: _route,
-              enableTiles: widget.enableMapTiles,
-              s: s,
-            ),
-            const SizedBox(height: Space.s8),
-            Text(
-              _route != null
-                  ? s.pick(
-                      en: 'Live driving route preview · ${_route!.distanceKm.toStringAsFixed(1)} km · ~${_route!.durationMinutes} min',
-                      am: 'የቀጥታ መንገድ ቅድመ እይታ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቂቃ',
-                      om: 'Ilaalcha duraa daandii kallattii · ${_route!.distanceKm.toStringAsFixed(1)} km · ~daqiiqaa ${_route!.durationMinutes}',
-                      ti: 'ቅድመ-ትርኢት ቀጥታ መንገዲ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቒቕ',
-                    )
-                  : s.pick(
-                      en: 'Tap "Use location" below to preview the live route.',
-                      am: 'የቀጥታ መንገዱን ለማየት ከታች "አካባቢ ተጠቀም" የሚለውን ይንኩ።',
-                      om: 'Daandii kallattii ilaaluuf gadi "Bakka fayyadami" tuqaa.',
-                      ti: 'ቀጥታ መንገዲ ንምርኣይ ኣብ ታሕቲ "ቦታ ተጠቐም" ጠውቑ።',
-                    ),
-              textAlign: TextAlign.center,
-              style: t.bodySmall?.copyWith(color: c.text2),
-            ),
-            const SizedBox(height: Space.s16),
-            _RouteStatusCard(
-              status: _status,
-              facility: f,
-              route: _route,
-              s: s,
-              onRetry: _retry,
-              onCopyMapsLink: _copyMapsLink,
-            ),
-            const SizedBox(height: Space.s16),
-            StitchCard(
-              padding: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.s16,
-                  vertical: Space.s8,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.my_location, size: 20, color: c.text2),
-                    const SizedBox(width: Space.s12),
-                    Expanded(
-                      child: Column(
+                    StitchCard(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            s.t('Starting location'),
-                            style: t.titleSmall,
+                          ExcludeSemantics(
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: c.primaryContainer,
+                                borderRadius: Radii.md,
+                              ),
+                              child: Icon(
+                                Icons.local_hospital,
+                                color: c.onPrimaryContainer,
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: Space.s2),
-                          Text(
-                            _startingStatus(s),
-                            style: t.bodySmall?.copyWith(color: c.text2),
+                          const SizedBox(width: Space.s12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t('Destination'),
+                                  style: t.labelMedium?.copyWith(
+                                    color: c.text2,
+                                  ),
+                                ),
+                                const SizedBox(height: Space.s4),
+                                Text(f.name, style: t.titleMedium),
+                                const SizedBox(height: Space.s4),
+                                Text(
+                                  '${f.address}, ${f.city}',
+                                  style: t.bodyMedium?.copyWith(color: c.text2),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: Space.s8),
-                    TextButton(
-                      onPressed: _requestLocation,
-                      child: Text(
-                        _locationShared
-                            ? s.t('Change')
-                            : s.t('Use location'),
+                    const SizedBox(height: Space.s16),
+                    _LocationPreview(
+                      facility: f,
+                      origin: _origin,
+                      route: _route,
+                      enableTiles: widget.enableMapTiles,
+                      s: s,
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Text(
+                      _route != null
+                          ? s.pick(
+                              en: 'Live driving route preview · ${_route!.distanceKm.toStringAsFixed(1)} km · ~${_route!.durationMinutes} min',
+                              am: 'የቀጥታ መንገድ ቅድመ እይታ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቂቃ',
+                              om: 'Ilaalcha duraa daandii kallattii · ${_route!.distanceKm.toStringAsFixed(1)} km · ~daqiiqaa ${_route!.durationMinutes}',
+                              ti: 'ቅድመ-ትርኢት ቀጥታ መንገዲ · ${_route!.distanceKm.toStringAsFixed(1)} ኪሜ · ~${_route!.durationMinutes} ደቒቕ',
+                            )
+                          : s.pick(
+                              en: 'Tap "Use location" below to preview the live route.',
+                              am: 'የቀጥታ መንገዱን ለማየት ከታች "አካባቢ ተጠቀም" የሚለውን ይንኩ።',
+                              om: 'Daandii kallattii ilaaluuf gadi "Bakka fayyadami" tuqaa.',
+                              ti: 'ቀጥታ መንገዲ ንምርኣይ ኣብ ታሕቲ "ቦታ ተጠቐም" ጠውቑ።',
+                            ),
+                      textAlign: TextAlign.center,
+                      style: t.bodySmall?.copyWith(color: c.text2),
+                    ),
+                    const SizedBox(height: Space.s16),
+                    _RouteStatusCard(
+                      status: _status,
+                      facility: f,
+                      route: _route,
+                      s: s,
+                      onRetry: _retry,
+                      onCopyMapsLink: _copyMapsLink,
+                    ),
+                    const SizedBox(height: Space.s16),
+                    StitchCard(
+                      padding: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: Space.s8,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final details = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t('Starting location'),
+                                  style: t.titleSmall,
+                                ),
+                                const SizedBox(height: Space.s2),
+                                Text(
+                                  _startingStatus(s),
+                                  style: t.bodySmall?.copyWith(color: c.text2),
+                                ),
+                              ],
+                            );
+                            final action = TextButton(
+                              onPressed: _requestLocation,
+                              child: Text(
+                                _locationShared
+                                    ? s.t('Change')
+                                    : s.t('Use location'),
+                              ),
+                            );
+                            if (constraints.maxWidth < 400) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.my_location,
+                                        size: 20,
+                                        color: c.text2,
+                                      ),
+                                      const SizedBox(width: Space.s12),
+                                      Expanded(child: details),
+                                    ],
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: action,
+                                  ),
+                                ],
+                              );
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.my_location,
+                                  size: 20,
+                                  color: c.text2,
+                                ),
+                                const SizedBox(width: Space.s12),
+                                Expanded(child: details),
+                                const SizedBox(width: Space.s8),
+                                action,
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.s16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 20, color: c.text2),
-                const SizedBox(width: Space.s8),
-                Expanded(
-                  child: Text(
-                    s.pick(
-                      en: 'MediConnect shows the distance saved in the facility record. Travel time and turn-by-turn routes are not estimated when live routing is unavailable.',
-                      am: 'MediConnect በተቋሙ መዝገብ የተቀመጠውን ርቀት ያሳያል። ቀጥታ መንገድ ሲገኝ የጉዞ ጊዜ እና ደረጃ በደረጃ መንገዶች አይገመቱም።',
-                      om: 'MediConnect fageenya galmee dhaabbataa keessatti kuufame agarsiisa. Yeroon imalaa fi qajeelfamni daandii kallattiin yoo hin argamne hin tilmaamamu.',
-                      ti: 'MediConnect ኣብ መዝገብ ትካል ዝተዓቀበ ርሕቀት የርኢ። ቀጥታ መስመር እንተዘይተረኺቡ ግዜ ጉዕዞ ኣይግመትን።',
+                    const SizedBox(height: Space.s16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, size: 20, color: c.text2),
+                        const SizedBox(width: Space.s8),
+                        Expanded(
+                          child: Text(
+                            s.pick(
+                              en: 'MediConnect shows the distance saved in the facility record. Travel time and turn-by-turn routes are not estimated when live routing is unavailable.',
+                              am: 'MediConnect በተቋሙ መዝገብ የተቀመጠውን ርቀት ያሳያል። ቀጥታ መንገድ ሲገኝ የጉዞ ጊዜ እና ደረጃ በደረጃ መንገዶች አይገመቱም።',
+                              om: 'MediConnect fageenya galmee dhaabbataa keessatti kuufame agarsiisa. Yeroon imalaa fi qajeelfamni daandii kallattii yoo hin argamne hin tilmaamamu.',
+                              ti: 'MediConnect ኣብ መዝገብ ትካል ዝተዓቀበ ርሕቀት የርኢ። ቀጥታ መስመር እንተዘይተረኺቡ ግዜ ጉዕዞ ኣይግመትን።',
+                            ),
+                            style: t.bodySmall?.copyWith(color: c.text2),
+                          ),
+                        ),
+                      ],
                     ),
-                    style: t.bodySmall?.copyWith(color: c.text2),
-                  ),
-                ),
-              ],
-            ),
-          ],
+                  ],
                 ),
               ),
             ),
@@ -757,9 +794,7 @@ class _RouteStatusCard extends StatelessWidget {
               minimumSize: const Size.fromHeight(56),
             ),
             icon: const Icon(Icons.refresh),
-            label: Text(
-              loading ? s.t('Calculating…') : s.t('Refresh route'),
-            ),
+            label: Text(loading ? s.t('Calculating…') : s.t('Refresh route')),
           ),
         ],
       ),

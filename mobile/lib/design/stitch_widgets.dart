@@ -134,6 +134,7 @@ class StitchStatusBadge extends StatelessWidget {
           tone: StitchBadgeTone.success,
         );
       case 'CHECKED_IN':
+      case 'IN_CONSULTATION':
       case 'COMPLETED':
         return StitchStatusBadge(
           label: _prettyStatus(status),
@@ -802,7 +803,7 @@ class MediConnectTealHeader extends StatelessWidget {
                           const SizedBox(width: Space.s4),
                           StitchIconButton(
                             icon: Icons.notifications_outlined,
-                            tooltip: 'Notifications',
+                            tooltip: appStringsOf(context).t('Notifications'),
                             showUnreadDot: hasUnreadNotifications,
                             onPressed: onOpenNotifications,
                             onTeal: true,

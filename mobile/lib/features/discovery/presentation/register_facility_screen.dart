@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -220,8 +221,8 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
             DropdownButtonFormField<String>(
               isExpanded: true,
               initialValue: _facilityType,
-              decoration: const InputDecoration(
-                labelText: 'Facility type',
+              decoration: InputDecoration(
+                labelText: appStringsOf(context).t('Facility type'),
                 border: OutlineInputBorder(),
               ),
               items: _types
@@ -336,8 +337,8 @@ class _RegisterFacilityScreenState extends State<RegisterFacilityScreen> {
             DropdownButtonFormField<String>(
               initialValue: _region,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Region / city administration',
+              decoration: InputDecoration(
+                labelText: appStringsOf(context).t('Region / city administration'),
                 border: OutlineInputBorder(),
               ),
               items: _regions

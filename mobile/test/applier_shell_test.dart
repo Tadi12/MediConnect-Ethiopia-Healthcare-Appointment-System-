@@ -123,6 +123,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Applier'), findsWidgets);
-    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(find.byTooltip('Edit Profile'), findsOneWidget);
   });
 }

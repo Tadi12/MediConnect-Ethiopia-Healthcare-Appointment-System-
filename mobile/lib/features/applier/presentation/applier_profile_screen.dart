@@ -211,7 +211,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                           Center(
                             child: Semantics(
                               button: true,
-                              label: 'Change profile photo',
+                              label: s.t('Change profile photo'),
                               child: InkWell(
                                 onTap: _openEditProfile,
                                 borderRadius: Radii.full,
@@ -260,9 +260,9 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                             style: t.bodyMedium?.copyWith(color: c.text2),
                           ),
                           const SizedBox(height: Space.s8),
-                          const Center(
+                          Center(
                             child: StitchStatusBadge(
-                              label: 'Applier',
+                              label: s.t('Applier'),
                               tone: StitchBadgeTone.info,
                             ),
                           ),
@@ -347,47 +347,53 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
                               color: c.bg,
                               borderRadius: Radii.lg,
                             ),
-                            child: Column(
-                              children: [
-                                ListTile(
-                                  leading: Icon(
-                                    Icons.settings_outlined,
-                                    size: 20,
-                                    color: c.brand,
-                                  ),
-                                  title: Text(s.t('Settings')),
-                                  subtitle: Text(
-                                    s.t('Calendar, language, theme, and accessibility'),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.chevron_right_outlined,
-                                  ),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const SettingsScreen(),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: Column(
+                                children: [
+                                  ListTile(
+                                    leading: Icon(
+                                      Icons.settings_outlined,
+                                      size: 20,
+                                      color: c.brand,
                                     ),
-                                  ),
-                                ),
-                                const Divider(height: 1),
-                                ListTile(
-                                  leading: Icon(
-                                    Icons.lock_outline,
-                                    size: 20,
-                                    color: c.brand,
-                                  ),
-                                  title: Text(s.t('Change password')),
-                                  trailing: const Icon(
-                                    Icons.chevron_right_outlined,
-                                  ),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ChangePasswordScreen(
-                                        accessToken: widget.session.accessToken,
+                                    title: Text(s.t('Settings')),
+                                    subtitle: Text(
+                                      s.t(
+                                        'Calendar, language, theme, and accessibility',
+                                      ),
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.chevron_right_outlined,
+                                    ),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const SettingsScreen(),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const Divider(height: 1),
+                                  ListTile(
+                                    leading: Icon(
+                                      Icons.lock_outline,
+                                      size: 20,
+                                      color: c.brand,
+                                    ),
+                                    title: Text(s.t('Change password')),
+                                    trailing: const Icon(
+                                      Icons.chevron_right_outlined,
+                                    ),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => ChangePasswordScreen(
+                                          accessToken:
+                                              widget.session.accessToken,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(height: Space.s24),

@@ -142,8 +142,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   const SizedBox(height: Space.s16),
                   TextField(
                     controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Doctor full name',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Doctor full name'),
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                   ),
@@ -151,7 +151,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: selectedSpecId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Speciality'),
+                    decoration: InputDecoration(labelText: appStringsOf(context).t('Speciality')),
                     items: _specializations
                         .map(
                           (sp) => DropdownMenuItem(
@@ -168,8 +168,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Login email',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Login email'),
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
                   ),
@@ -177,8 +177,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Ethiopian phone (+251... or 09...)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Ethiopian phone (+251... or 09...)'),
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
@@ -186,32 +186,32 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Initial password (min 8 chars)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Initial password (min 8 chars)'),
                       prefixIcon: Icon(Icons.lock_outline),
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: licenseController,
-                    decoration: const InputDecoration(
-                      labelText: 'Medical license number',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Medical license number'),
                       prefixIcon: Icon(Icons.badge_outlined),
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: qualController,
-                    decoration: const InputDecoration(
-                      labelText: 'Qualification (optional)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Qualification (optional)'),
                     ),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: feeController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Consultation fee (ETB)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Consultation fee (ETB)'),
                     ),
                   ),
                   const SizedBox(height: Space.s16),
@@ -330,8 +330,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   const SizedBox(height: Space.s16),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Full name',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Full name'),
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                   ),
@@ -339,8 +339,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Login email',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Login email'),
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
                   ),
@@ -348,8 +348,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Ethiopian phone (+251... or 09...)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Ethiopian phone (+251... or 09...)'),
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
@@ -357,8 +357,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                   TextField(
                     controller: passCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Initial password (min 8 chars)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Initial password (min 8 chars)'),
                       prefixIcon: Icon(Icons.lock_outline),
                     ),
                   ),
@@ -601,8 +601,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                           controller: _searchController,
                           textInputAction: TextInputAction.search,
                           onSubmitted: (_) => _load(),
-                          decoration: const InputDecoration(
-                            labelText: 'Search by name or email',
+                          decoration: InputDecoration(
+                            labelText: appStringsOf(context).t('Search by name or email'),
                             prefixIcon: Icon(Icons.search_outlined),
                           ),
                         ),
@@ -616,8 +616,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _load(),
-                    decoration: const InputDecoration(
-                      labelText: 'Search by name or email',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Search by name or email'),
                       prefixIcon: Icon(Icons.search_outlined),
                     ),
                   ),

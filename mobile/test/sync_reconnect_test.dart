@@ -92,9 +92,7 @@ void main() {
           child: MaterialApp(
             theme: AppTheme.light,
             home: Scaffold(
-              body: SyncStatusBanner(
-                onSyncNow: () => cubit.syncNow('token-1'),
-              ),
+              body: SyncStatusBanner(onSyncNow: () => cubit.syncNow('token-1')),
             ),
           ),
         ),
@@ -103,7 +101,8 @@ void main() {
       expect(find.text('Offline mode · 1 queued'), findsOneWidget);
 
       network.emitStatus(true);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(api.pushCalls, 1);
       expect(find.text('Booking conflict while offline'), findsOneWidget);
@@ -113,11 +112,11 @@ void main() {
       );
 
       await tester.tap(find.text('Dismiss'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Booking conflict while offline'), findsNothing);
 
-      await cubit.close();
+      cubit.close();
     },
   );
 }

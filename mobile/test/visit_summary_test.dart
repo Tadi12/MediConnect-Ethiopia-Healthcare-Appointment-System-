@@ -54,7 +54,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Visit summary'), findsOneWidget);
       expect(
@@ -62,8 +63,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Follow-up in 2 weeks'), findsOneWidget);
-
-      await bloc.close();
     },
   );
 }

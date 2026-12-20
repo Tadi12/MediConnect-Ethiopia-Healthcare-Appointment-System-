@@ -224,7 +224,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 centerTitle: true,
                 title: s.t('Edit Profile'),
                 onBack: () => Navigator.of(context).maybePop(),
-                backTooltip: s.t('Back'),
+                backTooltip: s.t('Back to Profile'),
               ),
               body: DoctorProfileEditorScreen(
                 accessToken: widget.accessToken,
@@ -385,7 +385,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
               Center(
                 child: Semantics(
                   button: true,
-                  label: 'Change profile photo',
+                  label: s.t('Change profile photo'),
                   child: InkWell(
                     onTap: _openStandaloneEditor,
                     borderRadius: Radii.full,
@@ -436,9 +436,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: Space.s8),
-              const Center(
+              Center(
                 child: StitchStatusBadge(
-                  label: 'Doctor',
+                  label: s.t('Doctor'),
                   tone: StitchBadgeTone.info,
                 ),
               ),
@@ -480,7 +480,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
               child: Row(
                 children: [
                   Semantics(
-                    label: 'Doctor profile picture',
+                    label: s.t('Doctor profile picture'),
                     image: true,
                     child: avatarWidget,
                   ),
@@ -517,14 +517,14 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                     TextField(
                       controller: _nameController,
                       enabled: !_saving,
-                      decoration: const InputDecoration(labelText: 'Full name'),
+                      decoration: InputDecoration(labelText: s.t('Full name')),
                     ),
                     const SizedBox(height: Space.s12),
                     TextField(
                       controller: _qualificationController,
                       enabled: !_saving,
-                      decoration: const InputDecoration(
-                        labelText: 'Clinical title',
+                      decoration: InputDecoration(
+                        labelText: s.t('Clinical title'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
@@ -532,16 +532,16 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       controller: _yearsController,
                       enabled: !_saving,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Years of experience',
+                      decoration: InputDecoration(
+                        labelText: s.t('Years of experience'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
                     TextField(
                       controller: _languagesController,
                       enabled: !_saving,
-                      decoration: const InputDecoration(
-                        labelText: 'Spoken languages',
+                      decoration: InputDecoration(
+                        labelText: s.t('Spoken languages'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
@@ -551,8 +551,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Consultation fee (ETB)',
+                      decoration: InputDecoration(
+                        labelText: s.t('Consultation fee (ETB)'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
@@ -561,8 +561,8 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       enabled: !_saving,
                       maxLines: 4,
                       maxLength: 2000,
-                      decoration: const InputDecoration(
-                        labelText: 'Professional biography',
+                      decoration: InputDecoration(
+                        labelText: s.t('Professional biography'),
                       ),
                     ),
                     const SizedBox(height: Space.s8),
@@ -577,7 +577,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       label: Text(
                         _uploadingPhoto
                             ? 'Uploading photo…'
-                            : 'Change profile photo',
+                            : s.t('Change profile photo'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
@@ -630,7 +630,9 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                   color: colors.bg,
                   borderRadius: Radii.lg,
                 ),
-                child: Column(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
                   children: [
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
@@ -728,6 +730,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       ),
                     ),
                   ],
+                  ),
                 ),
               ),
               const SizedBox(height: Space.s24),

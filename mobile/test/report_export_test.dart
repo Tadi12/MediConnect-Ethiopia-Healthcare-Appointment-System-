@@ -1,9 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
+import 'package:mediconnect_mobile/design/stitch_widgets.dart';
 import 'package:mediconnect_mobile/design/theme.dart';
 import 'package:mediconnect_mobile/features/reports/data/report_api_client.dart';
 import 'package:mediconnect_mobile/features/reports/presentation/facility_reports_screen.dart';
@@ -69,20 +72,33 @@ void main() {
   testWidgets(
     'FacilityReportsScreen exports PDF and CSV files and invokes file opener',
     (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
       final api = _FakeReportGateway();
       final openedFiles = <ReportExportFile>[];
+      final settings = AppSettingsCubit();
+      addTearDown(settings.close);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: FacilityReportsScreen(
-              accessToken: 'token',
-              facilityId: 'fac-1',
-              api: api,
-              onOpenExportedFile: (file) async {
-                openedFiles.add(file);
-              },
+        BlocProvider.value(
+          value: settings,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: FacilityReportsScreen(
+                accessToken: 'token',
+                facilityId: 'fac-1',
+                api: api,
+                onOpenExportedFile: (file) async {
+                  openedFiles.add(file);
+                },
+              ),
             ),
           ),
         ),
@@ -97,7 +113,10 @@ void main() {
 
       expect(api.requestedFormats, ['pdf']);
       expect(openedFiles.single.filename, 'facility-report-fac-1.pdf');
-      expect(find.textContaining('Saved facility-report-fac-1.pdf'), findsOneWidget);
+      expect(
+        find.textContaining(allowBreaks('Saved facility-report-fac-1.pdf')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Export CSV'));
       await tester.pumpAndSettle();
@@ -105,7 +124,7 @@ void main() {
       expect(api.requestedFormats, ['pdf', 'csv']);
       expect(openedFiles.last.filename, 'facility-report-fac-1.csv');
       expect(
-        find.textContaining('Saved facility-report-fac-1.csv'),
+        find.textContaining(allowBreaks('Saved facility-report-fac-1.csv')),
         findsOneWidget,
       );
     },

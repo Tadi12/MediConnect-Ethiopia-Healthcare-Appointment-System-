@@ -101,8 +101,8 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                                 'Screen reader support',
                                 style: text.titleSmall,
                               ),
-                              const StitchStatusBadge(
-                                label: 'TalkBack supported',
+                              StitchStatusBadge(
+                                label: s.t('TalkBack supported'),
                                 tone: StitchBadgeTone.success,
                               ),
                             ],
@@ -123,7 +123,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.s20),
-            const _SectionLabel(label: 'Display & readability'),
+            _SectionLabel(label: s.t('Display & readability')),
             const SizedBox(height: Space.s8),
             _SettingsGroup(
               children: [
@@ -176,7 +176,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.s20),
-            const _SectionLabel(label: 'Voice & spoken audio'),
+            _SectionLabel(label: s.t('Voice & spoken audio')),
             const SizedBox(height: Space.s8),
             _SettingsGroup(
               children: [

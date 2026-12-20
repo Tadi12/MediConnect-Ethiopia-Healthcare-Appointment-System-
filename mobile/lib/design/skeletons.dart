@@ -89,23 +89,20 @@ class ExploreScreenSkeleton extends StatelessWidget {
         // Search + filter button
         const Row(
           children: [
-            Expanded(
-              child: SkeletonBox(height: 48, borderRadius: Radii.md),
-            ),
+            Expanded(child: SkeletonBox(height: 48, borderRadius: Radii.md)),
             SizedBox(width: Space.s8),
             SkeletonBox(width: 48, height: 48, borderRadius: Radii.md),
           ],
         ),
         const SizedBox(height: Space.s12),
         // Category chips
-        const Row(
+        const Wrap(
+          spacing: Space.s8,
+          runSpacing: Space.s8,
           children: [
             SkeletonBox(width: 56, height: 36, borderRadius: Radii.full),
-            SizedBox(width: Space.s8),
             SkeletonBox(width: 84, height: 36, borderRadius: Radii.full),
-            SizedBox(width: Space.s8),
             SkeletonBox(width: 72, height: 36, borderRadius: Radii.full),
-            SizedBox(width: Space.s8),
             SkeletonBox(width: 96, height: 36, borderRadius: Radii.full),
           ],
         ),
@@ -139,9 +136,7 @@ class _FacilityCardSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(16),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: const SkeletonBox(
               width: double.infinity,
               height: 156,
@@ -171,9 +166,21 @@ class _FacilityCardSkeleton extends StatelessWidget {
                   spacing: Space.s8,
                   runSpacing: Space.s8,
                   children: [
-                    SkeletonBox(width: 82, height: 26, borderRadius: Radii.full),
-                    SkeletonBox(width: 94, height: 26, borderRadius: Radii.full),
-                    SkeletonBox(width: 72, height: 26, borderRadius: Radii.full),
+                    SkeletonBox(
+                      width: 82,
+                      height: 26,
+                      borderRadius: Radii.full,
+                    ),
+                    SkeletonBox(
+                      width: 94,
+                      height: 26,
+                      borderRadius: Radii.full,
+                    ),
+                    SkeletonBox(
+                      width: 72,
+                      height: 26,
+                      borderRadius: Radii.full,
+                    ),
                   ],
                 ),
                 SizedBox(height: Space.s16),
@@ -337,7 +344,11 @@ class ProfileScreenSkeleton extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        SkeletonBox(width: 36, height: 36, borderRadius: Radii.md),
+                        SkeletonBox(
+                          width: 36,
+                          height: 36,
+                          borderRadius: Radii.md,
+                        ),
                         SizedBox(width: Space.s12),
                         Expanded(child: SkeletonBox(height: 16)),
                       ],
@@ -345,7 +356,11 @@ class ProfileScreenSkeleton extends StatelessWidget {
                     SizedBox(height: Space.s16),
                     Row(
                       children: [
-                        SkeletonBox(width: 36, height: 36, borderRadius: Radii.md),
+                        SkeletonBox(
+                          width: 36,
+                          height: 36,
+                          borderRadius: Radii.md,
+                        ),
                         SizedBox(width: Space.s12),
                         Expanded(child: SkeletonBox(height: 16)),
                       ],

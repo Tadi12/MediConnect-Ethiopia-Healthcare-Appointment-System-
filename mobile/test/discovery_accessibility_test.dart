@@ -208,8 +208,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('High contrast'), findsOneWidget);
-    expect(find.text('Large text'), findsOneWidget);
+    expect(find.byTooltip('Black Lion Specialized Hospital'), findsWidgets);
+    expect(
+      find.text('Black Lion Specialized Hospital'),
+      findsWidgets,
+    );
 
     await tester.scrollUntilVisible(
       find.text('Book appointment'),

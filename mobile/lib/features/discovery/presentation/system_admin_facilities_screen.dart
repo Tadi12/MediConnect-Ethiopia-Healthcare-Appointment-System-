@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -203,7 +204,7 @@ class _SystemAdminFacilitiesScreenState
                       children: [
                         Expanded(child: Text('Filters', style: t.titleMedium)),
                         IconButton(
-                          tooltip: 'Close filters',
+                          tooltip: appStringsOf(context).t('Close filters'),
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(Icons.close),
                         ),
@@ -213,7 +214,7 @@ class _SystemAdminFacilitiesScreenState
                     DropdownButtonFormField<String?>(
                       initialValue: sheetRegion,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Region'),
+                      decoration: InputDecoration(labelText: appStringsOf(context).t('Region')),
                       items: [
                         const DropdownMenuItem<String?>(
                           value: null,
@@ -233,8 +234,8 @@ class _SystemAdminFacilitiesScreenState
                     DropdownButtonFormField<String?>(
                       initialValue: sheetType,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Facility type',
+                      decoration: InputDecoration(
+                        labelText: appStringsOf(context).t('Facility type'),
                       ),
                       items: [
                         const DropdownMenuItem<String?>(
@@ -381,28 +382,28 @@ class _SystemAdminFacilitiesScreenState
                   ],
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full name'),
+                    decoration: InputDecoration(labelText: appStringsOf(context).t('Full name')),
                   ),
                   const SizedBox(height: Space.s8),
                   TextField(
                     controller: emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(labelText: appStringsOf(context).t('Email')),
                   ),
                   const SizedBox(height: Space.s8),
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Ethiopian phone (+251... or 09...)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Ethiopian phone (+251... or 09...)'),
                     ),
                   ),
                   const SizedBox(height: Space.s8),
                   TextField(
                     controller: passCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password (min 8 chars)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Password (min 8 chars)'),
                     ),
                   ),
                   const SizedBox(height: Space.s16),
@@ -713,13 +714,13 @@ class _SystemAdminFacilitiesScreenState
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 IconButton(
-                  tooltip: 'View details',
+                  tooltip: appStringsOf(context).t('View details'),
                   onPressed: () => _openFacilityDetails(facility),
                   icon: const Icon(Icons.open_in_new, size: 18),
                 ),
                 if (_status(facility) == 'PENDING')
                   IconButton(
-                    tooltip: 'Review and approve',
+                    tooltip: appStringsOf(context).t('Review and approve'),
                     onPressed: () => _verify(facility.facilityId, 'VERIFIED'),
                     icon: const Icon(Icons.task_alt_outlined, size: 18),
                   ),
@@ -773,7 +774,7 @@ class _SystemAdminFacilitiesScreenState
                     ),
                     const SizedBox(width: Space.s8),
                     StitchIconButton(
-                      tooltip: 'Refresh',
+                      tooltip: appStringsOf(context).t('Refresh'),
                       onPressed: _load,
                       icon: Icons.refresh_outlined,
                       visualSize: 44,
@@ -841,7 +842,7 @@ class _SystemAdminFacilitiesScreenState
                       suffixIcon: _searchController.text.isEmpty
                           ? null
                           : IconButton(
-                              tooltip: 'Clear search',
+                              tooltip: appStringsOf(context).t('Clear search'),
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() {});

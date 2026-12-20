@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
@@ -281,7 +282,7 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
             onBack: () => Navigator.of(
               context,
             ).pop(<String, dynamic>{'checkedIn': _didCheckIn}),
-            backTooltip: 'Back to check-in queue',
+            backTooltip: appStringsOf(context).t('Back to check-in queue'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -396,8 +397,8 @@ class _QrCameraScannerScreenState extends State<QrCameraScannerScreen> {
                   focusNode: _referenceFocus,
                   enabled: !_busy,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Ticket Reference ID',
+                  decoration: InputDecoration(
+                    labelText: appStringsOf(context).t('Ticket Reference ID'),
                     prefixIcon: Icon(Icons.confirmation_number_outlined),
                   ),
                   onSubmitted: (_) => _verifyReference(),

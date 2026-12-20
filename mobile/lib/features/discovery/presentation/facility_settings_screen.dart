@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -562,7 +563,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Refresh profile',
+                      tooltip: appStringsOf(context).t('Refresh profile'),
                       onPressed: _loading || _saving ? null : _load,
                       icon: const Icon(Icons.refresh_outlined),
                     ),

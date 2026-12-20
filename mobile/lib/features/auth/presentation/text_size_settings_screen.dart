@@ -55,7 +55,7 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
             centerTitle: true,
             title: 'Text Size Settings',
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: 'Back to Accessibility Settings',
+            backTooltip: appStringsOf(context).t('Back to Accessibility Settings'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -111,8 +111,8 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
                             ],
                           ),
                         ),
-                        const StitchStatusBadge(
-                          label: 'Confirmed',
+                        StitchStatusBadge(
+                          label: appStringsOf(context).t('Confirmed'),
                           tone: StitchBadgeTone.success,
                         ),
                       ],
@@ -149,7 +149,7 @@ class _TextSizeSettingsScreenState extends State<TextSizeSettingsScreen> {
                   ),
                   const SizedBox(height: Space.s16),
                   Semantics(
-                    label: 'Text size slider',
+                    label: appStringsOf(context).t('Text size slider'),
                     value: _scaleLabel,
                     child: Slider(
                       min: 0,

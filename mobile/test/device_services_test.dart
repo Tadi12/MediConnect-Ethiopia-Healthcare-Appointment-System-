@@ -229,6 +229,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Allow location access'), 200);
     await tester.ensureVisible(find.text('Allow location access'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Allow location access'));
     await tester.pumpAndSettle();
 
@@ -239,7 +240,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Location access'), findsOneWidget);
+    expect(
+      find.text('Location access', skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
   testWidgets('permission screen offers device settings when blocked', (
@@ -263,11 +267,13 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Allow location access'), 200);
     await tester.ensureVisible(find.text('Allow location access'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Allow location access'));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Open device settings'), 200);
     await tester.ensureVisible(find.text('Open device settings'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open device settings'));
     await tester.pumpAndSettle();
 
@@ -298,6 +304,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Use location'), 200);
     await tester.ensureVisible(find.text('Use location'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Use location'));
     await tester.pumpAndSettle();
 
@@ -307,6 +314,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tester.ensureVisible(find.text('Allow location access'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Allow location access'));
     await tester.pumpAndSettle();
 

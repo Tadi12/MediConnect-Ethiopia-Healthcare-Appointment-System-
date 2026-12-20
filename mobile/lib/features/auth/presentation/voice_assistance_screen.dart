@@ -264,27 +264,27 @@ class _VoiceAssistanceScreenState extends State<VoiceAssistanceScreen> {
                     child: Row(
                       children: [
                         _StateChip(
-                          label: 'Ready',
+                          label: s.t('Ready'),
                           selected: _state == _VoiceUiState.ready,
                           onTap: () => _previewState(_VoiceUiState.ready),
                         ),
                         _StateChip(
-                          label: 'Listening',
+                          label: s.t('Listening'),
                           selected: _state == _VoiceUiState.listening,
                           onTap: () => _previewState(_VoiceUiState.listening),
                         ),
                         _StateChip(
-                          label: 'Processing',
+                          label: s.t('Processing'),
                           selected: _state == _VoiceUiState.processing,
                           onTap: () => _previewState(_VoiceUiState.processing),
                         ),
                         _StateChip(
-                          label: 'Completed',
+                          label: s.t('Completed'),
                           selected: _state == _VoiceUiState.completed,
                           onTap: () => _previewState(_VoiceUiState.completed),
                         ),
                         _StateChip(
-                          label: 'No mic',
+                          label: s.t('No mic'),
                           selected: _state == _VoiceUiState.unavailable,
                           onTap: () => _previewState(_VoiceUiState.unavailable),
                         ),

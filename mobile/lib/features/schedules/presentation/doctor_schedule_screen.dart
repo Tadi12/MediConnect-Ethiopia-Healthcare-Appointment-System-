@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -399,7 +400,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           actions: [
             StitchIconButton(
               icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
+              tooltip: appStringsOf(context).t('Refresh'),
               onPressed: _loadSlots,
               onTeal: true,
               visualSize: 40,
@@ -444,233 +445,248 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                     ),
                 ],
               ),
-          if (_feedback != null) ...[
-            const SizedBox(height: Space.s12),
-            AuthFeedbackBanner(
-              message: _feedback!,
-              isSuccess: _feedbackSuccess,
-            ),
-          ],
-          const SizedBox(height: Space.s20),
-          Text('Working Days', style: text.titleMedium),
-          const SizedBox(height: Space.s8),
-          // One equal segment per day on a single row; a Wrap stranded the
-          // seventh day (Sunday) alone on its own line at phone widths.
-          Row(
-            children: List.generate(7, (day) {
-              final active = _workingDays.contains(day);
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: day < 6 ? Space.s8 : 0),
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    label: _dayNames[day],
-                    child: ChoiceChip(
-                      // shrinkWrap: the padded tap target (48) is wider than a
-                      // 1/7-width segment on narrow phones and overflowed the row.
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      label: Text(_shortDays[day]),
-                      selected: active,
-                      onSelected: _busy
-                          ? null
-                          : (selected) => setState(() {
-                              if (selected) {
-                                _workingDays.add(day);
-                              } else {
-                                _workingDays.remove(day);
-                              }
-                            }),
-                      showCheckmark: false,
-                      selectedColor: colors.primaryContainer,
-                      labelStyle: TextStyle(
-                        color: active
-                            ? colors.onPrimaryContainer
-                            : colors.text2,
-                        fontWeight: FontWeight.w700,
+              if (_feedback != null) ...[
+                const SizedBox(height: Space.s12),
+                AuthFeedbackBanner(
+                  message: _feedback!,
+                  isSuccess: _feedbackSuccess,
+                ),
+              ],
+              const SizedBox(height: Space.s20),
+              Text('Working Days', style: text.titleMedium),
+              const SizedBox(height: Space.s8),
+              // One equal segment per day on a single row; a Wrap stranded the
+              // seventh day (Sunday) alone on its own line at phone widths.
+              Row(
+                children: List.generate(7, (day) {
+                  final active = _workingDays.contains(day);
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: day < 6 ? Space.s8 : 0),
+                      child: Semantics(
+                        button: true,
+                        selected: active,
+                        label: _dayNames[day],
+                        child: ChoiceChip(
+                          // shrinkWrap: the padded tap target (48) is wider than a
+                          // 1/7-width segment on narrow phones and overflowed the row.
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          label: Text(_shortDays[day]),
+                          selected: active,
+                          onSelected: _busy
+                              ? null
+                              : (selected) => setState(() {
+                                  if (selected) {
+                                    _workingDays.add(day);
+                                  } else {
+                                    _workingDays.remove(day);
+                                  }
+                                }),
+                          showCheckmark: false,
+                          selectedColor: colors.primaryContainer,
+                          labelStyle: TextStyle(
+                            color: active
+                                ? colors.onPrimaryContainer
+                                : colors.text2,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          side: BorderSide(
+                            color: active ? colors.brand : colors.borderSubtle,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s4,
+                          ),
+                        ),
                       ),
-                      side: BorderSide(
-                        color: active ? colors.brand : colors.borderSubtle,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
                     ),
-                  ),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: Space.s16),
-          Text('Working Hours', style: text.titleMedium),
-          const SizedBox(height: Space.s8),
-          Row(
-            children: [
-              // Short labels + HH:MM hints: the long floating labels
-              // overflowed these half-width fields at large text scales.
-              Expanded(
-                child: TextField(
-                  controller: _startController,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.datetime,
-                  decoration: const InputDecoration(
-                    labelText: 'Start',
-                    hintText: 'HH:MM',
-                  ),
-                ),
+                  );
+                }),
               ),
-              const SizedBox(width: Space.s8),
-              Text('–', style: text.titleLarge),
-              const SizedBox(width: Space.s8),
-              Expanded(
-                child: TextField(
-                  controller: _endController,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.datetime,
-                  decoration: const InputDecoration(
-                    labelText: 'End',
-                    hintText: 'HH:MM',
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.s12),
-          DropdownButtonFormField<int>(
-            // isExpanded: without it the selected item sizes intrinsically
-            // and overflows the decorator row at large text scales.
-            isExpanded: true,
-            initialValue: _durations.contains(_slotDurationMin)
-                ? _slotDurationMin
-                : 30,
-            decoration: const InputDecoration(labelText: 'Slot duration'),
-            items: const [
-              DropdownMenuItem(value: 15, child: Text('15 minutes')),
-              DropdownMenuItem(value: 20, child: Text('20 minutes')),
-              DropdownMenuItem(value: 30, child: Text('30 minutes')),
-            ],
-            onChanged: _busy
-                ? null
-                : (value) {
-                    if (value != null) setState(() => _slotDurationMin = value);
-                  },
-          ),
-          const SizedBox(height: Space.s12),
-          FilledButton.icon(
-            onPressed: _busy ? null : _saveAvailability,
-            icon: _busy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.save_outlined),
-            label: const Text('Save Availability'),
-          ),
-          const SizedBox(height: Space.s24),
-          Row(
-            children: [
-              Expanded(child: Text('Daily Time Slots', style: text.titleLarge)),
-              if (dayBlock != null)
-                Text(
-                  '${_formatTime(dayBlock.startTime)} – ${_formatTime(dayBlock.endTime)}',
-                  style: text.bodySmall?.copyWith(color: colors.text2),
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.s8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: List.generate(_slotWindowDays, (offset) {
-                final date = _eatToday().add(Duration(days: offset));
-                final selected = _dateYmd(date) == _dateYmd(_selectedDate);
-                return Padding(
-                  padding: const EdgeInsets.only(right: Space.s8),
-                  child: ChoiceChip(
-                    label: Text(_dateLabel(date, offset)),
-                    selected: selected,
-                    onSelected: _slotsLoading
-                        ? null
-                        : (_) {
-                            setState(() {
-                              _selectedDate = date;
-                              _exceptionDateController.text = _dateYmd(date);
-                              final block = _existingBlocks.where(
-                                (item) => item.dayOfWeek == date.weekday % 7,
-                              );
-                              if (block.isNotEmpty) {
-                                _startController.text = block.first.startTime;
-                                _endController.text = block.first.endTime;
-                                _slotDurationMin = block.first.slotDurationMin;
-                              }
-                            });
-                            _loadSlots();
-                          },
-                    showCheckmark: false,
-                  ),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: Space.s12),
-          if (_slotsLoading)
-            const StitchSkeletonCard()
-          else if (_slots.isEmpty)
-            StitchEmptyState(
-              icon: Icons.event_busy_outlined,
-              title: 'No slots for this day',
-              subtitle: 'Add this day to your working days and save availability to create slots.',
-            )
-          else
-            StitchCard(
-              padding: EdgeInsets.zero,
-              child: Column(
+              const SizedBox(height: Space.s16),
+              Text('Working Hours', style: text.titleMedium),
+              const SizedBox(height: Space.s8),
+              Row(
                 children: [
-                  for (var i = 0; i < _slots.length; i++) ...[
-                    _SlotRow(
-                      slot: _slots[i],
-                      time: _formatTime(_slots[i].startTimeEat),
-                      canToggle: !_busy && _canToggle(_slots[i]),
-                      onTap: () => _toggleSlot(_slots[i]),
+                  // Short labels + HH:MM hints: the long floating labels
+                  // overflowed these half-width fields at large text scales.
+                  Expanded(
+                    child: TextField(
+                      controller: _startController,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.datetime,
+                      decoration: InputDecoration(
+                        labelText: appStringsOf(context).t('Start'),
+                        hintText: 'HH:MM',
+                      ),
                     ),
-                    if (i != _slots.length - 1) const Divider(height: 1),
-                  ],
+                  ),
+                  const SizedBox(width: Space.s8),
+                  Text('–', style: text.titleLarge),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                    child: TextField(
+                      controller: _endController,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.datetime,
+                      decoration: InputDecoration(
+                        labelText: appStringsOf(context).t('End'),
+                        hintText: 'HH:MM',
+                      ),
+                    ),
+                  ),
                 ],
               ),
-            ),
-          if (_existingBlocks.isNotEmpty) ...[
-            const SizedBox(height: Space.s12),
-            Text(
-              'Configured ${_existingBlocks.length} weekly working block${_existingBlocks.length == 1 ? '' : 's'}.',
-              style: text.bodySmall?.copyWith(color: colors.text2),
-            ),
-          ],
-          const SizedBox(height: Space.s24),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('Record leave or holiday'),
-            subtitle: const Text('Make a full date unavailable'),
-            childrenPadding: const EdgeInsets.only(bottom: Space.s12),
-            children: [
-              TextField(
-                controller: _exceptionDateController,
-                decoration: const InputDecoration(
-                  labelText: 'Date (YYYY-MM-DD)',
-                ),
+              const SizedBox(height: Space.s12),
+              DropdownButtonFormField<int>(
+                // isExpanded: without it the selected item sizes intrinsically
+                // and overflows the decorator row at large text scales.
+                isExpanded: true,
+                initialValue: _durations.contains(_slotDurationMin)
+                    ? _slotDurationMin
+                    : 30,
+                decoration: InputDecoration(labelText: appStringsOf(context).t('Slot duration')),
+                items: const [
+                  DropdownMenuItem(value: 15, child: Text('15 minutes')),
+                  DropdownMenuItem(value: 20, child: Text('20 minutes')),
+                  DropdownMenuItem(value: 30, child: Text('30 minutes')),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _slotDurationMin = value);
+                        }
+                      },
+              ),
+              const SizedBox(height: Space.s12),
+              FilledButton.icon(
+                onPressed: _busy ? null : _saveAvailability,
+                icon: _busy
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: const Text('Save Availability'),
+              ),
+              const SizedBox(height: Space.s24),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Daily Time Slots', style: text.titleLarge),
+                  ),
+                  if (dayBlock != null)
+                    Text(
+                      '${_formatTime(dayBlock.startTime)} – ${_formatTime(dayBlock.endTime)}',
+                      style: text.bodySmall?.copyWith(color: colors.text2),
+                    ),
+                ],
               ),
               const SizedBox(height: Space.s8),
-              TextField(
-                controller: _reasonController,
-                maxLength: 500,
-                decoration: const InputDecoration(
-                  labelText: 'Reason (optional)',
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(_slotWindowDays, (offset) {
+                    final date = _eatToday().add(Duration(days: offset));
+                    final selected = _dateYmd(date) == _dateYmd(_selectedDate);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: Space.s8),
+                      child: ChoiceChip(
+                        label: Text(_dateLabel(date, offset)),
+                        selected: selected,
+                        onSelected: _slotsLoading
+                            ? null
+                            : (_) {
+                                setState(() {
+                                  _selectedDate = date;
+                                  _exceptionDateController.text = _dateYmd(
+                                    date,
+                                  );
+                                  final block = _existingBlocks.where(
+                                    (item) =>
+                                        item.dayOfWeek == date.weekday % 7,
+                                  );
+                                  if (block.isNotEmpty) {
+                                    _startController.text =
+                                        block.first.startTime;
+                                    _endController.text = block.first.endTime;
+                                    _slotDurationMin =
+                                        block.first.slotDurationMin;
+                                  }
+                                });
+                                _loadSlots();
+                              },
+                        showCheckmark: false,
+                      ),
+                    );
+                  }),
                 ),
               ),
-              const SizedBox(height: Space.s8),
-              OutlinedButton(
-                onPressed: _busy ? null : _addException,
-                child: const Text('Record unavailable date'),
+              const SizedBox(height: Space.s12),
+              if (_slotsLoading)
+                const StitchSkeletonCard()
+              else if (_slots.isEmpty)
+                StitchEmptyState(
+                  icon: Icons.event_busy_outlined,
+                  title: 'No slots for this day',
+                  subtitle: 'Add this day to your working days and save availability to create slots.',
+                )
+              else
+                StitchCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < _slots.length; i++) ...[
+                        _SlotRow(
+                          slot: _slots[i],
+                          time: _formatTime(_slots[i].startTimeEat),
+                          canToggle: !_busy && _canToggle(_slots[i]),
+                          onTap: () => _toggleSlot(_slots[i]),
+                        ),
+                        if (i != _slots.length - 1) const Divider(height: 1),
+                      ],
+                    ],
+                  ),
+                ),
+              if (_existingBlocks.isNotEmpty) ...[
+                const SizedBox(height: Space.s12),
+                Text(
+                  'Configured ${_existingBlocks.length} weekly working block${_existingBlocks.length == 1 ? '' : 's'}.',
+                  style: text.bodySmall?.copyWith(color: colors.text2),
+                ),
+              ],
+              const SizedBox(height: Space.s24),
+              Material(
+                type: MaterialType.transparency,
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Record leave or holiday'),
+                  subtitle: const Text('Make a full date unavailable'),
+                  childrenPadding: const EdgeInsets.only(bottom: Space.s12),
+                  children: [
+                    TextField(
+                      controller: _exceptionDateController,
+                      decoration: InputDecoration(
+                        labelText: appStringsOf(context).t('Date (YYYY-MM-DD)'),
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    TextField(
+                      controller: _reasonController,
+                      maxLength: 500,
+                      decoration: InputDecoration(
+                        labelText: appStringsOf(context).t('Reason (optional)'),
+                      ),
+                    ),
+                    const SizedBox(height: Space.s8),
+                    OutlinedButton(
+                      onPressed: _busy ? null : _addException,
+                      child: const Text('Record unavailable date'),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
             ],
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -115,12 +116,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         obscureText: _obscureCurrent,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'Current password',
+                          labelText: appStringsOf(context).t('Current password'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _obscureCurrent
-                                ? 'Show password'
-                                : 'Hide password',
+                                ? appStringsOf(context).t('Show password')
+                                : appStringsOf(context).t('Hide password'),
                             onPressed: () => setState(
                               () => _obscureCurrent = !_obscureCurrent,
                             ),
@@ -142,12 +143,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         obscureText: _obscureNew,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'New password',
+                          labelText: appStringsOf(context).t('New password'),
                           prefixIcon: const Icon(Icons.lock_reset_outlined),
                           suffixIcon: IconButton(
                             tooltip: _obscureNew
-                                ? 'Show password'
-                                : 'Hide password',
+                                ? appStringsOf(context).t('Show password')
+                                : appStringsOf(context).t('Hide password'),
                             onPressed: () =>
                                 setState(() => _obscureNew = !_obscureNew),
                             icon: Icon(
@@ -175,12 +176,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
-                          labelText: 'Confirm new password',
+                          labelText: appStringsOf(context).t('Confirm new password'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _obscureConfirm
-                                ? 'Show password'
-                                : 'Hide password',
+                                ? appStringsOf(context).t('Show password')
+                                : appStringsOf(context).t('Hide password'),
                             onPressed: () => setState(
                               () => _obscureConfirm = !_obscureConfirm,
                             ),

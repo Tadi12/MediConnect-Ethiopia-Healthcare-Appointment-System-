@@ -405,3 +405,13 @@ class AppStrings {
         _ => 'Register as Applicant',
       };
 }
+
+/// Returns the active [AppStrings] for [context], or English when no
+/// [AppSettingsCubit] is in scope (for example isolated widget tests).
+AppStrings appStringsOf(BuildContext context) {
+  try {
+    return AppStrings(context.watch<AppSettingsCubit>().state.language);
+  } catch (_) {
+    return AppStrings(AppLanguage.en);
+  }
+}

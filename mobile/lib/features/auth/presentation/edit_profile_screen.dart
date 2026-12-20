@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
@@ -351,7 +352,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Back to Profile',
+            tooltip: appStringsOf(context).t('Back to Profile'),
             onPressed: _attemptLeave,
             icon: const Icon(Icons.arrow_back, size: 20),
           ),
@@ -455,8 +456,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   enabled: !_saving,
                                   keyboardType: TextInputType.name,
                                   textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'First name',
+                                  decoration: InputDecoration(
+                                    labelText: appStringsOf(context).t('First name'),
                                   ),
                                   validator: (value) =>
                                       (value ?? '').trim().length < 2
@@ -469,8 +470,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   enabled: !_saving,
                                   keyboardType: TextInputType.name,
                                   textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Last name',
+                                  decoration: InputDecoration(
+                                    labelText: appStringsOf(context).t('Last name'),
                                   ),
                                 ),
                                 const SizedBox(height: Space.s12),
@@ -479,8 +480,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   enabled: !_saving,
                                   keyboardType: TextInputType.phone,
                                   textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Phone number',
+                                  decoration: InputDecoration(
+                                    labelText: appStringsOf(context).t('Phone number'),
                                   ),
                                   validator: (value) =>
                                       (_profile?.phoneE164 == null &&
@@ -494,8 +495,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   enabled: !_saving,
                                   keyboardType: TextInputType.emailAddress,
                                   textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Email',
+                                  decoration: InputDecoration(
+                                    labelText: appStringsOf(context).t('Email'),
                                   ),
                                   validator: (value) {
                                     final v = (value ?? '').trim();
@@ -510,8 +511,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   DropdownButtonFormField<String?>(
                                     initialValue: _gender,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Gender',
+                                    decoration: InputDecoration(
+                                      labelText: appStringsOf(context).t('Gender'),
                                     ),
                                     items: [
                                       const DropdownMenuItem<String?>(
@@ -536,13 +537,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     readOnly: true,
                                     onTap: _saving ? null : _pickDateOfBirth,
                                     decoration: InputDecoration(
-                                      labelText: 'Date of birth',
+                                      labelText: appStringsOf(context).t('Date of birth'),
                                       suffixIcon: _dateOfBirth == null
                                           ? const Icon(
                                               Icons.calendar_today_outlined,
                                             )
                                           : IconButton(
-                                              tooltip: 'Clear date of birth',
+                                              tooltip: appStringsOf(context).t('Clear date of birth'),
                                               onPressed: _saving
                                                   ? null
                                                   : () => setState(() {
@@ -561,8 +562,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     minLines: 2,
                                     maxLines: 4,
                                     textInputAction: TextInputAction.newline,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Address',
+                                    decoration: InputDecoration(
+                                      labelText: appStringsOf(context).t('Address'),
                                     ),
                                   ),
                                   const SizedBox(height: Space.s12),
@@ -571,8 +572,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     enabled: !_saving,
                                     keyboardType: TextInputType.name,
                                     textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Emergency contact name',
+                                    decoration: InputDecoration(
+                                      labelText: appStringsOf(context).t('Emergency contact name'),
                                     ),
                                   ),
                                   const SizedBox(height: Space.s12),
@@ -581,8 +582,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     enabled: !_saving,
                                     keyboardType: TextInputType.phone,
                                     textInputAction: TextInputAction.done,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Emergency contact phone',
+                                    decoration: InputDecoration(
+                                      labelText: appStringsOf(context).t('Emergency contact phone'),
                                     ),
                                     validator: _validateOptionalPhone,
                                   ),

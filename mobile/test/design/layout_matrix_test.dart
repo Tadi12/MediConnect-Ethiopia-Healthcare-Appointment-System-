@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediconnect_mobile/design/theme.dart';
+
 import 'design_screens.dart';
 
 const sizes = <Size>[
@@ -24,23 +25,35 @@ void main() {
             tester.view.physicalSize = size;
             tester.view.devicePixelRatio = 1.0;
             tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
-            tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+            tester.view.viewPadding = const FakeViewPadding(
+              top: 24,
+              bottom: 48,
+            );
             addTearDown(tester.view.reset);
 
-            await tester.pumpWidget(MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
-              themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(scale)),
-                child: child!,
+            await tester.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light,
+                darkTheme: AppTheme.dark,
+                themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+                home: build(),
               ),
-              home: build(),
-            ));
+            );
             await tester.pump(const Duration(milliseconds: 500));
-            expect(tester.takeException(), isNull, reason: label);
+            final exception = tester.takeException();
+            expect(
+              exception,
+              isNull,
+              reason: exception is FlutterError
+                  ? '$label\n${exception.toStringDeep()}'
+                  : '$label\n$exception',
+            );
           });
         }
       }

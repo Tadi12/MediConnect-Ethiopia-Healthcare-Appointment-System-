@@ -1,6 +1,8 @@
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+
 import '../../../design/tokens.dart';
 import '../../auth/data/user_profile_api_client.dart';
 import '../../auth/domain/auth_models.dart';
@@ -78,10 +80,11 @@ class _ApplierShellScreenState extends State<ApplierShellScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    const destinations = [
-      (icon: Icon(Icons.home_outlined), label: 'Home'),
-      (icon: Icon(Icons.fact_check_outlined), label: 'Apply'),
-      (icon: Icon(Icons.person_outline), label: 'Profile'),
+    final s = appStringsOf(context);
+    final destinations = [
+      (icon: const Icon(Icons.home_outlined), label: s.t('Home')),
+      (icon: const Icon(Icons.fact_check_outlined), label: s.t('Apply')),
+      (icon: const Icon(Icons.person_outline), label: s.t('Profile')),
     ];
 
     return Scaffold(

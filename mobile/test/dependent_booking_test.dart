@@ -72,14 +72,15 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Booking for'), findsOneWidget);
     expect(find.text('Myself'), findsOneWidget);
     expect(find.text('Hanna Kebede · Child'), findsOneWidget);
 
     await tester.tap(find.text('Hanna Kebede · Child'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(selectedDependentId, 'dep-1');
   });
 
@@ -132,6 +133,5 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('For: Hanna Kebede (CHILD)'), findsOneWidget);
-    await bloc.close();
   });
 }

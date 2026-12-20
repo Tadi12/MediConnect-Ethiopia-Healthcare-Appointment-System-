@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
@@ -248,11 +249,11 @@ class _SystemAdminFacilityDetailsScreenState
           key: formKey,
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (error != null) ...[AuthFeedbackBanner(message: error!), const SizedBox(height: Space.s12)],
-            TextFormField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name'), validator: (value) => (value?.trim().length ?? 0) < 2 ? 'Enter a name.' : null),
-            TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Title / role')),
-            TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'), validator: (value) => value == null || !value.contains('@') ? 'Enter an email.' : null),
-            TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Ethiopian phone'), validator: (value) => (value?.replaceAll(RegExp(r'\D'), '').length ?? 0) < 9 ? 'Enter a phone number.' : null),
-            TextFormField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Temporary password'), validator: (value) => (value?.length ?? 0) < 8 ? 'Use at least 8 characters.' : null),
+            TextFormField(controller: fullName, decoration: InputDecoration(labelText: appStringsOf(context).t('Full name')), validator: (value) => (value?.trim().length ?? 0) < 2 ? 'Enter a name.' : null),
+            TextFormField(controller: title, decoration: InputDecoration(labelText: appStringsOf(context).t('Title / role'))),
+            TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: appStringsOf(context).t('Email')), validator: (value) => value == null || !value.contains('@') ? 'Enter an email.' : null),
+            TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: appStringsOf(context).t('Ethiopian phone')), validator: (value) => (value?.replaceAll(RegExp(r'\D'), '').length ?? 0) < 9 ? 'Enter a phone number.' : null),
+            TextFormField(controller: password, obscureText: true, decoration: InputDecoration(labelText: appStringsOf(context).t('Temporary password')), validator: (value) => (value?.length ?? 0) < 8 ? 'Use at least 8 characters.' : null),
           ])),
         ),
         actions: [
@@ -394,7 +395,7 @@ class _SystemAdminFacilityDetailsScreenState
             centerTitle: true,
             title: 'Facility Details',
             onBack: () => Navigator.maybePop(context),
-            backTooltip: 'Back to facilities',
+            backTooltip: appStringsOf(context).t('Back to facilities'),
           ),
           body: _loading && overview == null
               ? const Padding(

@@ -479,7 +479,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 iconSize: 18,
               ),
               StitchIconButton(
-                tooltip: _savedOnly ? 'All facilities' : 'Saved bookmarks',
+                tooltip: _savedOnly
+                    ? s.t('All facilities')
+                    : s.t('Saved bookmarks'),
                 onPressed: () => setState(() => _savedOnly = !_savedOnly),
                 icon: _savedOnly ? Icons.bookmark : Icons.bookmark_outline,
                 onTeal: true,
@@ -487,7 +489,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 iconSize: 18,
               ),
               StitchIconButton(
-                tooltip: _showMap ? 'List view' : 'Map view',
+                tooltip: _showMap ? s.t('List view') : s.t('Map view'),
                 onPressed: () => setState(() => _showMap = !_showMap),
                 icon: _showMap
                     ? Icons.view_list_outlined
@@ -1499,8 +1501,8 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                   const SizedBox(width: Space.s12),
                   Expanded(child: Text(facility.name, style: t.titleLarge)),
                   const SizedBox(width: Space.s8),
-                  const StitchStatusBadge(
-                    label: 'Verified',
+                  StitchStatusBadge(
+                    label: appStringsOf(context).t('Verified'),
                     tone: StitchBadgeTone.info,
                   ),
                 ],

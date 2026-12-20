@@ -61,7 +61,7 @@ class HighContrastSettingsScreen extends StatelessWidget {
             centerTitle: true,
             title: 'High Contrast Mode',
             onBack: () => Navigator.of(context).maybePop(),
-            backTooltip: 'Back to Accessibility Settings',
+            backTooltip: appStringsOf(context).t('Back to Accessibility Settings'),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -245,20 +245,20 @@ class _ContrastPreview extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.s16),
-          const Wrap(
+          Wrap(
             spacing: Space.s8,
             runSpacing: Space.s8,
             children: [
               StitchStatusBadge(
-                label: 'Confirmed',
+                label: appStringsOf(context).t('Confirmed'),
                 tone: StitchBadgeTone.success,
               ),
               StitchStatusBadge(
-                label: 'Pending',
+                label: appStringsOf(context).t('Pending'),
                 tone: StitchBadgeTone.warning,
               ),
               StitchStatusBadge(
-                label: 'Cancelled',
+                label: appStringsOf(context).t('Cancelled'),
                 tone: StitchBadgeTone.error,
               ),
             ],

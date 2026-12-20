@@ -398,7 +398,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                           )
                           ? _selectedFacilityId
                           : widget.facilities!.first.facilityId,
-                      decoration: const InputDecoration(labelText: 'Facility'),
+                      decoration: InputDecoration(labelText: s.t('Facility')),
                       items: widget.facilities!
                           .map(
                             (f) => DropdownMenuItem(
@@ -489,14 +489,14 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                             for (final card in [
                               _metricCard(
                                 context,
-                                label: 'Total appointments',
+                                label: s.t('Total appointments'),
                                 value: '${summary.totalBookings}',
                                 icon: Icons.event_available_outlined,
                                 color: context.colors.brand,
                               ),
                               _metricCard(
                                 context,
-                                label: 'Approval rate',
+                                label: s.t('Approval rate'),
                                 value:
                                     '${summary.approvalRatePct.toStringAsFixed(1)}%',
                                 icon: Icons.task_alt_outlined,
@@ -504,7 +504,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                               ),
                               _metricCard(
                                 context,
-                                label: 'Check-in rate',
+                                label: s.t('Check-in rate'),
                                 value:
                                     '${summary.checkInRatePct.toStringAsFixed(1)}%',
                                 icon: Icons.how_to_reg_outlined,
@@ -512,7 +512,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
                               ),
                               _metricCard(
                                 context,
-                                label: 'No-show rate',
+                                label: s.t('No-show rate'),
                                 value:
                                     '${summary.noShowRatePct.toStringAsFixed(1)}%',
                                 icon: Icons.event_busy_outlined,

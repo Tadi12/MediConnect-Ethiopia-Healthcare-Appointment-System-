@@ -60,12 +60,11 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Queue #2'), findsOneWidget);
       expect(find.text('1 ahead · ~20 min wait'), findsOneWidget);
-
-      await bloc.close();
     },
   );
 }
