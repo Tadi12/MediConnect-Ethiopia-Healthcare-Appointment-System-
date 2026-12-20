@@ -101,16 +101,30 @@ class InMemoryQrRepository implements QrRepository {
 }
 
 describe('QR Verification & Check-In API', () => {
+  const eatTodayYmd = () =>
+    new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
   const facilityId = '11111111-1111-1111-1111-111111111111';
   const otherFacilityId = '99999999-9999-9999-9999-999999999999';
   const patientId = '22222222-2222-2222-2222-222222222222';
   const doctorId = '33333333-3333-3333-3333-333333333333';
 
+  const staffUserId = '44444444-4444-4444-4444-444444444444';
+  const otherStaffUserId = '66666666-6666-6666-6666-666666666666';
   const staffToken = signAccessToken({
-    sub: '44444444-4444-4444-4444-444444444444',
+    sub: staffUserId,
     role: 'CHECK_IN_STAFF',
     email: 'checkin@clinic.et',
   });
+  const otherStaffToken = signAccessToken({
+    sub: otherStaffUserId,
+    role: 'CHECK_IN_STAFF',
+    email: 'checkin@other-clinic.et',
+  });
+  const staffFacilityResolver = async (userId: string) => {
+    if (userId === staffUserId) return facilityId;
+    if (userId === otherStaffUserId) return otherFacilityId;
+    return null;
+  };
   const patientToken = signAccessToken({
     sub: patientId,
     role: 'PATIENT',
@@ -148,7 +162,7 @@ describe('QR Verification & Check-In API', () => {
       slotId: crypto.randomUUID(),
       referenceCode,
       idempotencyKey: crypto.randomUUID(),
-      appointmentDate: '2026-12-07',
+      appointmentDate: eatTodayYmd(),
       startTime: '09:00',
       endTime: '09:30',
       visitType: 'INITIAL',
@@ -172,7 +186,7 @@ describe('QR Verification & Check-In API', () => {
   it('verifies valid QR, executes check-in, and rejects replay scans', async () => {
     const repo = new InMemoryQrRepository();
     const { payload, hmac } = seedConfirmedAppointment(repo);
-    const app = createApp({ qrRepo: repo });
+    const app = createApp({ qrRepo: repo, staffFacilityResolver });
 
     // 1. Patient cannot verify QR (403)
     const forbidden = await request(app)
@@ -201,7 +215,7 @@ describe('QR Verification & Check-In API', () => {
       assert.equal(checkInForbidden.status, 403);
 
       const queueForbidden = await request(app)
-        .get(`/api/v1/check-ins/queue?facilityId=${facilityId}&date=2026-12-07`)
+        .get(`/api/v1/check-ins/queue?facilityId=${facilityId}&date=${eatTodayYmd()}`)
         .set('Authorization', `Bearer ${token}`);
       assert.equal(queueForbidden.status, 403);
     }
@@ -243,16 +257,23 @@ describe('QR Verification & Check-In API', () => {
 
     // 5. Daily queue includes checked-in appointment
     const queueRes = await request(app)
-      .get(`/api/v1/check-ins/queue?facilityId=${facilityId}&date=2026-12-07`)
+      .get(`/api/v1/check-ins/queue?facilityId=${facilityId}&date=${eatTodayYmd()}`)
       .set('Authorization', `Bearer ${staffToken}`);
     assert.equal(queueRes.status, 200);
     assert.equal(queueRes.body.items.length, 1);
+
+    // 6. Staff cannot query another facility's daily queue by spoofing facilityId
+    const crossQueueRes = await request(app)
+      .get(`/api/v1/check-ins/queue?facilityId=${otherFacilityId}&date=${eatTodayYmd()}`)
+      .set('Authorization', `Bearer ${staffToken}`);
+    assert.equal(crossQueueRes.status, 403);
+    assert.equal(crossQueueRes.body.code, 'WRONG_FACILITY');
   });
 
   it('rejects tampered HMAC, wrong facility, and expired QR codes with audit logs', async () => {
     const repo = new InMemoryQrRepository();
     const { payload, hmac } = seedConfirmedAppointment(repo);
-    const app = createApp({ qrRepo: repo });
+    const app = createApp({ qrRepo: repo, staffFacilityResolver });
 
     // Tampered HMAC
     const tamperedHmac = '0'.repeat(hmac.length);
@@ -263,11 +284,11 @@ describe('QR Verification & Check-In API', () => {
     assert.equal(tamperRes.status, 400);
     assert.equal(tamperRes.body.code, 'QR_INVALID_SIGNATURE');
 
-    // Wrong facility
+    // Wrong facility (authenticated receptionist assigned to another facility)
     const wrongFacRes = await request(app)
       .post('/api/v1/qr/verify')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .send({ ...payload, hmac, staffFacilityId: otherFacilityId });
+      .set('Authorization', `Bearer ${otherStaffToken}`)
+      .send({ ...payload, hmac });
     assert.equal(wrongFacRes.status, 403);
     assert.equal(wrongFacRes.body.code, 'QR_WRONG_FACILITY');
 
@@ -285,5 +306,32 @@ describe('QR Verification & Check-In API', () => {
     assert.equal(expRes.body.code, 'QR_EXPIRED');
 
     assert.equal(repo.audits.length, 3);
+  });
+
+  it('rejects QR verification and check-in when the appointment is not today', async () => {
+    const repo = new InMemoryQrRepository();
+    const { payload, hmac } = seedConfirmedAppointment(repo);
+    const appt = repo.appointments.get(payload.appointmentId)!;
+    appt.appointmentDate = '2020-01-01';
+    const app = createApp({ qrRepo: repo, staffFacilityResolver });
+
+    const verifyRes = await request(app)
+      .post('/api/v1/qr/verify')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ ...payload, hmac, staffFacilityId: facilityId });
+    assert.equal(verifyRes.status, 400);
+    assert.equal(verifyRes.body.code, 'APPOINTMENT_DATE_MISMATCH');
+    assert.ok(repo.audits.some((a) => a.action === 'QR_VERIFY_WRONG_DATE'));
+
+    const checkInRes = await request(app)
+      .post('/api/v1/check-ins')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        appointmentId: payload.appointmentId,
+        method: 'QR_SCAN',
+        staffFacilityId: facilityId,
+      });
+    assert.equal(checkInRes.status, 400);
+    assert.equal(checkInRes.body.code, 'APPOINTMENT_DATE_MISMATCH');
   });
 });

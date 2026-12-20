@@ -467,6 +467,11 @@ export async function seedDatabase(): Promise<void> {
       }
     }
 
+    // Enable consultation deposits for the seeded test facility so Chapa payments can be exercised.
+    await client.query(
+      `UPDATE healthcare_facilities SET deposit_required = TRUE WHERE name = 'Black Lion Specialized Hospital'`
+    );
+
     const facilityId = facilityIds.get('Black Lion Specialized Hospital')!;
 
     const deptRes = await client.query<{ department_id: string }>(

@@ -34,4 +34,11 @@ export const env = {
   cbeBirrBaseUrl: process.env.CBE_BIRR_BASE_URL || '',
   cbeBirrAppId: process.env.CBE_BIRR_APP_ID || '',
   cbeBirrSecret: process.env.CBE_BIRR_SECRET || '',
+  chapaSecretKey: process.env.CHAPA_SECRET_KEY || '',
+  chapaWebhookSecret: process.env.CHAPA_WEBHOOK_SECRET || '',
+  chapaBaseUrl: process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1',
+  chapaMode: (process.env.CHAPA_MODE || 'test').toLowerCase(),
+  chapaCallbackUrl: process.env.CHAPA_CALLBACK_URL || '',
+  chapaReturnUrl: process.env.CHAPA_RETURN_URL || '',
+  chapaWebhookUrl: process.env.CHAPA_WEBHOOK_URL || '',
 };

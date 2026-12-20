@@ -29,6 +29,14 @@ export interface QrRepository {
     appointment: AppointmentRecord;
     qr: QrVerificationRecord | null;
   } | null>;
+  findAppointmentByReference?(referenceCode: string): Promise<{
+    appointment: AppointmentRecord;
+    qr: QrVerificationRecord | null;
+  } | null>;
+  getPaymentEligibility?(appointmentId: string): Promise<{
+    depositRequired: boolean;
+    depositPaid: boolean;
+  }>;
   createQrRecord(input: {
     appointmentId: string;
     tokenHash: string;
@@ -83,6 +91,39 @@ export class PostgresQrRepository implements QrRepository {
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
       createdAt: new Date(String(row.created_at)),
+    };
+  }
+
+  async findAppointmentByReference(referenceCode: string) {
+    const apptRes = await this.pool.query(
+      `SELECT a.appointment_id FROM appointments a
+       WHERE UPPER(a.reference_code) = UPPER($1) LIMIT 1`,
+      [referenceCode.trim()]
+    );
+    if (!apptRes.rowCount) return null;
+    return this.findAppointmentWithQr(String(apptRes.rows[0].appointment_id));
+  }
+
+  async getPaymentEligibility(appointmentId: string) {
+    const res = await this.pool.query<{
+      deposit_required: boolean;
+      deposit_paid: boolean;
+    }>(
+      `SELECT f.deposit_required,
+              EXISTS (
+                SELECT 1 FROM payments p
+                WHERE p.appointment_id = a.appointment_id AND p.status = 'SUCCEEDED'
+              ) AS deposit_paid
+       FROM appointments a
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       WHERE a.appointment_id = $1
+       LIMIT 1`,
+      [appointmentId]
+    );
+    if (!res.rowCount) return { depositRequired: false, depositPaid: false };
+    return {
+      depositRequired: Boolean(res.rows[0].deposit_required),
+      depositPaid: Boolean(res.rows[0].deposit_paid),
     };
   }
 
@@ -180,6 +221,12 @@ export class PostgresQrRepository implements QrRepository {
       await client.query(
         `UPDATE appointments SET status = 'Checked-In', updated_at = NOW() WHERE appointment_id = $1`,
         [input.appointmentId]
+      );
+
+      await client.query(
+        `INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, reason)
+         VALUES ($1, 'Confirmed', 'Checked-In', $2, $3)`,
+        [input.appointmentId, input.staffId, `Check-in via ${input.method}`]
       );
 
       await client.query(

@@ -1,8 +1,14 @@
+import type { AppointmentRecord } from '../repositories/appointment.repository';
 import { CheckInMethod, QrRepository } from '../repositories/qr.repository';
 import { QrPayload, verifyQrSignature } from '../utils/qr';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 import { DoctorRepository } from '../repositories/doctor.repository';
+
+/** Current calendar date in Ethiopia (UTC+3), formatted as YYYY-MM-DD. */
+function eatTodayYmd(now: Date = new Date()): string {
+  return new Date(now.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+}
 
 export class QrService {
   constructor(
@@ -10,6 +16,160 @@ export class QrService {
     private readonly notificationService?: NotificationService,
     private readonly doctorRepo?: DoctorRepository
   ) {}
+
+  private async evaluateAndFormatEligibility(input: {
+    appointment: AppointmentRecord;
+    staffUserId: string;
+    staffFacilityId?: string;
+    requireActiveQr?: boolean;
+    qrStatus?: string | null;
+    method: 'QR_SCAN' | 'MANUAL_FALLBACK';
+  }) {
+    const { appointment, staffUserId, staffFacilityId } = input;
+
+    if (staffFacilityId && appointment.facilityId !== staffFacilityId) {
+      await this.repo.logSecurityAudit({
+        actorUserId: staffUserId,
+        action:
+          input.method === 'QR_SCAN'
+            ? 'QR_VERIFY_WRONG_FACILITY'
+            : 'REF_VERIFY_WRONG_FACILITY',
+        entityId: appointment.appointmentId,
+        metadata: { appointmentFacility: appointment.facilityId, staffFacility: staffFacilityId },
+      });
+      throw new AppError(
+        403,
+        'Appointment belongs to a different healthcare facility',
+        input.method === 'QR_SCAN' ? 'QR_WRONG_FACILITY' : 'WRONG_FACILITY'
+      );
+    }
+
+    const todayEat = eatTodayYmd();
+    if (appointment.appointmentDate !== todayEat) {
+      await this.repo.logSecurityAudit({
+        actorUserId: staffUserId,
+        action:
+          input.method === 'QR_SCAN'
+            ? 'QR_VERIFY_WRONG_DATE'
+            : 'REF_VERIFY_WRONG_DATE',
+        entityId: appointment.appointmentId,
+        metadata: {
+          appointmentDate: appointment.appointmentDate,
+          todayEat,
+          method: input.method,
+        },
+      });
+      throw new AppError(
+        400,
+        `Appointment is scheduled for ${appointment.appointmentDate}, not today (${todayEat})`,
+        'APPOINTMENT_DATE_MISMATCH'
+      );
+    }
+
+    if (appointment.status === 'Checked-In') {
+      await this.repo.logSecurityAudit({
+        actorUserId: staffUserId,
+        action: 'VERIFY_ALREADY_CHECKED_IN',
+        entityId: appointment.appointmentId,
+        metadata: { method: input.method },
+      });
+      throw new AppError(
+        400,
+        'Appointment has already been checked in',
+        'ALREADY_CHECKED_IN'
+      );
+    }
+
+    if (appointment.status !== 'Confirmed') {
+      await this.repo.logSecurityAudit({
+        actorUserId: staffUserId,
+        action: 'QR_VERIFY_INVALID_STATE',
+        entityId: appointment.appointmentId,
+        metadata: { status: appointment.status, method: input.method },
+      });
+      throw new AppError(
+        400,
+        `Appointment is ${appointment.status}, not Confirmed`,
+        'APPOINTMENT_NOT_CONFIRMED'
+      );
+    }
+
+    if (input.requireActiveQr && input.qrStatus && input.qrStatus !== 'ACTIVE') {
+      await this.repo.logSecurityAudit({
+        actorUserId: staffUserId,
+        action: 'QR_VERIFY_REPLAY_OR_REVOKED',
+        entityId: appointment.appointmentId,
+        metadata: { qrStatus: input.qrStatus },
+      });
+      throw new AppError(
+        400,
+        `QR token is already ${input.qrStatus}`,
+        'QR_NOT_ACTIVE'
+      );
+    }
+
+    const payment = this.repo.getPaymentEligibility
+      ? await this.repo.getPaymentEligibility(appointment.appointmentId)
+      : { depositRequired: false, depositPaid: false };
+
+    if (payment.depositRequired && !payment.depositPaid) {
+      throw new AppError(
+        400,
+        'Consultation prepayment is required before check-in',
+        'PAYMENT_REQUIRED'
+      );
+    }
+
+    return {
+      valid: true,
+      method: input.method,
+      payment: {
+        required: payment.depositRequired,
+        paid: payment.depositPaid,
+        status: payment.depositPaid
+          ? 'PAID'
+          : payment.depositRequired
+            ? 'UNPAID'
+            : 'NOT_REQUIRED',
+      },
+      appointment: {
+        appointmentId: appointment.appointmentId,
+        referenceCode: appointment.referenceCode,
+        patientId: appointment.patientId,
+        doctorId: appointment.doctorId,
+        facilityId: appointment.facilityId,
+        facilityName: appointment.facilityName,
+        patientName: appointment.patientName,
+        doctorName: appointment.doctorName,
+        departmentName: appointment.departmentName,
+        appointmentDate: appointment.appointmentDate,
+        startTime: appointment.startTime,
+        endTime: appointment.endTime,
+        status: appointment.status,
+      },
+    };
+  }
+
+  async verifyReference(input: {
+    referenceCode: string;
+    staffUserId: string;
+    staffFacilityId: string;
+  }) {
+    if (!this.repo.findAppointmentByReference) {
+      throw new AppError(501, 'Reference lookup is not configured', 'REFERENCE_LOOKUP_NOT_CONFIGURED');
+    }
+    const record = await this.repo.findAppointmentByReference(input.referenceCode);
+    if (!record) {
+      throw new AppError(404, 'No appointment found for this reference number', 'APPOINTMENT_NOT_FOUND');
+    }
+    return this.evaluateAndFormatEligibility({
+      appointment: record.appointment,
+      staffUserId: input.staffUserId,
+      staffFacilityId: input.staffFacilityId,
+      requireActiveQr: false,
+      method: 'MANUAL_FALLBACK',
+    });
+  }
 
   async verifyQr(input: {
     payload: QrPayload;
@@ -58,53 +218,14 @@ export class QrService {
       throw new AppError(404, 'Appointment not found', 'APPOINTMENT_NOT_FOUND');
     }
 
-    const { appointment, qr } = record;
-    if (appointment.status !== 'Confirmed') {
-      await this.repo.logSecurityAudit({
-        actorUserId: staffUserId,
-        action: 'QR_VERIFY_INVALID_STATE',
-        entityId: appointment.appointmentId,
-        metadata: { status: appointment.status },
-      });
-      throw new AppError(
-        400,
-        `Appointment is ${appointment.status}, not Confirmed`,
-        'APPOINTMENT_NOT_CONFIRMED'
-      );
-    }
-
-    if (qr && qr.status !== 'ACTIVE') {
-      await this.repo.logSecurityAudit({
-        actorUserId: staffUserId,
-        action: 'QR_VERIFY_REPLAY_OR_REVOKED',
-        entityId: appointment.appointmentId,
-        metadata: { qrStatus: qr.status },
-      });
-      throw new AppError(
-        400,
-        `QR token is already ${qr.status}`,
-        'QR_NOT_ACTIVE'
-      );
-    }
-
-    return {
-      valid: true,
-      appointment: {
-        appointmentId: appointment.appointmentId,
-        referenceCode: appointment.referenceCode,
-        patientId: appointment.patientId,
-        doctorId: appointment.doctorId,
-        facilityId: appointment.facilityId,
-        facilityName: appointment.facilityName,
-        patientName: appointment.patientName,
-        doctorName: appointment.doctorName,
-        departmentName: appointment.departmentName,
-        appointmentDate: appointment.appointmentDate,
-        startTime: appointment.startTime,
-        endTime: appointment.endTime,
-        status: appointment.status,
-      },
-    };
+    return this.evaluateAndFormatEligibility({
+      appointment: record.appointment,
+      staffUserId,
+      staffFacilityId,
+      requireActiveQr: true,
+      qrStatus: record.qr?.status ?? null,
+      method: 'QR_SCAN',
+    });
   }
 
   async checkIn(input: {
@@ -130,6 +251,15 @@ export class QrService {
       );
     }
 
+    const todayEat = eatTodayYmd();
+    if (appointment.appointmentDate !== todayEat) {
+      throw new AppError(
+        400,
+        `Appointment is scheduled for ${appointment.appointmentDate}, not today (${todayEat})`,
+        'APPOINTMENT_DATE_MISMATCH'
+      );
+    }
+
     if (appointment.status !== 'Confirmed') {
       throw new AppError(
         400,
@@ -140,6 +270,17 @@ export class QrService {
 
     if (input.method === 'QR_SCAN' && qr && qr.status !== 'ACTIVE') {
       throw new AppError(400, `QR token is ${qr.status}`, 'QR_NOT_ACTIVE');
+    }
+
+    const payment = this.repo.getPaymentEligibility
+      ? await this.repo.getPaymentEligibility(appointment.appointmentId)
+      : { depositRequired: false, depositPaid: false };
+    if (payment.depositRequired && !payment.depositPaid) {
+      throw new AppError(
+        400,
+        'Consultation prepayment is required before check-in',
+        'PAYMENT_REQUIRED'
+      );
     }
 
     const result = await this.repo.executeCheckInTx({

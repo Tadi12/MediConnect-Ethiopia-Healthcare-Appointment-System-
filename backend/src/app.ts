@@ -24,6 +24,10 @@ import {
 import { FacilityRepository, PostgresFacilityRepository } from './repositories/facility.repository';
 import { PostgresQrRepository, QrRepository } from './repositories/qr.repository';
 import {
+  createStaffFacilityResolver,
+  StaffFacilityResolver,
+} from './repositories/staffFacility.repository';
+import {
   PostgresWaitlistRepository,
   WaitlistRepository,
 } from './repositories/waitlist.repository';
@@ -31,6 +35,7 @@ import { createAppointmentRouter } from './routes/appointment.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createDependentRouter } from './routes/dependent.routes';
 import { createDoctorRouter } from './routes/doctor.routes';
+import { createDoctorAppointmentsRouter } from './routes/doctorAppointments.routes';
 import {
   createAdminFacilityApplicationRouter,
   createFacilityApplicationRouter,
@@ -40,6 +45,7 @@ import {
   createFacilityRouter,
 } from './routes/facility.routes';
 import { createCheckInRouter, createQrRouter } from './routes/qr.routes';
+import { createReceptionRouter } from './routes/reception.routes';
 import { createNotificationRouter } from './routes/notification.routes';
 import { createPaymentRouter } from './routes/payment.routes';
 import { createReportRouter } from './routes/report.routes';
@@ -135,6 +141,7 @@ export interface AppDependencies {
   dependentRepo?: DependentRepository;
   appointmentRepo?: AppointmentRepository;
   qrRepo?: QrRepository;
+  staffFacilityResolver?: StaffFacilityResolver;
   waitlistRepo?: WaitlistRepository;
   waitlistOfferTtlMinutes?: number;
   notificationRepo?: NotificationRepository;
@@ -178,6 +185,8 @@ export function createApp(deps?: AppDependencies) {
   const authRepo = deps?.authRepo ?? new PostgresAuthRepository(pool);
   const otpProvider = deps?.otpProvider ?? createOtpProvider();
   const authService = new AuthService(authRepo, otpProvider);
+  const resolveStaffFacility: StaffFacilityResolver =
+    deps?.staffFacilityResolver ?? createStaffFacilityResolver(pool);
 
   app.use(
     '/api/v1/auth',
@@ -257,24 +266,39 @@ export function createApp(deps?: AppDependencies) {
     deps?.waitlistOfferTtlMinutes,
     dependentRepo
   );
-  app.use('/api/v1/appointments', createAppointmentRouter(appointmentService));
+  const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
+  const qrService = new QrService(qrRepo, notificationService, doctorRepo);
+
+  app.use(
+    '/api/v1/appointments',
+    createAppointmentRouter(appointmentService, resolveStaffFacility)
+  );
+  app.use('/api/v1/doctor', createDoctorAppointmentsRouter(appointmentService));
+  app.use(
+    '/api/v1/reception',
+    createReceptionRouter(appointmentService, resolveStaffFacility, qrService)
+  );
   app.use('/api/v1/waitlist', createWaitlistRouter(appointmentService));
   if (dependentRepo) {
     app.use('/api/v1/dependents', createDependentRouter(dependentRepo));
   }
   app.use('/api/v1', createPaymentRouter(paymentService));
+  // Also expose the payment routes under /api for providers that call
+  // /api/payments/chapa/callback and /api/payments/chapa/webhook directly.
+  app.use('/api', createPaymentRouter(paymentService));
 
-  const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
-  const qrService = new QrService(qrRepo, notificationService, doctorRepo);
-  app.use('/api/v1/qr', createQrRouter(qrService));
-  app.use('/api/v1/check-ins', createCheckInRouter(qrService));
+  app.use('/api/v1/qr', createQrRouter(qrService, resolveStaffFacility));
+  app.use('/api/v1/check-ins', createCheckInRouter(qrService, resolveStaffFacility));
 
   const syncService = new SyncService(appointmentService);
   app.use('/api/v1/sync', createSyncRouter(syncService));
 
   const reportRepo = deps?.reportRepo ?? new PostgresReportRepository(pool);
   const reportService = new ReportService(reportRepo);
-  app.use('/api/v1/reports', createReportRouter(reportService));
+  app.use(
+    '/api/v1/reports',
+    createReportRouter(reportService, resolveStaffFacility)
+  );
 
   // Centralized error handler
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {

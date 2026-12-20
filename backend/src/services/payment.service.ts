@@ -4,8 +4,15 @@ import { AppointmentRepository } from '../repositories/appointment.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 
-export type PaymentProvider = 'TELEBIRR' | 'CBE_BIRR' | 'MOCK';
-export type PaymentStatus = 'CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED';
+export type PaymentProvider = 'TELEBIRR' | 'CBE_BIRR' | 'CHAPA' | 'MOCK';
+export type PaymentStatus =
+  | 'CREATED'
+  | 'PENDING'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'REFUNDED';
 
 export interface PaymentRecord {
   paymentId: string;
@@ -14,10 +21,18 @@ export interface PaymentRecord {
   facilityId: string;
   provider: PaymentProvider;
   amountEtb: number;
+  currency?: string;
+  environment?: string;
+  patientEmail?: string | null;
+  txRef?: string | null;
+  chapaRef?: string | null;
   status: PaymentStatus;
   providerRef: string | null;
   checkoutUrl: string | null;
   paidAt: Date | null;
+  verifiedAt?: Date | null;
+  paymentMethod?: string | null;
+  appointmentReference?: string | null;
   rawCallback?: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -39,6 +54,10 @@ export interface PaymentRepository {
     facilityId: string;
     provider: PaymentProvider;
     amountEtb: number;
+    currency?: string;
+    environment?: string;
+    patientEmail?: string | null;
+    txRef?: string | null;
   }): Promise<PaymentRecord>;
   updatePayment(
     paymentId: string,
@@ -46,10 +65,20 @@ export interface PaymentRepository {
       status?: PaymentStatus;
       providerRef?: string | null;
       checkoutUrl?: string | null;
+      chapaRef?: string | null;
       paidAt?: Date | null;
+      verifiedAt?: Date | null;
+      paymentMethod?: string | null;
       rawCallback?: unknown;
     }
   ): Promise<PaymentRecord | null>;
+  findById?(paymentId: string): Promise<PaymentRecord | null>;
+  findByTxRef?(txRef: string): Promise<PaymentRecord | null>;
+  recordEvent?(input: {
+    paymentId: string;
+    eventType: string;
+    payload: unknown;
+  }): Promise<void>;
   findLatestByAppointment(appointmentId: string): Promise<PaymentRecord | null>;
   findByProviderRef(
     provider: PaymentProvider,
@@ -69,10 +98,17 @@ export class PostgresPaymentRepository implements PaymentRepository {
       facilityId: String(row.facility_id),
       provider: row.provider as PaymentProvider,
       amountEtb: Number(row.amount_etb),
+      currency: row.currency ? String(row.currency) : 'ETB',
+      environment: row.environment ? String(row.environment) : 'test',
+      patientEmail: row.patient_email ? String(row.patient_email) : null,
+      txRef: row.tx_ref ? String(row.tx_ref) : null,
+      chapaRef: row.chapa_ref ? String(row.chapa_ref) : null,
       status: row.status as PaymentStatus,
       providerRef: row.provider_ref ? String(row.provider_ref) : null,
       checkoutUrl: row.checkout_url ? String(row.checkout_url) : null,
       paidAt: row.paid_at ? new Date(String(row.paid_at)) : null,
+      verifiedAt: row.verified_at ? new Date(String(row.verified_at)) : null,
+      paymentMethod: row.payment_method ? String(row.payment_method) : null,
       rawCallback: row.raw_callback ?? undefined,
       createdAt: new Date(String(row.created_at)),
       updatedAt: new Date(String(row.updated_at)),
@@ -105,10 +141,17 @@ export class PostgresPaymentRepository implements PaymentRepository {
     facilityId: string;
     provider: PaymentProvider;
     amountEtb: number;
+    currency?: string;
+    environment?: string;
+    patientEmail?: string | null;
+    txRef?: string | null;
   }): Promise<PaymentRecord> {
     const res = await this.pool.query(
-      `INSERT INTO payments (appointment_id, user_id, facility_id, provider, amount_etb)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO payments (
+         appointment_id, user_id, facility_id, provider, amount_etb,
+         currency, environment, patient_email, tx_ref
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         input.appointmentId,
@@ -116,6 +159,10 @@ export class PostgresPaymentRepository implements PaymentRepository {
         input.facilityId,
         input.provider,
         input.amountEtb,
+        input.currency ?? 'ETB',
+        input.environment ?? 'test',
+        input.patientEmail ?? null,
+        input.txRef ?? null,
       ]
     );
     return this.mapPayment(res.rows[0]);
@@ -127,7 +174,10 @@ export class PostgresPaymentRepository implements PaymentRepository {
       status?: PaymentStatus;
       providerRef?: string | null;
       checkoutUrl?: string | null;
+      chapaRef?: string | null;
       paidAt?: Date | null;
+      verifiedAt?: Date | null;
+      paymentMethod?: string | null;
       rawCallback?: unknown;
     }
   ): Promise<PaymentRecord | null> {
@@ -138,6 +188,9 @@ export class PostgresPaymentRepository implements PaymentRepository {
            checkout_url = CASE WHEN $7::boolean THEN $4::text ELSE checkout_url END,
            paid_at = CASE WHEN $8::boolean THEN $5::timestamptz ELSE paid_at END,
            raw_callback = CASE WHEN $9::boolean THEN $10::jsonb ELSE raw_callback END,
+           chapa_ref = CASE WHEN $11::boolean THEN $12::text ELSE chapa_ref END,
+           verified_at = CASE WHEN $13::boolean THEN $14::timestamptz ELSE verified_at END,
+           payment_method = CASE WHEN $15::boolean THEN $16::text ELSE payment_method END,
            updated_at = NOW()
        WHERE payment_id = $1
        RETURNING *`,
@@ -152,9 +205,43 @@ export class PostgresPaymentRepository implements PaymentRepository {
         patch.paidAt !== undefined,
         patch.rawCallback !== undefined,
         patch.rawCallback !== undefined ? JSON.stringify(patch.rawCallback) : null,
+        patch.chapaRef !== undefined,
+        patch.chapaRef ?? null,
+        patch.verifiedAt !== undefined,
+        patch.verifiedAt ?? null,
+        patch.paymentMethod !== undefined,
+        patch.paymentMethod ?? null,
       ]
     );
     return res.rowCount ? this.mapPayment(res.rows[0]) : null;
+  }
+
+  async findById(paymentId: string): Promise<PaymentRecord | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM payments WHERE payment_id = $1 LIMIT 1`,
+      [paymentId]
+    );
+    return res.rowCount ? this.mapPayment(res.rows[0]) : null;
+  }
+
+  async findByTxRef(txRef: string): Promise<PaymentRecord | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM payments WHERE tx_ref = $1 OR provider_ref = $1 LIMIT 1`,
+      [txRef]
+    );
+    return res.rowCount ? this.mapPayment(res.rows[0]) : null;
+  }
+
+  async recordEvent(input: {
+    paymentId: string;
+    eventType: string;
+    payload: unknown;
+  }): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO payment_events (payment_id, event_type, payload)
+       VALUES ($1, $2, $3::jsonb)`,
+      [input.paymentId, input.eventType, JSON.stringify(input.payload ?? {})]
+    );
   }
 
   async findLatestByAppointment(
@@ -195,11 +282,28 @@ export interface CreateOrderInput {
   paymentId: string;
   appointmentId: string;
   amountEtb: number;
+  txRef?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  title?: string;
+  description?: string;
 }
 
 export interface CreateOrderResult {
   providerRef: string;
   checkoutUrl: string;
+}
+
+export interface VerifiedTransaction {
+  txRef: string;
+  chapaRef?: string | null;
+  amount: number;
+  currency: string;
+  status: 'SUCCEEDED' | 'FAILED' | 'PENDING' | 'CANCELLED';
+  environment: string;
+  paymentMethod?: string | null;
+  raw: unknown;
 }
 
 export interface VerifiedCallback {
@@ -218,6 +322,7 @@ export interface PaymentGateway {
     rawBody?: string;
     body: unknown;
   }): Promise<VerifiedCallback>;
+  verifyTransaction?(txRef: string): Promise<VerifiedTransaction>;
 }
 
 export function signPayload(rawBody: string, secret: string): string {
@@ -387,6 +492,177 @@ function timingSafeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function appendQueryParam(url: string, key: string, value: string): string {
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+}
+
+export class ChapaTestPaymentProvider implements PaymentGateway {
+  public readonly provider: PaymentProvider = 'CHAPA';
+
+  constructor(
+    private readonly config: {
+      secretKey: string;
+      webhookSecret?: string;
+      baseUrl: string;
+      mode: string;
+      callbackUrl?: string;
+      returnUrl?: string;
+    },
+    private readonly fetchFn: FetchFn = globalThis.fetch as unknown as FetchFn
+  ) {
+    if (this.config.mode !== 'test') {
+      throw new AppError(
+        500,
+        'Chapa live mode is disabled; CHAPA_MODE must be set to test',
+        'CHAPA_LIVE_MODE_FORBIDDEN'
+      );
+    }
+    if (
+      this.config.secretKey.startsWith('CHASECK-') &&
+      !this.config.secretKey.startsWith('CHASECK_TEST-')
+    ) {
+      throw new AppError(
+        500,
+        'Refusing to initialize Chapa with a non-test secret key',
+        'CHAPA_LIVE_KEY_FORBIDDEN'
+      );
+    }
+  }
+
+  async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
+    const txRef = input.txRef ?? `mc-test-${input.paymentId}`;
+    const returnUrl = this.config.returnUrl
+      ? appendQueryParam(this.config.returnUrl, 'tx_ref', txRef)
+      : undefined;
+    const baseUrl = this.config.baseUrl.replace(/\/$/, '');
+    let response: Awaited<ReturnType<FetchFn>>;
+    try {
+      response = await this.fetchFn(`${baseUrl}/transaction/initialize`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${this.config.secretKey}`,
+        },
+        body: JSON.stringify({
+          amount: input.amountEtb.toFixed(2),
+          currency: 'ETB',
+          email: input.email ?? 'patient@mediconnect.et',
+          first_name: input.firstName ?? 'Patient',
+          last_name: input.lastName ?? 'MediConnect',
+          tx_ref: txRef,
+          callback_url: this.config.callbackUrl || undefined,
+          return_url: returnUrl,
+          customization: {
+            title: input.title ?? 'MediConnect',
+            description:
+              input.description ?? `Appointment consultation fee (${txRef})`,
+          },
+        }),
+      });
+    } catch {
+      throw new AppError(502, 'Chapa gateway is unreachable', 'PAYMENT_GATEWAY_ERROR');
+    }
+    const data = asRecord(await response.json().catch(() => ({})));
+    const inner = asRecord(data.data);
+    const checkoutUrl = firstString(inner, ['checkout_url']);
+    if (!response.ok || data.status !== 'success' || !checkoutUrl) {
+      throw new AppError(
+        502,
+        'Chapa rejected the payment initialization request',
+        'PAYMENT_GATEWAY_ERROR'
+      );
+    }
+    return { providerRef: txRef, checkoutUrl };
+  }
+
+  async verifyTransaction(txRef: string): Promise<VerifiedTransaction> {
+    const baseUrl = this.config.baseUrl.replace(/\/$/, '');
+    let response: Awaited<ReturnType<FetchFn>>;
+    try {
+      response = await this.fetchFn(
+        `${baseUrl}/transaction/verify/${encodeURIComponent(txRef)}`,
+        {
+          method: 'GET',
+          headers: {
+            authorization: `Bearer ${this.config.secretKey}`,
+          },
+        }
+      );
+    } catch {
+      throw new AppError(502, 'Chapa verification is unreachable', 'PAYMENT_GATEWAY_ERROR');
+    }
+    const body = asRecord(await response.json().catch(() => ({})));
+    if (!response.ok) {
+      throw new AppError(502, 'Chapa verification failed', 'PAYMENT_VERIFY_FAILED');
+    }
+    const data = asRecord(body.data);
+    const rawStatus = (firstString(data, ['status']) ?? '').toLowerCase();
+    const mappedStatus: VerifiedTransaction['status'] =
+      rawStatus === 'success'
+        ? 'SUCCEEDED'
+        : rawStatus === 'cancelled' || rawStatus === 'canceled'
+          ? 'CANCELLED'
+          : rawStatus === 'pending'
+            ? 'PENDING'
+            : 'FAILED';
+    const rawMode = (firstString(data, ['mode']) ?? 'test').toLowerCase();
+    return {
+      txRef: firstString(data, ['tx_ref']) ?? txRef,
+      chapaRef: firstString(data, ['reference']),
+      amount: Number(data.amount ?? 0),
+      currency: (firstString(data, ['currency']) ?? '').toUpperCase(),
+      status: mappedStatus,
+      environment: rawMode,
+      paymentMethod: firstString(data, ['payment_method', 'paymentMethod']),
+      raw: body,
+    };
+  }
+
+  async verifyCallback(input: {
+    headers: CallbackHeaders;
+    rawBody?: string;
+    body: unknown;
+  }): Promise<VerifiedCallback> {
+    const secret = this.config.webhookSecret;
+    if (!secret) {
+      throw new AppError(
+        500,
+        'Chapa webhook secret is not configured',
+        'WEBHOOK_SECRET_MISSING'
+      );
+    }
+    const rawBody = input.rawBody ?? JSON.stringify(input.body ?? {});
+    const xHeader = input.headers['x-chapa-signature'];
+    const xSignature = Array.isArray(xHeader) ? xHeader[0] : xHeader;
+    const legacyHeader = input.headers['chapa-signature'];
+    const legacySignature = Array.isArray(legacyHeader)
+      ? legacyHeader[0]
+      : legacyHeader;
+    const payloadSignature = signPayload(rawBody, secret);
+    const secretSignature = signPayload(secret, secret);
+    const validX =
+      !!xSignature && timingSafeEqualHex(xSignature, payloadSignature);
+    const validLegacy =
+      !!legacySignature &&
+      (timingSafeEqualHex(legacySignature, payloadSignature) ||
+        timingSafeEqualHex(legacySignature, secretSignature));
+    if (!validX && !validLegacy) {
+      throw new AppError(401, 'Invalid Chapa webhook signature', 'INVALID_SIGNATURE');
+    }
+    const body = asRecord(input.body);
+    const providerRef = firstString(body, ['tx_ref', 'trx_ref', 'providerRef', 'reference']);
+    if (!providerRef) {
+      throw new AppError(400, 'Chapa webhook is missing tx_ref', 'INVALID_CALLBACK');
+    }
+    return {
+      providerRef,
+      succeeded: callbackSucceeded(body),
+      raw: input.body,
+    };
+  }
+}
+
 export interface PaymentGatewayEnv {
   telebirrBaseUrl: string;
   telebirrAppId: string;
@@ -394,6 +670,12 @@ export interface PaymentGatewayEnv {
   cbeBirrBaseUrl: string;
   cbeBirrAppId: string;
   cbeBirrSecret: string;
+  chapaSecretKey?: string;
+  chapaWebhookSecret?: string;
+  chapaBaseUrl?: string;
+  chapaMode?: string;
+  chapaCallbackUrl?: string;
+  chapaReturnUrl?: string;
 }
 
 export function createPaymentGateways(
@@ -424,9 +706,23 @@ export function createPaymentGateways(
           fetchFn
         )
       : new MockPaymentProvider('MOCK');
+  const chapa = gatewayEnv.chapaSecretKey
+    ? new ChapaTestPaymentProvider(
+        {
+          secretKey: gatewayEnv.chapaSecretKey,
+          webhookSecret: gatewayEnv.chapaWebhookSecret,
+          baseUrl: gatewayEnv.chapaBaseUrl || 'https://api.chapa.co/v1',
+          mode: (gatewayEnv.chapaMode || 'test').toLowerCase(),
+          callbackUrl: gatewayEnv.chapaCallbackUrl,
+          returnUrl: gatewayEnv.chapaReturnUrl,
+        },
+        fetchFn
+      )
+    : new MockPaymentProvider('CHAPA');
   return {
     TELEBIRR: telebirr,
     CBE_BIRR: cbeBirr,
+    CHAPA: chapa,
     MOCK: new MockPaymentProvider('MOCK'),
   };
 }
@@ -463,15 +759,16 @@ export class PaymentService {
     appointmentId: string;
     actorUserId: string;
     provider: PaymentProvider;
+    email?: string;
   }): Promise<PaymentRecord> {
     const appointment = await this.assertOwnsAppointment(
       input.appointmentId,
       input.actorUserId
     );
-    if (appointment.status !== 'Pending') {
+    if (appointment.status !== 'Pending' && appointment.status !== 'Approved') {
       throw new AppError(
         409,
-        'A consultation deposit can only be paid for a pending appointment',
+        'A consultation deposit can only be paid for a pending or approved appointment',
         'INVALID_STATE_TRANSITION'
       );
     }
@@ -491,30 +788,251 @@ export class PaymentService {
     }
 
     const gateway = this.gateways[input.provider];
+    const existing = await this.paymentRepo.findLatestByAppointment(
+      input.appointmentId
+    );
+    if (
+      existing &&
+      existing.provider === gateway.provider &&
+      (existing.status === 'PENDING' || existing.status === 'CREATED') &&
+      existing.checkoutUrl &&
+      existing.txRef
+    ) {
+      await this.paymentRepo
+        .recordEvent?.({
+          paymentId: existing.paymentId,
+          eventType: 'INITIALIZE_REUSED',
+          payload: { provider: gateway.provider, txRef: existing.txRef },
+        })
+        .catch(() => undefined);
+      return existing;
+    }
+
+    const txRef = `mc-test-${crypto.randomUUID()}`;
     const created = await this.paymentRepo.createPayment({
       appointmentId: input.appointmentId,
       userId: input.actorUserId,
       facilityId: appointment.facilityId,
       provider: gateway.provider,
       amountEtb: requirement.amountEtb,
+      currency: 'ETB',
+      environment: 'test',
+      patientEmail: input.email ?? null,
+      txRef,
     });
     try {
       const order = await gateway.createOrder({
         paymentId: created.paymentId,
         appointmentId: input.appointmentId,
         amountEtb: requirement.amountEtb,
+        txRef,
+        email: input.email,
       });
       const updated = await this.paymentRepo.updatePayment(created.paymentId, {
         status: 'PENDING',
         providerRef: order.providerRef,
         checkoutUrl: order.checkoutUrl,
       });
+      await this.paymentRepo.recordEvent?.({
+        paymentId: created.paymentId,
+        eventType: 'INITIALIZED',
+        payload: { provider: gateway.provider, txRef: order.providerRef, environment: 'test' },
+      });
       return updated ?? created;
     } catch (err) {
       await this.paymentRepo
         .updatePayment(created.paymentId, { status: 'FAILED' })
         .catch(() => undefined);
+      await this.paymentRepo.recordEvent?.({
+        paymentId: created.paymentId,
+        eventType: 'INITIALIZE_FAILED',
+        payload: { provider: gateway.provider, txRef },
+      }).catch(() => undefined);
       throw err;
+    }
+  }
+
+  private async applyGatewayVerification(
+    payment: PaymentRecord,
+    verified: VerifiedTransaction,
+    eventType: string
+  ): Promise<PaymentRecord> {
+    await this.paymentRepo.recordEvent?.({
+      paymentId: payment.paymentId,
+      eventType,
+      payload: verified.raw,
+    });
+    if (verified.environment && verified.environment !== 'test') {
+      throw new AppError(400, 'Payment environment mismatch', 'PAYMENT_ENVIRONMENT_MISMATCH');
+    }
+    if (verified.currency && verified.currency !== (payment.currency ?? 'ETB')) {
+      throw new AppError(400, 'Payment currency mismatch', 'PAYMENT_CURRENCY_MISMATCH');
+    }
+    if (Math.abs(verified.amount - payment.amountEtb) > 0.01) {
+      throw new AppError(400, 'Payment amount mismatch', 'PAYMENT_AMOUNT_MISMATCH');
+    }
+    // Idempotency: never downgrade a payment that is already successful.
+    if (payment.status === 'SUCCEEDED') {
+      return payment;
+    }
+
+    const patch: {
+      status: PaymentStatus;
+      chapaRef: string | null;
+      verifiedAt: Date;
+      paymentMethod: string;
+      rawCallback: unknown;
+      paidAt?: Date;
+    } = {
+      status: verified.status,
+      chapaRef: verified.chapaRef ?? null,
+      verifiedAt: new Date(),
+      paymentMethod: verified.paymentMethod ?? payment.provider.toLowerCase(),
+      rawCallback: verified.raw,
+    };
+    if (verified.status === 'SUCCEEDED') {
+      patch.paidAt = new Date();
+    }
+    const updated =
+      (await this.paymentRepo.updatePayment(payment.paymentId, patch)) ?? payment;
+
+    if (verified.status === 'SUCCEEDED') {
+      await this.confirmApprovedAppointment(updated);
+      await this.notifyPaymentReceived(updated);
+    } else if (verified.status === 'FAILED' || verified.status === 'CANCELLED') {
+      await this.notifyPaymentFailed(updated);
+    }
+    return updated;
+  }
+
+  private async withAppointmentReference(
+    payment: PaymentRecord
+  ): Promise<PaymentRecord> {
+    try {
+      const appointment = await this.appointmentRepo.findById(
+        payment.appointmentId
+      );
+      if (appointment) {
+        return { ...payment, appointmentReference: appointment.referenceCode };
+      }
+    } catch {
+      // Response enrichment is non-fatal.
+    }
+    return payment;
+  }
+
+  async verifyPayment(input: {
+    paymentId: string;
+    actorUserId: string;
+  }): Promise<PaymentRecord> {
+    if (!this.paymentRepo.findById) {
+      throw new AppError(501, 'Payment verification lookup is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
+    const payment = await this.paymentRepo.findById(input.paymentId);
+    if (!payment) {
+      throw new AppError(404, 'Payment not found', 'PAYMENT_NOT_FOUND');
+    }
+    if (payment.userId !== input.actorUserId) {
+      throw new AppError(403, 'You can only verify your own payments', 'FORBIDDEN_PAYMENT');
+    }
+    if (payment.status === 'SUCCEEDED') {
+      return this.withAppointmentReference(payment);
+    }
+
+    const gateway = this.gateways[payment.provider];
+    const txRef = payment.txRef ?? payment.providerRef;
+    if (!gateway.verifyTransaction || !txRef) {
+      return this.withAppointmentReference(payment);
+    }
+
+    const verified = await gateway.verifyTransaction(txRef);
+    const updated = await this.applyGatewayVerification(
+      payment,
+      verified,
+      'VERIFIED'
+    );
+    return this.withAppointmentReference(updated);
+  }
+
+  async verifyByTxRef(input: {
+    txRef: string;
+    actorUserId: string;
+  }): Promise<PaymentRecord> {
+    const txRef = input.txRef?.trim();
+    if (!txRef) {
+      throw new AppError(400, 'Transaction reference is required', 'TX_REF_REQUIRED');
+    }
+    if (!this.paymentRepo.findByTxRef) {
+      throw new AppError(501, 'Payment verification lookup is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
+    const payment = await this.paymentRepo.findByTxRef(txRef);
+    if (!payment) {
+      throw new AppError(404, 'Payment not found', 'PAYMENT_NOT_FOUND');
+    }
+    if (payment.userId !== input.actorUserId) {
+      throw new AppError(403, 'You can only verify your own payments', 'FORBIDDEN_PAYMENT');
+    }
+    const verified = await this.verifyPayment({
+      paymentId: payment.paymentId,
+      actorUserId: input.actorUserId,
+    });
+    return this.withAppointmentReference(verified);
+  }
+
+  async handleChapaCallback(input: { txRef: string }): Promise<PaymentRecord> {
+    const txRef = input.txRef?.trim();
+    if (!txRef) {
+      throw new AppError(400, 'Transaction reference is required', 'TX_REF_REQUIRED');
+    }
+    if (!this.paymentRepo.findByTxRef) {
+      throw new AppError(501, 'Payment verification lookup is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
+    const payment = await this.paymentRepo.findByTxRef(txRef);
+    if (!payment) {
+      throw new AppError(404, 'Payment not found', 'PAYMENT_NOT_FOUND');
+    }
+    await this.paymentRepo.recordEvent?.({
+      paymentId: payment.paymentId,
+      eventType: 'CALLBACK_RECEIVED',
+      payload: { txRef },
+    });
+    // Duplicate callback requests are idempotent and never re-process a
+    // successful payment.
+    if (payment.status === 'SUCCEEDED') {
+      return this.withAppointmentReference(payment);
+    }
+    const gateway = this.gateways[payment.provider];
+    if (!gateway.verifyTransaction) {
+      throw new AppError(
+        400,
+        'Payment provider cannot verify transactions',
+        'VERIFY_NOT_SUPPORTED'
+      );
+    }
+    const verified = await gateway.verifyTransaction(
+      payment.txRef ?? payment.providerRef ?? txRef
+    );
+    const updated = await this.applyGatewayVerification(
+      payment,
+      verified,
+      'CALLBACK_VERIFIED'
+    );
+    return this.withAppointmentReference(updated);
+  }
+
+  private async confirmApprovedAppointment(payment: PaymentRecord) {
+    try {
+      const appointment = await this.appointmentRepo.findById(payment.appointmentId);
+      if (appointment && appointment.status === 'Approved') {
+        await this.appointmentRepo.updateStatus({
+          appointmentId: appointment.appointmentId,
+          status: 'Confirmed',
+          releaseSlot: false,
+          actorUserId: payment.userId,
+        });
+      }
+    } catch {
+      // Do not fail payment persistence if appointment status update races
     }
   }
 
@@ -530,16 +1048,35 @@ export class PaymentService {
       rawBody: input.rawBody,
       body: input.body,
     });
-    const payment = await this.paymentRepo.findByProviderRef(
-      gateway.provider,
-      verified.providerRef
-    );
+    const payment =
+      (await this.paymentRepo.findByProviderRef(
+        gateway.provider,
+        verified.providerRef
+      )) ??
+      (await this.paymentRepo.findByTxRef?.(verified.providerRef));
     if (!payment) {
       throw new AppError(404, 'Payment not found', 'PAYMENT_NOT_FOUND');
     }
+    await this.paymentRepo.recordEvent?.({
+      paymentId: payment.paymentId,
+      eventType: 'WEBHOOK_RECEIVED',
+      payload: verified.raw,
+    });
     if (payment.status === 'SUCCEEDED') {
       return payment;
     }
+
+    // For gateways supporting server-side verification (Chapa), never trust
+    // webhook payload alone without verifying directly with the gateway.
+    if (gateway.verifyTransaction && payment.txRef) {
+      const checked = await gateway.verifyTransaction(payment.txRef);
+      return this.applyGatewayVerification(
+        payment,
+        checked,
+        'WEBHOOK_VERIFIED'
+      );
+    }
+
     const updated =
       (await this.paymentRepo.updatePayment(payment.paymentId, {
         status: verified.succeeded ? 'SUCCEEDED' : 'FAILED',
@@ -548,9 +1085,30 @@ export class PaymentService {
       })) ?? payment;
 
     if (verified.succeeded) {
+      await this.confirmApprovedAppointment(updated);
       await this.notifyPaymentReceived(updated);
+    } else {
+      await this.notifyPaymentFailed(updated);
     }
     return updated;
+  }
+
+  private async notifyPaymentFailed(payment: PaymentRecord) {
+    if (!this.notificationService) return;
+    try {
+      const appointment = await this.appointmentRepo.findById(payment.appointmentId);
+      const reference = appointment?.referenceCode ?? payment.appointmentId;
+      await this.notificationService.dispatch({
+        recipientUserId: payment.userId,
+        appointmentId: payment.appointmentId,
+        titleEn: 'Payment failed',
+        titleAm: 'ክፍያ አልተሳካም',
+        bodyEn: `Your payment of ${payment.amountEtb} ETB for appointment ${reference} was not completed.`,
+        bodyAm: `የቀጠሮ ${reference} ክፍያ ${payment.amountEtb} ብር አልተጠናቀቀም።`,
+      });
+    } catch {
+      // Non-fatal
+    }
   }
 
   private async notifyPaymentReceived(payment: PaymentRecord) {

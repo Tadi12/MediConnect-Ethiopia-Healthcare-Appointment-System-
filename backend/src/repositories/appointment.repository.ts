@@ -11,11 +11,16 @@ export type AppointmentStatus =
   | 'Rejected'
   | 'Cancelled'
   | 'Checked-In'
+  | 'In-Consultation'
   | 'Completed'
   | 'Missed'
   | 'Expired';
 
-export type RescheduleRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+export type RescheduleRequestStatus =
+  | 'Pending'
+  | 'Approved'
+  | 'Rejected'
+  | 'Cancelled';
 
 export interface RescheduleRequestRecord {
   requestId: string;
@@ -23,8 +28,12 @@ export interface RescheduleRequestRecord {
   oldSlotId: string;
   newSlotId: string;
   status: RescheduleRequestStatus;
+  reason?: string | null;
+  requestedBy?: string | null;
+  respondedBy?: string | null;
   requestedAt: Date;
   respondedAt: Date | null;
+  cancelledAt?: Date | null;
   rejectionReason: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -99,6 +108,16 @@ export interface AppointmentRecord {
   dependentName?: string | null;
   dependentRelationship?: string | null;
   checkedInAt?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  rejectedBy?: string | null;
+  rejectedAt?: string | null;
+  cancelledBy?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
+  consultationStartedAt?: string | null;
+  consultationCompletedAt?: string | null;
+  rescheduleRequestCount?: number;
   createdAt: Date;
 }
 
@@ -151,6 +170,16 @@ export interface AppointmentRepository {
   }): Promise<AppointmentRecord[]>;
   findDoctorUserIdByDoctorId?(doctorId: string): Promise<string | null>;
   findPatientUserIdByPatientId?(patientId: string): Promise<string | null>;
+  findFacilityReceptionistUserIds?(facilityId: string): Promise<string[]>;
+  listReceptionAppointments?(input: {
+    facilityId: string;
+    status?: AppointmentStatus;
+    date?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ items: AppointmentRecord[]; total: number }>;
+  nextReferenceCode?(): Promise<string>;
   listDoctorQueue?(input: {
     userId: string;
     status?: AppointmentStatus;
@@ -195,6 +224,7 @@ export interface AppointmentRepository {
     appointmentId: string;
     status: AppointmentStatus;
     rejectionReason?: string | null;
+    cancellationReason?: string | null;
     releaseSlot?: boolean;
     qrTokenHash?: string | null;
     consultationSummary?: string | null;
@@ -217,6 +247,7 @@ export interface AppointmentRepository {
     comment?: string;
   }): Promise<ReviewRecord>;
   getFacilityCancelWindowHours(facilityId: string): Promise<number>;
+  getFacilityRescheduleWindowHours?(facilityId: string): Promise<number>;
   getFacilityNoShowPolicy(facilityId: string): Promise<{
     threshold: number | null;
     windowHours: number | null;
@@ -231,9 +262,21 @@ export interface AppointmentRepository {
     appointmentId: string;
     oldSlotId: string;
     newSlotId: string;
+    reason?: string | null;
+    requestedBy?: string | null;
   }): Promise<RescheduleRequestRecord>;
   getRescheduleRequest(requestId: string): Promise<RescheduleRequestRecord | null>;
-  listPendingRescheduleRequestsForDoctor(doctorUserId: string): Promise<PendingRescheduleRequest[]>;
+  countSubmittedRescheduleRequests?(appointmentId: string): Promise<number>;
+  cancelRescheduleRequest?(
+    requestId: string,
+    appointmentId: string,
+    actorUserId: string
+  ): Promise<RescheduleRequestRecord>;
+  listRescheduleRequestsForFacility?(
+    facilityId: string,
+    status?: RescheduleRequestStatus
+  ): Promise<PendingRescheduleRequest[]>;
+  getFacilityDirectRescheduleEnabled?(facilityId: string): Promise<boolean>;
   approveRescheduleRequest(requestId: string, actorUserId: string): Promise<RescheduleRequestRecord>;
   rejectRescheduleRequest(requestId: string, actorUserId: string, rejectionReason: string | null): Promise<RescheduleRequestRecord>;
 }
@@ -287,6 +330,25 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       checkedInAt: row.checked_in_at
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
+      approvedBy: row.approved_by ? String(row.approved_by) : null,
+      approvedAt: row.approved_at ? new Date(String(row.approved_at)).toISOString() : null,
+      rejectedBy: row.rejected_by ? String(row.rejected_by) : null,
+      rejectedAt: row.rejected_at ? new Date(String(row.rejected_at)).toISOString() : null,
+      cancelledBy: row.cancelled_by ? String(row.cancelled_by) : null,
+      cancelledAt: row.cancelled_at ? new Date(String(row.cancelled_at)).toISOString() : null,
+      cancellationReason: row.cancellation_reason
+        ? String(row.cancellation_reason)
+        : null,
+      consultationStartedAt: row.consultation_started_at
+        ? new Date(String(row.consultation_started_at)).toISOString()
+        : null,
+      consultationCompletedAt: row.consultation_completed_at
+        ? new Date(String(row.consultation_completed_at)).toISOString()
+        : null,
+      rescheduleRequestCount:
+        row.reschedule_request_count == null
+          ? undefined
+          : Number(row.reschedule_request_count),
       createdAt: new Date(String(row.created_at)),
     };
   }
@@ -581,6 +643,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     appointmentId: string;
     status: AppointmentStatus;
     rejectionReason?: string | null;
+    cancellationReason?: string | null;
     releaseSlot?: boolean;
     qrTokenHash?: string | null;
     consultationSummary?: string | null;
@@ -590,13 +653,32 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      const prevRes = await client.query<{ status: AppointmentStatus }>(
+        `SELECT status FROM appointments WHERE appointment_id = $1 FOR UPDATE`,
+        [input.appointmentId]
+      );
+      if (!prevRes.rowCount) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const fromStatus = prevRes.rows[0].status;
+
       const res = await client.query(
         `UPDATE appointments
-         SET status = $2,
+         SET status = $2::appointment_status,
              rejection_reason = COALESCE($3, rejection_reason),
              qr_token_hash = CASE WHEN $4::text IS NOT NULL THEN $4 ELSE qr_token_hash END,
              consultation_summary = COALESCE($5, consultation_summary),
              follow_up_recommendation = COALESCE($6, follow_up_recommendation),
+             approved_by = CASE WHEN $2::text = 'Approved' THEN $7::uuid ELSE approved_by END,
+             approved_at = CASE WHEN $2::text = 'Approved' THEN NOW() ELSE approved_at END,
+             rejected_by = CASE WHEN $2::text = 'Rejected' THEN $7::uuid ELSE rejected_by END,
+             rejected_at = CASE WHEN $2::text = 'Rejected' THEN NOW() ELSE rejected_at END,
+             cancelled_by = CASE WHEN $2::text = 'Cancelled' THEN $7::uuid ELSE cancelled_by END,
+             cancelled_at = CASE WHEN $2::text = 'Cancelled' THEN NOW() ELSE cancelled_at END,
+             cancellation_reason = CASE WHEN $2::text = 'Cancelled' THEN COALESCE($8, cancellation_reason) ELSE cancellation_reason END,
+             consultation_started_at = CASE WHEN $2::text = 'In-Consultation' THEN NOW() ELSE consultation_started_at END,
+             consultation_completed_at = CASE WHEN $2::text = 'Completed' THEN NOW() ELSE consultation_completed_at END,
              updated_at = NOW()
          WHERE appointment_id = $1
          RETURNING *`,
@@ -607,6 +689,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           input.qrTokenHash ?? null,
           input.consultationSummary ?? null,
           input.followUpRecommendation ?? null,
+          input.actorUserId ?? null,
+          input.cancellationReason ?? null,
         ]
       );
       if (!res.rowCount) {
@@ -624,32 +708,53 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           `UPDATE qr_verification_records SET status = 'REVOKED' WHERE appointment_id = $1 AND status = 'ACTIVE'`,
           [appt.appointmentId]
         );
-      } else if (input.status === 'Confirmed') {
+      } else if (input.status === 'Approved' || input.status === 'Confirmed') {
         await client.query(
           `UPDATE appointment_slots SET status = 'BOOKED', version = version + 1 WHERE slot_id = $1`,
           [appt.slotId]
         );
-        const exp = Math.floor(Date.now() / 1000) + 48 * 3600;
-        const payload = {
-          appointmentId: appt.appointmentId,
-          referenceCode: appt.referenceCode,
-          patientId: appt.patientId,
-          facilityId: appt.facilityId,
-          exp,
-        };
-        const signed = signQrPayload(payload);
-        await client.query(
-          `UPDATE appointments SET qr_token_hash = $2 WHERE appointment_id = $1`,
-          [appt.appointmentId, signed.tokenHash]
+        const existingQr = await client.query(
+          `SELECT qr_id, token_hash, signature_hmac, expires_at
+           FROM qr_verification_records
+           WHERE appointment_id = $1 AND status = 'ACTIVE'
+           ORDER BY created_at DESC LIMIT 1`,
+          [appt.appointmentId]
         );
-        await client.query(
-          `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
-           VALUES ($1, $2, $3, $4)`,
-          [appt.appointmentId, signed.tokenHash, signed.hmac, new Date(exp * 1000)]
-        );
-        appt.qrTokenHash = signed.tokenHash;
-        appt.qrPayload = { ...payload, hmac: signed.hmac };
+        if (!existingQr.rowCount) {
+          const exp = Math.floor(Date.now() / 1000) + 48 * 3600;
+          const payload = {
+            appointmentId: appt.appointmentId,
+            referenceCode: appt.referenceCode,
+            patientId: appt.patientId,
+            facilityId: appt.facilityId,
+            exp,
+          };
+          const signed = signQrPayload(payload);
+          await client.query(
+            `UPDATE appointments SET qr_token_hash = $2 WHERE appointment_id = $1`,
+            [appt.appointmentId, signed.tokenHash]
+          );
+          await client.query(
+            `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [appt.appointmentId, signed.tokenHash, signed.hmac, new Date(exp * 1000)]
+          );
+          appt.qrTokenHash = signed.tokenHash;
+          appt.qrPayload = { ...payload, hmac: signed.hmac };
+        }
       }
+
+      await client.query(
+        `INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, reason)
+         VALUES ($1, $2::appointment_status, $3::appointment_status, $4, $5)`,
+        [
+          appt.appointmentId,
+          fromStatus,
+          input.status,
+          input.actorUserId ?? null,
+          input.cancellationReason ?? input.rejectionReason ?? null,
+        ]
+      );
 
       await client.query(
         `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
@@ -658,7 +763,11 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           input.actorUserId,
           `APPOINTMENT_${input.status.toUpperCase()}`,
           appt.appointmentId,
-          JSON.stringify({ status: input.status }),
+          JSON.stringify({
+            status: input.status,
+            ...(input.rejectionReason ? { rejectionReason: input.rejectionReason } : {}),
+            ...(input.cancellationReason ? { cancellationReason: input.cancellationReason } : {}),
+          }),
         ]
       );
 
@@ -751,15 +860,45 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     appointmentId: string;
     oldSlotId: string;
     newSlotId: string;
+    reason?: string | null;
+    requestedBy?: string | null;
   }): Promise<RescheduleRequestRecord> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      // Lock the parent appointment row so concurrent submissions cannot
+      // bypass the strict lifetime cap of 2 submitted requests.
+      const apptRes = await client.query<{ reschedule_request_count: number }>(
+        `SELECT reschedule_request_count FROM appointments WHERE appointment_id = $1 FOR UPDATE`,
+        [input.appointmentId]
+      );
+      if (!apptRes.rowCount) {
+        throw new Error('APPOINTMENT_NOT_FOUND');
+      }
+      const used = Number(apptRes.rows[0].reschedule_request_count ?? 0);
+      if (used >= 2) {
+        throw new Error('RESCHEDULE_LIMIT_REACHED');
+      }
+
       const res = await client.query(
-        `INSERT INTO reschedule_requests (appointment_id, old_slot_id, new_slot_id, status)
-         VALUES ($1, $2, $3, 'Pending')
+        `INSERT INTO reschedule_requests (
+           appointment_id, old_slot_id, new_slot_id, status, reason, requested_by
+         )
+         VALUES ($1, $2, $3, 'Pending', $4, $5)
          RETURNING *`,
-        [input.appointmentId, input.oldSlotId, input.newSlotId]
+        [
+          input.appointmentId,
+          input.oldSlotId,
+          input.newSlotId,
+          input.reason ?? null,
+          input.requestedBy ?? null,
+        ]
+      );
+      await client.query(
+        `UPDATE appointments
+         SET reschedule_request_count = reschedule_request_count + 1, updated_at = NOW()
+         WHERE appointment_id = $1`,
+        [input.appointmentId]
       );
       await client.query('COMMIT');
       return this.mapRescheduleRequest(res.rows[0]);
@@ -771,16 +910,61 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     }
   }
 
-  async getRescheduleRequest(requestId: string): Promise<RescheduleRequestRecord | null> {
-    const res = await this.pool.query(
-      `SELECT * FROM reschedule_requests WHERE request_id = $1`,
-      [requestId]
+  async countSubmittedRescheduleRequests(appointmentId: string): Promise<number> {
+    const res = await this.pool.query<{ reschedule_request_count: number }>(
+      `SELECT reschedule_request_count FROM appointments WHERE appointment_id = $1 LIMIT 1`,
+      [appointmentId]
     );
-    if (!res.rowCount) return null;
-    return this.mapRescheduleRequest(res.rows[0]);
+    return Number(res.rows[0]?.reschedule_request_count ?? 0);
   }
 
-  async listPendingRescheduleRequestsForDoctor(doctorUserId: string): Promise<PendingRescheduleRequest[]> {
+  async cancelRescheduleRequest(
+    requestId: string,
+    appointmentId: string,
+    actorUserId: string
+  ): Promise<RescheduleRequestRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existingRes = await client.query(
+        `SELECT * FROM reschedule_requests WHERE request_id = $1 AND appointment_id = $2 FOR UPDATE`,
+        [requestId, appointmentId]
+      );
+      if (!existingRes.rowCount) {
+        throw new Error('RESCHEDULE_REQUEST_NOT_FOUND');
+      }
+      if (existingRes.rows[0].status !== 'Pending') {
+        throw new Error('RESCHEDULE_REQUEST_ALREADY_RESPONDED');
+      }
+      // Note: Do NOT decrement appointments.reschedule_request_count.
+      // Submitted requests still count toward the 2-request lifetime cap.
+      const updatedRes = await client.query(
+        `UPDATE reschedule_requests
+         SET status = 'Cancelled', responded_by = $2, cancelled_at = NOW(), updated_at = NOW()
+         WHERE request_id = $1
+         RETURNING *`,
+        [requestId, actorUserId]
+      );
+      await client.query('COMMIT');
+      return this.mapRescheduleRequest(updatedRes.rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listRescheduleRequestsForFacility(
+    facilityId: string,
+    status?: RescheduleRequestStatus
+  ): Promise<PendingRescheduleRequest[]> {
+    const params: unknown[] = [facilityId];
+    let statusSql = '';
+    if (status) {
+      params.push(status);
+      statusSql = ` AND rr.status = $${params.length}::reschedule_request_status`;
+    }
     const res = await this.pool.query(
       `SELECT rr.request_id, rr.appointment_id, a.reference_code, a.patient_id,
               p.full_name AS patient_name, u.phone_e164 AS patient_phone,
@@ -794,12 +978,9 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
        JOIN users u ON u.user_id = p.user_id
        JOIN appointment_slots s_old ON s_old.slot_id = rr.old_slot_id
        JOIN appointment_slots s_new ON s_new.slot_id = rr.new_slot_id
-       WHERE rr.status = 'Pending'
-         AND a.doctor_id = (
-           SELECT doctor_id FROM doctors WHERE user_id = $1 LIMIT 1
-         )
-       ORDER BY rr.requested_at ASC`,
-      [doctorUserId]
+       WHERE a.facility_id = $1${statusSql}
+       ORDER BY rr.requested_at DESC`,
+      params
     );
     return res.rows.map((row) => ({
       requestId: String(row.request_id),
@@ -821,6 +1002,41 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     }));
   }
 
+  async getFacilityDirectRescheduleEnabled(facilityId: string): Promise<boolean> {
+    const res = await this.pool.query<{ direct_reschedule_enabled: boolean }>(
+      `SELECT direct_reschedule_enabled
+       FROM healthcare_facilities
+       WHERE facility_id = $1 LIMIT 1`,
+      [facilityId]
+    );
+    if (!res.rowCount) return true;
+    return Boolean(res.rows[0].direct_reschedule_enabled);
+  }
+
+  async getFacilityRescheduleWindowHours(facilityId: string): Promise<number> {
+    const res = await this.pool.query<{
+      reschedule_window_hours: number | null;
+      cancel_window_hours: number | null;
+    }>(
+      `SELECT reschedule_window_hours, cancel_window_hours
+       FROM healthcare_facilities
+       WHERE facility_id = $1 LIMIT 1`,
+      [facilityId]
+    );
+    if (!res.rowCount) return 2;
+    const row = res.rows[0];
+    return Number(row.reschedule_window_hours ?? row.cancel_window_hours ?? 2);
+  }
+
+  async getRescheduleRequest(requestId: string): Promise<RescheduleRequestRecord | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM reschedule_requests WHERE request_id = $1`,
+      [requestId]
+    );
+    if (!res.rowCount) return null;
+    return this.mapRescheduleRequest(res.rows[0]);
+  }
+
   async approveRescheduleRequest(requestId: string, actorUserId: string): Promise<RescheduleRequestRecord> {
     const client = await this.pool.connect();
     try {
@@ -840,10 +1056,10 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       const now = new Date();
       const updatedRes = await client.query(
         `UPDATE reschedule_requests
-         SET status = 'Approved', responded_at = $1, updated_at = $1
+         SET status = 'Approved', responded_at = $1, responded_by = $3, updated_at = $1
          WHERE request_id = $2
          RETURNING *`,
-        [now, requestId]
+        [now, requestId, actorUserId]
       );
       await client.query('COMMIT');
       return this.mapRescheduleRequest(updatedRes.rows[0]);
@@ -874,10 +1090,10 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       const now = new Date();
       const updatedRes = await client.query(
         `UPDATE reschedule_requests
-         SET status = 'Rejected', responded_at = $1, rejection_reason = $2, updated_at = $1
+         SET status = 'Rejected', responded_at = $1, responded_by = $4, rejection_reason = $2, updated_at = $1
          WHERE request_id = $3
          RETURNING *`,
-        [now, rejectionReason, requestId]
+        [now, rejectionReason, requestId, actorUserId]
       );
       await client.query('COMMIT');
       return this.mapRescheduleRequest(updatedRes.rows[0]);
@@ -1355,6 +1571,84 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       checkedInAt: row.checked_in_at
         ? new Date(String(row.checked_in_at)).toISOString()
         : null,
+    };
+  }
+
+  async findFacilityReceptionistUserIds(facilityId: string): Promise<string[]> {
+    const res = await this.pool.query<{ user_id: string }>(
+      `SELECT user_id FROM facility_staff
+       WHERE facility_id = $1 AND role = 'CHECK_IN_STAFF' AND is_active = TRUE`,
+      [facilityId]
+    );
+    return res.rows.map((r) => String(r.user_id));
+  }
+
+  async nextReferenceCode(): Promise<string> {
+    const year = new Date().getUTCFullYear();
+    const res = await this.pool.query<{ seq: string }>(
+      `SELECT nextval('appointment_reference_seq')::text AS seq`
+    );
+    const seq = String(res.rows[0]?.seq ?? '1').padStart(6, '0');
+    return `MC-${year}-${seq}`;
+  }
+
+  async listReceptionAppointments(input: {
+    facilityId: string;
+    status?: AppointmentStatus;
+    date?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ items: AppointmentRecord[]; total: number }> {
+    const params: unknown[] = [input.facilityId];
+    const where: string[] = ['a.facility_id = $1'];
+    if (input.status) {
+      params.push(input.status);
+      where.push(`a.status = $${params.length}::appointment_status`);
+    }
+    if (input.date) {
+      params.push(input.date);
+      where.push(`a.appointment_date = $${params.length}::date`);
+    }
+    if (input.q?.trim()) {
+      params.push(`%${input.q.trim()}%`);
+      where.push(
+        `(a.reference_code ILIKE $${params.length} OR p.full_name ILIKE $${params.length} OR d.full_name ILIKE $${params.length})`
+      );
+    }
+    const whereSql = where.join(' AND ');
+    const countRes = await this.pool.query<{ total: string }>(
+      `SELECT COUNT(*)::text AS total
+       FROM appointments a
+       JOIN patients p ON p.patient_id = a.patient_id
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       WHERE ${whereSql}`,
+      params
+    );
+    const page = input.page ?? 1;
+    const limit = input.limit ?? 20;
+    const offset = (page - 1) * limit;
+    params.push(limit, offset);
+    const res = await this.pool.query(
+      `SELECT a.*, d.full_name AS doctor_name, f.name AS facility_name,
+              p.full_name AS patient_name, p.gender AS patient_gender,
+              u.phone_e164 AS patient_phone, dep.name AS department_name,
+              cir.checked_in_at
+       FROM appointments a
+       JOIN doctors d ON d.doctor_id = a.doctor_id
+       JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+       JOIN patients p ON p.patient_id = a.patient_id
+       JOIN users u ON u.user_id = p.user_id
+       LEFT JOIN departments dep ON dep.department_id = d.department_id
+       LEFT JOIN check_in_records cir ON cir.appointment_id = a.appointment_id
+       WHERE ${whereSql}
+       ORDER BY a.appointment_date ASC, a.start_time ASC, a.created_at DESC
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params
+    );
+    return {
+      total: Number(countRes.rows[0]?.total ?? 0),
+      items: res.rows.map((r) => this.mapAppointment(r)),
     };
   }
 }

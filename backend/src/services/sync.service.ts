@@ -50,10 +50,14 @@ export class SyncService {
             appointment: res.appointment,
           });
         } else if (item.actionType === 'CANCEL_REQUEST') {
-          const updated = await this.appointmentService.cancelAppointment(
-            String(item.payload.appointmentId),
-            userId
-          );
+          const updated = await this.appointmentService.cancelAppointment({
+            appointmentId: String(item.payload.appointmentId),
+            actorUserId: userId,
+            actorRole: 'PATIENT',
+            reason: item.payload.reason
+              ? String(item.payload.reason)
+              : undefined,
+          });
           results.push({
             id: item.id,
             status: 'APPLIED',

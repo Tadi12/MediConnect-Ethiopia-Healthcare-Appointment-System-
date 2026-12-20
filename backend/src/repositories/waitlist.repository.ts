@@ -89,6 +89,7 @@ export interface WaitlistRepository {
   cancelConfirmedAndOfferNext(input: {
     appointmentId: string;
     actorUserId: string;
+    reason?: string | null;
     offerTtlMinutes?: number;
     now?: Date;
   }): Promise<CancelAndOfferResult>;
@@ -199,6 +200,13 @@ function mapAppointment(row: Record<string, unknown>): AppointmentRecord {
     departmentName: row.department_name ? String(row.department_name) : null,
     checkedInAt: row.checked_in_at
       ? new Date(String(row.checked_in_at)).toISOString()
+      : null,
+    cancelledBy: row.cancelled_by ? String(row.cancelled_by) : null,
+    cancelledAt: row.cancelled_at
+      ? new Date(String(row.cancelled_at)).toISOString()
+      : null,
+    cancellationReason: row.cancellation_reason
+      ? String(row.cancellation_reason)
       : null,
     createdAt: new Date(String(row.created_at)),
   };
@@ -460,6 +468,7 @@ export class PostgresWaitlistRepository implements WaitlistRepository {
   async cancelConfirmedAndOfferNext(input: {
     appointmentId: string;
     actorUserId: string;
+    reason?: string | null;
     offerTtlMinutes?: number;
     now?: Date;
   }): Promise<CancelAndOfferResult> {
@@ -481,15 +490,34 @@ export class PostgresWaitlistRepository implements WaitlistRepository {
 
       const updatedRes = await client.query(
         `UPDATE appointments
-         SET status = 'Cancelled', qr_token_hash = NULL, updated_at = NOW()
+         SET status = 'Cancelled', qr_token_hash = NULL,
+             cancelled_by = $2, cancelled_at = NOW(),
+             cancellation_reason = $3, updated_at = NOW()
          WHERE appointment_id = $1
          RETURNING *`,
-        [input.appointmentId]
+        [input.appointmentId, input.actorUserId, input.reason ?? null]
       );
       await client.query(
         `UPDATE qr_verification_records SET status = 'REVOKED'
          WHERE appointment_id = $1 AND status = 'ACTIVE'`,
         [input.appointmentId]
+      );
+      await client.query(
+        `INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, reason)
+         VALUES ($1, $2::appointment_status, 'Cancelled'::appointment_status, $3, $4)`,
+        [input.appointmentId, appt.status, input.actorUserId, input.reason ?? null]
+      );
+      await client.query(
+        `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
+         VALUES ($1, 'APPOINTMENT_CANCELLED', 'APPOINTMENT', $2, $3)`,
+        [
+          input.actorUserId,
+          input.appointmentId,
+          JSON.stringify({
+            status: 'Cancelled',
+            ...(input.reason ? { cancellationReason: input.reason } : {}),
+          }),
+        ]
       );
 
       const slotRes = await client.query(

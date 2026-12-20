@@ -32,6 +32,7 @@ import {
   PaymentRepository,
 } from '../src/services/payment.service';
 import { signAccessToken } from '../src/utils/crypto';
+import { signQrPayload } from '../src/utils/qr';
 
 interface InMemorySlot {
   slotId: string;
@@ -76,6 +77,10 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
 
   async findPatientUserIdByPatientId(patientId: string): Promise<string | null> {
     return patientId;
+  }
+
+  async findFacilityReceptionistUserIds(): Promise<string[]> {
+    return ['55555555-5555-4555-8555-555555555555'];
   }
 
   async getDoctorNotificationPreferences(userId: string): Promise<{
@@ -240,8 +245,10 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
     appointmentId: string;
     status: AppointmentStatus;
     rejectionReason?: string | null;
+    cancellationReason?: string | null;
     releaseSlot?: boolean;
     qrTokenHash?: string | null;
+    actorUserId?: string;
   }): Promise<AppointmentRecord | null> {
     const appt = this.appointments.find(
       (a) => a.appointmentId === input.appointmentId
@@ -251,13 +258,33 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
     if (input.rejectionReason !== undefined) {
       appt.rejectionReason = input.rejectionReason;
     }
+    if (input.status === 'Cancelled') {
+      appt.cancelledBy = input.actorUserId ?? null;
+      appt.cancelledAt = new Date().toISOString();
+      appt.cancellationReason = input.cancellationReason ?? null;
+    }
     if (input.qrTokenHash !== undefined) {
       appt.qrTokenHash = input.qrTokenHash;
     }
     const slot = this.slots.get(appt.slotId);
     if (slot) {
-      if (input.releaseSlot) slot.status = 'AVAILABLE';
-      else if (input.status === 'Confirmed') slot.status = 'BOOKED';
+      if (input.releaseSlot) {
+        slot.status = 'AVAILABLE';
+      } else if (input.status === 'Approved' || input.status === 'Confirmed') {
+        slot.status = 'BOOKED';
+        if (!appt.qrTokenHash) {
+          const payload = {
+            appointmentId: appt.appointmentId,
+            referenceCode: appt.referenceCode,
+            patientId: appt.patientId,
+            facilityId: appt.facilityId,
+            exp: Math.floor(Date.now() / 1000) + 3600,
+          };
+          const signed = signQrPayload(payload);
+          appt.qrTokenHash = signed.tokenHash;
+          appt.qrPayload = { ...payload, hmac: signed.hmac };
+        }
+      }
     }
     return appt;
   }
@@ -810,6 +837,14 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     role: 'DOCTOR',
     email: 'doctor@mediconnect.et',
   });
+  const receptionUserId = '55555555-5555-4555-8555-555555555555';
+  const receptionToken = signAccessToken({
+    sub: receptionUserId,
+    role: 'CHECK_IN_STAFF',
+    email: 'reception@mediconnect.et',
+  });
+  const staffFacilityResolver = async (userId: string) =>
+    userId === receptionUserId ? facilityId : null;
 
   it('prevents double booking under 20 simultaneous requests targeting the same slot', async () => {
     const repo = new InMemoryAppointmentRepository();
@@ -879,7 +914,10 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       status: 'AVAILABLE',
     });
 
-    const app = createApp({ appointmentRepo: repo });
+    const app = createApp({
+      appointmentRepo: repo,
+      staffFacilityResolver,
+    });
     const idempotencyKey = crypto.randomUUID();
 
     // 1. Initial booking (Manual -> Pending)
@@ -911,16 +949,15 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     assert.equal(retry.status, 200);
     assert.equal(retry.body.appointmentId, first.body.appointmentId);
 
-    // 3. Doctor approves -> Confirmed with QR token hash
+    // 3. Reception approves -> Approved with QR token hash
     const approveRes = await request(app)
-      .patch(`/api/v1/appointments/${first.body.appointmentId}/status`)
-      .set('Authorization', `Bearer ${doctorToken}`)
-      .send({ status: 'Confirmed' });
+      .patch(`/api/v1/reception/appointments/${first.body.appointmentId}/approve`)
+      .set('Authorization', `Bearer ${receptionToken}`);
     assert.equal(approveRes.status, 200);
-    assert.equal(approveRes.body.status, 'Confirmed');
+    assert.equal(approveRes.body.status, 'Approved');
     assert.ok(approveRes.body.qrTokenHash);
 
-    // 4. Patient requests reschedule to slotB; doctor approves -> slot swapped
+    // 4. Patient requests reschedule to slotB; reception approves -> slot swapped
     const requestRes = await request(app)
       .post(`/api/v1/appointments/${first.body.appointmentId}/reschedule-request`)
       .set('Authorization', `Bearer ${patientToken}`)
@@ -928,9 +965,21 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     assert.equal(requestRes.status, 201);
 
     const rescheduleRequestId = repo.rescheduleRequests[0].requestId;
-    const approveRescheduleRes = await request(app)
+
+    // Doctors cannot review reschedule requests (routes removed)
+    const doctorList = await request(app)
+      .get('/api/v1/appointments/reschedule-requests')
+      .set('Authorization', `Bearer ${doctorToken}`);
+    assert.equal(doctorList.status, 404);
+    const doctorDecide = await request(app)
       .patch(`/api/v1/appointments/reschedule-requests/${rescheduleRequestId}`)
       .set('Authorization', `Bearer ${doctorToken}`)
+      .send({ status: 'Approved' });
+    assert.equal(doctorDecide.status, 404);
+
+    const approveRescheduleRes = await request(app)
+      .patch(`/api/v1/reception/reschedule-requests/${rescheduleRequestId}`)
+      .set('Authorization', `Bearer ${receptionToken}`)
       .send({ status: 'Approved' });
     assert.equal(approveRescheduleRes.status, 200);
 
@@ -1097,7 +1146,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     });
   });
 
-  it('patient creates a pending reschedule request and the doctor is notified', async () => {
+  it('patient creates a pending reschedule request and reception is notified', async () => {
     const pushProvider = new MockPushProvider();
     const repo = new InMemoryAppointmentRepository();
     const slotA = '99999999-9999-9999-9999-999999999999';
@@ -1181,16 +1230,24 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     assert.equal(requestRes.body.newSlotId, slotB);
     assert.equal(repo.rescheduleRequests.length, 1);
 
-    const doctorNotifies = pushProvider.sent.filter(
-      (n) => n.userId === '44444444-4444-4444-4444-444444444444'
+    const receptionNotifies = pushProvider.sent.filter(
+      (n) => n.userId === receptionUserId
     );
     assert.ok(
-      doctorNotifies.some((n) => n.title === 'Reschedule request received'),
-      `Expected doctor reschedule-request notification, got: ${JSON.stringify(pushProvider.sent)}`
+      receptionNotifies.some((n) => n.title === 'Reschedule request received'),
+      `Expected reception reschedule-request notification, got: ${JSON.stringify(pushProvider.sent)}`
+    );
+
+    const patientNotifies = pushProvider.sent.filter(
+      (n) => n.userId === '33333333-3333-3333-3333-333333333333'
+    );
+    assert.ok(
+      patientNotifies.some((n) => n.title === 'Reschedule request submitted'),
+      `Expected patient submission notification, got: ${JSON.stringify(patientNotifies)}`
     );
   });
 
-  it('doctor approves a reschedule request and swaps the slot', async () => {
+  it('reception approves a reschedule request and swaps the slot', async () => {
     const pushProvider = new MockPushProvider();
     const repo = new InMemoryAppointmentRepository();
     const slotA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -1219,6 +1276,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
 
     const app = createApp({
       appointmentRepo: repo,
+      staffFacilityResolver,
       pushProvider,
       notificationRepo: {
         async create() {
@@ -1258,10 +1316,11 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     assert.equal(booked.status, 201);
     const appointmentId = booked.body.appointmentId;
 
-    await request(app)
-      .patch(`/api/v1/appointments/${appointmentId}/status`)
-      .set('Authorization', `Bearer ${doctorToken}`)
-      .send({ status: 'Confirmed' });
+    const approved = await request(app)
+      .patch(`/api/v1/reception/appointments/${appointmentId}/approve`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.status, 'Approved');
 
     const requestRes = await request(app)
       .post(`/api/v1/appointments/${appointmentId}/reschedule-request`)
@@ -1271,15 +1330,15 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     const requestId = requestRes.body.requestId;
 
     const approveRes = await request(app)
-      .patch(`/api/v1/appointments/reschedule-requests/${requestId}`)
-      .set('Authorization', `Bearer ${doctorToken}`)
+      .patch(`/api/v1/reception/reschedule-requests/${requestId}`)
+      .set('Authorization', `Bearer ${receptionToken}`)
       .send({ status: 'Approved' });
     assert.equal(approveRes.status, 200);
 
     const updatedAppt = repo.appointments.find((a) => a.appointmentId === appointmentId);
     assert.ok(updatedAppt);
     assert.equal(updatedAppt.slotId, slotB);
-    assert.equal(updatedAppt.status, 'Confirmed');
+    assert.equal(updatedAppt.status, 'Approved');
     assert.equal(repo.slots.get(slotA)?.status, 'AVAILABLE');
     assert.equal(repo.slots.get(slotB)?.status, 'BOOKED');
 
@@ -1295,7 +1354,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     );
   });
 
-  it('doctor rejects a reschedule request with a reason', async () => {
+  it('reception rejects a reschedule request with a reason', async () => {
     const pushProvider = new MockPushProvider();
     const repo = new InMemoryAppointmentRepository();
     const slotA = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -1324,6 +1383,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
 
     const app = createApp({
       appointmentRepo: repo,
+      staffFacilityResolver,
       pushProvider,
       notificationRepo: {
         async create() {
@@ -1376,8 +1436,8 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
     const requestId = repo.rescheduleRequests[0].requestId;
 
     const rejectRes = await request(app)
-      .patch(`/api/v1/appointments/reschedule-requests/${requestId}`)
-      .set('Authorization', `Bearer ${doctorToken}`)
+      .patch(`/api/v1/reception/reschedule-requests/${requestId}`)
+      .set('Authorization', `Bearer ${receptionToken}`)
       .send({ status: 'Rejected', rejectionReason: 'Slot too close to another visit' });
     assert.equal(rejectRes.status, 200);
 
@@ -1479,9 +1539,13 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
         slotEndUtc: new Date(start.getTime() + 30 * 60_000),
         status: 'AVAILABLE',
       });
+      const pushProvider = new MockPushProvider();
       const app = createApp({
         appointmentRepo: repo,
+        staffFacilityResolver,
         paymentRepo,
+        pushProvider,
+        notificationRepo: new FakeNotificationRepo(),
         paymentGateways: createPaymentGateways({
           telebirrBaseUrl: '',
           telebirrAppId: '',
@@ -1491,7 +1555,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
           cbeBirrSecret: '',
         }),
       });
-      return { repo, paymentRepo, app };
+      return { repo, paymentRepo, app, pushProvider };
     }
 
     async function book(app: ReturnType<typeof createApp>, slotId: string) {
@@ -1548,9 +1612,9 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       assert.equal(res.status, 403);
     });
 
-    it('rejects deposits and allows confirmation when no deposit is required', async () => {
+    it('confirms on reception approval when no deposit is required and sends a QR notification', async () => {
       const slotId = '78787878-7878-7878-7878-787878787878';
-      const { app, paymentRepo } = setup(slotId);
+      const { app, paymentRepo, pushProvider } = setup(slotId);
       paymentRepo.requirement = { depositRequired: false, amountEtb: 0 };
       const booked = await book(app, slotId);
       assert.equal(booked.body.depositRequired, false);
@@ -1563,11 +1627,23 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       assert.equal(initiated.status, 400);
       assert.equal(initiated.body.code, 'DEPOSIT_NOT_REQUIRED');
 
-      const confirmed = await request(app)
-        .patch(`/api/v1/appointments/${appointmentId}/status`)
-        .set('Authorization', `Bearer ${doctorToken}`)
-        .send({ status: 'Confirmed' });
-      assert.equal(confirmed.status, 200);
+      const approved = await request(app)
+        .patch(`/api/v1/reception/appointments/${appointmentId}/approve`)
+        .set('Authorization', `Bearer ${receptionToken}`);
+      assert.equal(approved.status, 200);
+      assert.equal(approved.body.status, 'Confirmed');
+      assert.ok(approved.body.qrTokenHash);
+
+      const patientNotifies = pushProvider.sent.filter(
+        (n) => n.userId === '33333333-3333-3333-3333-333333333333'
+      );
+      assert.ok(
+        patientNotifies.some((n) => n.title === 'Appointment approved')
+      );
+      assert.ok(
+        patientNotifies.some((n) => n.title === 'Appointment QR code ready'),
+        `Expected a separate QR-ready notification, got: ${JSON.stringify(patientNotifies)}`
+      );
     });
 
     it('returns 404 for a webhook with an unknown provider reference', async () => {

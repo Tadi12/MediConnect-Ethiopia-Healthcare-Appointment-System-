@@ -1,9 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
+import type { StaffFacilityResolver } from '../repositories/staffFacility.repository';
 import { AccessTokenPayload, UserRole, verifyAccessToken } from '../utils/crypto';
 
 export interface AuthenticatedRequest extends Request {
   user?: AccessTokenPayload;
+  staffFacilityId?: string;
 }
 
 export function requireAuth(
@@ -44,6 +46,33 @@ export function requireRole(...allowedRoles: UserRole[]) {
       return;
     }
     next();
+  };
+}
+
+export function requireStaffFacility(resolveStaffFacility: StaffFacilityResolver) {
+  return async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+    try {
+      const facilityId = await resolveStaffFacility(req.user.sub);
+      if (!facilityId) {
+        res.status(403).json({
+          error: 'No active facility assignment found for this account',
+          code: 'NO_FACILITY_ASSIGNMENT',
+        });
+        return;
+      }
+      req.staffFacilityId = facilityId;
+      next();
+    } catch (err) {
+      next(err);
+    }
   };
 }
 

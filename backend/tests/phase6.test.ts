@@ -340,8 +340,24 @@ describe('Phase 6: Notifications, Offline Sync & Reporting', () => {
 
   it('returns facility summary, exports CSV/PDF with audit logs, and enforces RBAC', async () => {
     const reportRepo = new InMemoryReportRepo();
-    const app = createApp({ reportRepo });
     const facId = '55555555-5555-5555-5555-555555555555';
+    const otherFacId = '66666666-6666-6666-6666-666666666666';
+    const facAdminId = '22222222-2222-2222-2222-222222222222';
+    const systemAdminToken = signAccessToken({
+      sub: '77777777-7777-7777-7777-777777777777',
+      role: 'SYSTEM_ADMIN',
+      email: 'sysadmin@mediconnect.et',
+    });
+    const unassignedAdminToken = signAccessToken({
+      sub: '88888888-8888-8888-8888-888888888888',
+      role: 'FACILITY_ADMIN',
+      email: 'unassigned@clinic.et',
+    });
+    const app = createApp({
+      reportRepo,
+      staffFacilityResolver: async (userId) =>
+        userId === facAdminId ? facId : null,
+    });
 
     // Patient cannot access facility reports (403)
     const forbidden = await request(app)
@@ -367,5 +383,38 @@ describe('Phase 6: Notifications, Offline Sync & Reporting', () => {
     assert.equal(pdfRes.status, 200);
     assert.equal(pdfRes.headers['content-type'], 'application/pdf');
     assert.equal(reportRepo.exportAudits.length, 2);
+
+    // FACILITY_ADMIN cannot view or export another facility's report
+    const foreignSummary = await request(app)
+      .get(`/api/v1/reports/facility/${otherFacId}/summary`)
+      .set('Authorization', `Bearer ${facAdminToken}`);
+    assert.equal(foreignSummary.status, 403);
+    assert.equal(foreignSummary.body.code, 'FORBIDDEN_FACILITY');
+
+    const foreignExport = await request(app)
+      .get(`/api/v1/reports/facility/${otherFacId}/export?format=csv`)
+      .set('Authorization', `Bearer ${facAdminToken}`);
+    assert.equal(foreignExport.status, 403);
+    assert.equal(reportRepo.exportAudits.length, 2);
+
+    // FACILITY_ADMIN without a facility assignment is denied
+    const unassigned = await request(app)
+      .get(`/api/v1/reports/facility/${facId}/summary`)
+      .set('Authorization', `Bearer ${unassignedAdminToken}`);
+    assert.equal(unassigned.status, 403);
+    assert.equal(unassigned.body.code, 'NO_FACILITY_ASSIGNMENT');
+
+    // SYSTEM_ADMIN can access and export any facility
+    const systemSummary = await request(app)
+      .get(`/api/v1/reports/facility/${otherFacId}/summary`)
+      .set('Authorization', `Bearer ${systemAdminToken}`);
+    assert.equal(systemSummary.status, 200);
+    assert.equal(systemSummary.body.facilityId, otherFacId);
+
+    const systemExport = await request(app)
+      .get(`/api/v1/reports/facility/${otherFacId}/export?format=csv`)
+      .set('Authorization', `Bearer ${systemAdminToken}`);
+    assert.equal(systemExport.status, 200);
+    assert.equal(reportRepo.exportAudits.length, 3);
   });
 });

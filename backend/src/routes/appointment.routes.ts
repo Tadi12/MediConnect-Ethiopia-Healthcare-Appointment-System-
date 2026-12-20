@@ -5,6 +5,7 @@ import {
   requireAuth,
   requireRole,
 } from '../middleware/auth.middleware';
+import type { StaffFacilityResolver } from '../repositories/staffFacility.repository';
 import { AppointmentService } from '../services/appointment.service';
 
 const bookSchema = z.object({
@@ -26,6 +27,7 @@ const myQuerySchema = z.object({
       'Rejected',
       'Cancelled',
       'Checked-In',
+      'In-Consultation',
       'Completed',
       'Missed',
       'Expired',
@@ -36,7 +38,7 @@ const myQuerySchema = z.object({
 });
 
 const statusUpdateSchema = z.object({
-  status: z.enum(['Confirmed', 'Rejected', 'Completed', 'Missed']),
+  status: z.enum(['In-Consultation', 'Completed', 'Missed']),
   rejectionReason: z.string().max(500).optional(),
   consultationSummary: z.string().trim().min(3).max(5000).optional(),
   followUpRecommendation: z.enum(['NONE', '2_WEEKS', '1_MONTH']).optional(),
@@ -44,11 +46,7 @@ const statusUpdateSchema = z.object({
 
 const rescheduleSchema = z.object({
   newSlotId: z.string().uuid(),
-});
-
-const rescheduleDecisionSchema = z.object({
-  status: z.enum(['Approved', 'Rejected']),
-  rejectionReason: z.string().max(500).optional(),
+  reason: z.string().trim().min(3).max(500).optional(),
 });
 
 const reviewSchema = z.object({
@@ -56,8 +54,13 @@ const reviewSchema = z.object({
   comment: z.string().max(1000).optional(),
 });
 
+const cancelSchema = z.object({
+  reason: z.string().trim().min(3).max(500).optional(),
+});
+
 export function createAppointmentRouter(
-  appointmentService: AppointmentService
+  appointmentService: AppointmentService,
+  resolveStaffFacility?: StaffFacilityResolver
 ): Router {
   const router = Router();
 
@@ -213,10 +216,28 @@ export function createAppointmentRouter(
     requireRole('PATIENT', 'FACILITY_ADMIN'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
-        const updated = await appointmentService.cancelAppointment(
-          String(req.params.id),
-          req.user!.sub
-        );
+        const body = cancelSchema.parse(req.body ?? {});
+        const role = req.user!.role as 'PATIENT' | 'FACILITY_ADMIN';
+        let actorFacilityId: string | null = null;
+        if (role === 'FACILITY_ADMIN') {
+          actorFacilityId = resolveStaffFacility
+            ? await resolveStaffFacility(req.user!.sub)
+            : null;
+          if (!actorFacilityId) {
+            res.status(403).json({
+              error: 'No active facility assignment found for this account',
+              code: 'NO_FACILITY_ASSIGNMENT',
+            });
+            return;
+          }
+        }
+        const updated = await appointmentService.cancelAppointment({
+          appointmentId: String(req.params.id),
+          actorUserId: req.user!.sub,
+          actorRole: role,
+          actorFacilityId,
+          reason: body.reason,
+        });
         res.status(200).json(updated);
       } catch (err) {
         next(err);
@@ -234,7 +255,8 @@ export function createAppointmentRouter(
         const request = await appointmentService.requestReschedule(
           String(req.params.id),
           body.newSlotId,
-          req.user!.sub
+          req.user!.sub,
+          body.reason
         );
         res.status(201).json(request);
       } catch (err) {
@@ -243,43 +265,38 @@ export function createAppointmentRouter(
     }
   );
 
-  router.get(
-    '/reschedule-requests',
+  router.post(
+    '/:id/reschedule-requests',
     requireAuth,
-    requireRole('DOCTOR'),
+    requireRole('PATIENT'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
-        const items = await appointmentService.listPendingRescheduleRequestsForDoctor(
-          req.user!.sub
+        const body = rescheduleSchema.parse(req.body);
+        const request = await appointmentService.requestReschedule(
+          String(req.params.id),
+          body.newSlotId,
+          req.user!.sub,
+          body.reason
         );
-        res.status(200).json({ items });
+        res.status(201).json(request);
       } catch (err) {
         next(err);
       }
     }
   );
 
-  router.patch(
-    '/reschedule-requests/:requestId',
+  router.delete(
+    '/:id/reschedule-requests/:requestId',
     requireAuth,
-    requireRole('DOCTOR'),
+    requireRole('PATIENT'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
-        const body = rescheduleDecisionSchema.parse(req.body);
-        if (body.status === 'Approved') {
-          const result = await appointmentService.approveRescheduleRequest(
-            String(req.params.requestId),
-            req.user!.sub
-          );
-          res.status(200).json(result);
-        } else {
-          const result = await appointmentService.rejectRescheduleRequest(
-            String(req.params.requestId),
-            req.user!.sub,
-            body.rejectionReason ?? null
-          );
-          res.status(200).json(result);
-        }
+        const result = await appointmentService.cancelRescheduleRequest(
+          String(req.params.id),
+          String(req.params.requestId),
+          req.user!.sub
+        );
+        res.status(200).json(result);
       } catch (err) {
         next(err);
       }

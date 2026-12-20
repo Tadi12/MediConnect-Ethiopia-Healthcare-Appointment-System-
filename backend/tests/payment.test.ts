@@ -288,7 +288,7 @@ describe('PaymentService.initiate', () => {
           actorUserId: patientUserId,
           provider: 'TELEBIRR',
         }),
-      /pending appointment/
+      /pending or approved appointment/
     );
   });
 

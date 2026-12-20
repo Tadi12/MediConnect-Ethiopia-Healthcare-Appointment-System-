@@ -32,6 +32,7 @@ const docBUser = 'dddd2222-2222-2222-2222-222222222222';
 const docAId = 'eeee1111-1111-1111-1111-111111111111';
 const docBId = 'ffff2222-2222-2222-2222-222222222222';
 const receptionUser = '99991111-1111-1111-1111-111111111111';
+const receptionBUser = '99992222-2222-2222-2222-222222222222';
 const patient1User = '77771111-1111-1111-1111-111111111111';
 const patient2User = '88882222-2222-2222-2222-222222222222';
 
@@ -247,7 +248,7 @@ class IsolationAppointmentRepo implements AppointmentRepository {
     const slot = this.slots.get(appt.slotId);
     if (input.releaseSlot && slot) {
       slot.status = 'AVAILABLE';
-    } else if (input.status === 'Confirmed' && slot) {
+    } else if ((input.status === 'Approved' || input.status === 'Confirmed') && slot) {
       slot.status = 'BOOKED';
       const payload = {
         appointmentId: appt.appointmentId,
@@ -299,6 +300,12 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
   const docAToken = signAccessToken({ sub: docAUser, role: 'DOCTOR' });
   const docBToken = signAccessToken({ sub: docBUser, role: 'DOCTOR' });
   const receptionToken = signAccessToken({ sub: receptionUser, role: 'CHECK_IN_STAFF' });
+  const receptionBToken = signAccessToken({ sub: receptionBUser, role: 'CHECK_IN_STAFF' });
+  const staffFacilityResolver = async (userId: string) => {
+    if (userId === receptionUser) return facilityA;
+    if (userId === receptionBUser) return facilityB;
+    return null;
+  };
   const p1Token = signAccessToken({ sub: patient1User, role: 'PATIENT' });
   const p2Token = signAccessToken({ sub: patient2User, role: 'PATIENT' });
 
@@ -337,7 +344,7 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
     assert.equal(deactRes.status, 403);
   });
 
-  it('4-12: enforces Doctor-only approval, ownership, facility match, double-booking, QR generation, and slot release', async () => {
+  it('4-12: enforces reception-only approval, ownership, facility match, double-booking, QR generation, and slot release', async () => {
     const apptRepo = new IsolationAppointmentRepo();
     const slot1 = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
     const slot2 = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
@@ -370,7 +377,10 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
       slotEndUtc: futureEnd,
     });
 
-    const app = createApp({ appointmentRepo: apptRepo });
+    const app = createApp({
+      appointmentRepo: apptRepo,
+      staffFacilityResolver,
+    });
 
     // 9. Patient cannot book doctor belonging to Facility B under Facility A
     const mismatchRes = await request(app)
@@ -421,25 +431,23 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
     assert.equal(docBQueue.status, 200);
     assert.equal(docBQueue.body.items.length, 0);
 
-    // 5. Doctor B cannot approve Doctor A's appointment -> 403
+    // 5. Doctor B cannot approve Doctor A's appointment -> 400 (doctors cannot approve)
     const docBApprove = await request(app)
       .patch(`/api/v1/appointments/${apptId}/status`)
       .set('Authorization', `Bearer ${docBToken}`)
       .send({ status: 'Confirmed' });
-    assert.equal(docBApprove.status, 403);
+    assert.equal(docBApprove.status, 400);
 
     // 6. Facility Admin cannot approve/reject -> 403
     const adminApprove = await request(app)
-      .patch(`/api/v1/appointments/${apptId}/status`)
-      .set('Authorization', `Bearer ${adminAToken}`)
-      .send({ status: 'Confirmed' });
+      .patch(`/api/v1/reception/appointments/${apptId}/approve`)
+      .set('Authorization', `Bearer ${adminAToken}`);
     assert.equal(adminApprove.status, 403);
 
-    // 7. Receptionist cannot approve/reject -> 403
+    // 7. Receptionist of Facility B cannot approve Facility A's appointment -> 403
     const recApprove = await request(app)
-      .patch(`/api/v1/appointments/${apptId}/status`)
-      .set('Authorization', `Bearer ${receptionToken}`)
-      .send({ status: 'Confirmed' });
+      .patch(`/api/v1/reception/appointments/${apptId}/approve`)
+      .set('Authorization', `Bearer ${receptionBToken}`);
     assert.equal(recApprove.status, 403);
 
     // 8. Other patient cannot cancel/access owner's appointment -> 403
@@ -449,15 +457,21 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
     assert.equal(otherCancel.status, 403);
     assert.ok(ownerToken);
 
-    // 11. Assigned Doctor A approves -> Confirmed + QR ticket generated
+    // 11. Assigned Doctor A cannot approve via the doctor status route -> 400
     const docAApprove = await request(app)
       .patch(`/api/v1/appointments/${apptId}/status`)
       .set('Authorization', `Bearer ${docAToken}`)
       .send({ status: 'Confirmed' });
-    assert.equal(docAApprove.status, 200);
-    assert.equal(docAApprove.body.status, 'Confirmed');
-    assert.ok(docAApprove.body.qrTokenHash);
-    assert.ok(docAApprove.body.qrPayload);
+    assert.equal(docAApprove.status, 400);
+
+    // Reception of Facility A approves -> Approved + QR ticket generated
+    const recAApprove = await request(app)
+      .patch(`/api/v1/reception/appointments/${apptId}/approve`)
+      .set('Authorization', `Bearer ${receptionToken}`);
+    assert.equal(recAApprove.status, 200);
+    assert.equal(recAApprove.body.status, 'Approved');
+    assert.ok(recAApprove.body.qrTokenHash);
+    assert.ok(recAApprove.body.qrPayload);
 
     // 12. Rejected appointment releases its temporary slot
     const book2 = await request(app)
@@ -474,9 +488,9 @@ describe('Security & Data Isolation Rules (12 Scenarios)', () => {
     assert.equal(apptRepo.slots.get(slot2)!.status, 'RESERVED');
 
     const reject2 = await request(app)
-      .patch(`/api/v1/appointments/${book2.body.appointmentId}/status`)
-      .set('Authorization', `Bearer ${docAToken}`)
-      .send({ status: 'Rejected', rejectionReason: 'Doctor unavailable' });
+      .patch(`/api/v1/reception/appointments/${book2.body.appointmentId}/reject`)
+      .set('Authorization', `Bearer ${receptionToken}`)
+      .send({ rejectionReason: 'Doctor unavailable' });
     assert.equal(reject2.status, 200);
     assert.equal(apptRepo.slots.get(slot2)!.status, 'AVAILABLE');
   });
