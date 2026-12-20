@@ -5,23 +5,27 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../data/appointment_actions_api_client.dart';
 import '../data/booking_api_client.dart';
 import '../domain/booking_models.dart';
+import '../../../core/utils/error_message.dart';
 import 'consultation_completion_screen.dart';
 
-enum _QueueFilter { checkedIn, confirmed, completed, cancelled }
+enum _QueueFilter { checkedIn, inConsultation, confirmed, completed, cancelled }
 
 class DoctorAppointmentQueueScreen extends StatefulWidget {
   const DoctorAppointmentQueueScreen({
     super.key,
     required this.accessToken,
     required this.api,
+    this.consultationApi,
     this.onOpenNotifications,
     this.hasUnreadNotifications = false,
   });
 
   final String accessToken;
   final BookingGateway api;
+  final DoctorConsultationGateway? consultationApi;
   final VoidCallback? onOpenNotifications;
   final bool hasUnreadNotifications;
 
@@ -58,9 +62,11 @@ class _DoctorAppointmentQueueScreenState
       _failed = false;
     });
     try {
-      final items = await widget.api.getDoctorQueue(
-        accessToken: widget.accessToken,
-      );
+      final items = widget.consultationApi != null
+          ? await widget.consultationApi!.getDoctorAppointments(
+              accessToken: widget.accessToken,
+            )
+          : await widget.api.getDoctorQueue(accessToken: widget.accessToken);
       if (!mounted) return;
       setState(() {
         _appointments = items;
@@ -78,7 +84,8 @@ class _DoctorAppointmentQueueScreenState
   List<AppointmentItem> _itemsFor(_QueueFilter filter) {
     final statuses = switch (filter) {
       _QueueFilter.checkedIn => const {'Checked-In'},
-      _QueueFilter.confirmed => const {'Confirmed'},
+      _QueueFilter.inConsultation => const {'In-Consultation'},
+      _QueueFilter.confirmed => const {'Approved', 'Confirmed'},
       _QueueFilter.completed => const {'Completed'},
       _QueueFilter.cancelled => const {
         'Cancelled',
@@ -154,23 +161,23 @@ class _DoctorAppointmentQueueScreenState
                 ),
                 const SizedBox(height: Space.s16),
                 _DetailLine(
-                  label: 'Reference ID',
+                  label: appStringsOf(sheetContext).t('Reference ID'),
                   value: appointment.referenceCode,
                 ),
                 _DetailLine(
-                  label: 'Visit type',
+                  label: appStringsOf(sheetContext).t('Visit type'),
                   value: appointment.visitType == 'FOLLOW_UP'
                       ? 'Follow-Up'
                       : 'Initial Visit',
                 ),
                 _DetailLine(
-                  label: 'Time slot',
+                  label: appStringsOf(sheetContext).t('Time slot'),
                   value:
                       '${_formatTime(appointment.startTime)} – ${_formatTime(appointment.endTime)}',
                 ),
                 if (appointment.facilityName?.isNotEmpty == true)
                   _DetailLine(
-                    label: 'Facility',
+                    label: appStringsOf(sheetContext).t('Facility'),
                     value: appointment.facilityName!,
                   ),
                 if (appointment.reasonForVisit?.isNotEmpty == true) ...[
@@ -199,12 +206,30 @@ class _DoctorAppointmentQueueScreenState
   }
 
   Future<void> _startConsultation(AppointmentItem appointment) async {
+    var current = appointment;
+    if (current.status == 'Checked-In' && widget.consultationApi != null) {
+      try {
+        current = await widget.consultationApi!.startDoctorConsultation(
+          accessToken: widget.accessToken,
+          appointmentId: current.appointmentId,
+        );
+        if (mounted) await _load();
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessageOf(error))),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => ConsultationCompletionScreen(
           accessToken: widget.accessToken,
           api: widget.api,
-          appointment: appointment,
+          consultationApi: widget.consultationApi,
+          appointment: current,
         ),
       ),
     );
@@ -263,6 +288,19 @@ class _DoctorAppointmentQueueScreenState
                   count: _count(_QueueFilter.checkedIn),
                   selected: _filter == _QueueFilter.checkedIn,
                   onTap: () => setState(() => _filter = _QueueFilter.checkedIn),
+                ),
+                const SizedBox(width: Space.s8),
+                _QueueFilterChip(
+                  label: s.pick(
+                    en: 'In Consultation',
+                    am: 'በምክክር ላይ',
+                    om: 'Gorsa keessa',
+                    ti: 'ኣብ ምምካር',
+                  ),
+                  count: _count(_QueueFilter.inConsultation),
+                  selected: _filter == _QueueFilter.inConsultation,
+                  onTap: () =>
+                      setState(() => _filter = _QueueFilter.inConsultation),
                 ),
                 const SizedBox(width: Space.s8),
                 _QueueFilterChip(
@@ -355,6 +393,7 @@ class _DoctorAppointmentQueueScreenState
 extension on _QueueFilter {
   String get label => switch (this) {
     _QueueFilter.checkedIn => 'Checked-In',
+    _QueueFilter.inConsultation => 'In-Consultation',
     _QueueFilter.confirmed => 'Confirmed',
     _QueueFilter.completed => 'Completed',
     _QueueFilter.cancelled => 'Cancelled',
@@ -408,6 +447,8 @@ class _QueueAppointmentCard extends StatelessWidget {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final checkedIn = appointment.status == 'Checked-In';
+    final inConsultation = appointment.status == 'In-Consultation';
+    final canConsult = checkedIn || inConsultation;
     final visit = appointment.visitType == 'FOLLOW_UP'
         ? 'Follow-Up'
         : 'Initial Visit';
@@ -460,6 +501,11 @@ class _QueueAppointmentCard extends StatelessWidget {
                 Text(
                   'Checked in',
                   style: text.labelMedium?.copyWith(color: colors.secondary),
+                )
+              else if (inConsultation)
+                Text(
+                  'In consultation',
+                  style: text.labelMedium?.copyWith(color: colors.brand),
                 ),
             ],
           ),
@@ -494,13 +540,19 @@ class _QueueAppointmentCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: Space.s16),
-          if (checkedIn)
+          if (canConsult)
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: onStart,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Start Consultation'),
+                icon: Icon(
+                  inConsultation
+                      ? Icons.check_circle_outline
+                      : Icons.play_arrow_rounded,
+                ),
+                label: Text(
+                  inConsultation ? 'Complete Consultation' : 'Start Consultation',
+                ),
               ),
             )
           else

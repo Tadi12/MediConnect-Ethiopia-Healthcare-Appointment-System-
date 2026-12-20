@@ -30,10 +30,11 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  String _provider = 'TELEBIRR';
+  String _provider = 'CHAPA';
   bool _busy = false;
   bool _succeeded = false;
   bool _checkoutOpened = false;
+  String? _paymentId;
   String? _error;
 
   PaymentGateway get _api => widget.api ?? PaymentApiClient();
@@ -62,6 +63,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         provider: _provider,
       );
       if (!mounted) return;
+      _paymentId = payment.paymentId;
       final checkoutUrl = payment.checkoutUrl;
       if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
         await _openUrl(Uri.parse(checkoutUrl));
@@ -83,10 +85,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _checkStatus() async {
     try {
-      final payment = await _api.getPaymentStatus(
-        accessToken: widget.accessToken,
-        appointmentId: widget.appointmentId,
-      );
+      final payment = _paymentId != null && _paymentId!.isNotEmpty
+          ? await _api.verifyPayment(
+              accessToken: widget.accessToken,
+              paymentId: _paymentId!,
+            )
+          : await _api.getPaymentStatus(
+              accessToken: widget.accessToken,
+              appointmentId: widget.appointmentId,
+            );
       if (!mounted) return;
       if (payment != null && payment.isSucceeded) {
         setState(() => _succeeded = true);
@@ -160,7 +167,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   const SizedBox(height: Space.s12),
                   Text(
                     s.pick(
-                      en: 'Pay this deposit to hold your appointment request. The doctor can confirm it once payment is received.',
+                      en: 'Pay this deposit to hold your appointment request. Reception will review and approve your appointment after payment.',
                       am: 'ይህን የቅድመ ክፍያ ይክፈሉ። ክፍያው ከደረሰ በኋላ ዶክተሩ ቀጠሮዎን ማረጋገጥ ይችላሉ።',
                       om: 'Gaaffii beellama keessan qabachuuf kaffaltii duraa kana kaffalaa. Erga kaffaltiin gahee booda doktorri mirkaneessuu danda\'a.',
                       ti: 'ሕቶ ቆጸራኹም ንምሓዝ ነዚ መቐደም ክፍሊት ክፈሉ። ክፍሊት ምስ በጽሐ ሓኪም ከረጋግጾ ይኽእል እዩ።',
@@ -182,10 +189,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ti: 'ክፍሊት ተቐቢሉ ኣሎ',
                 ),
                 message: s.pick(
-                  en: 'The doctor can now confirm your appointment.',
-                  am: 'ዶክተሩ አሁን ቀጠሮዎን ማረጋገጥ ይችላሉ።',
-                  om: 'Doktorri amma beellama keessan mirkaneessuu danda\'a.',
-                  ti: 'ሓኪም ሕጂ ቆጸራኹም ከረጋግጾ ይኽእል እዩ።',
+                  en: 'Your payment is verified. Reception will review and approve your appointment.',
+                  am: 'ክፍያዎ ተረጋግጧል። መቀበያ ክፍል ቀጠሮዎን ይገመግማል።',
+                  om: 'Kaffaltiin keessan mirkanaa\'eera. Kutaan simannaa beellama keessan gamaaggama.',
+                  ti: 'ክፍሊትኩም ተረጋጊጹ ኣሎ። ክፍሊ ቅቡልነት ቆጸራኹም ክግምግም እዩ።',
                 ),
               ),
               const SizedBox(height: Space.s16),
@@ -205,19 +212,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
               const SizedBox(height: Space.s12),
               _ProviderOption(
-                label: 'Telebirr',
-                selected: _provider == 'TELEBIRR',
+                label: 'Chapa',
+                selected: _provider == 'CHAPA',
                 onTap: _busy
                     ? null
-                    : () => setState(() => _provider = 'TELEBIRR'),
-              ),
-              const SizedBox(height: Space.s8),
-              _ProviderOption(
-                label: 'CBE Birr',
-                selected: _provider == 'CBE_BIRR',
-                onTap: _busy
-                    ? null
-                    : () => setState(() => _provider = 'CBE_BIRR'),
+                    : () => setState(() => _provider = 'CHAPA'),
               ),
               if (_error != null) ...[
                 const SizedBox(height: Space.s16),

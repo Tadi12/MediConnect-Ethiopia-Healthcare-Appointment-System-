@@ -48,6 +48,21 @@ class _FakePaymentGateway implements PaymentGateway {
       paidAt: '2026-12-15T10:00:00Z',
     );
   }
+  @override
+  Future<PaymentItem> verifyPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async {
+    return PaymentItem(
+      paymentId: paymentId,
+      appointmentId: 'a1',
+      provider: 'CHAPA',
+      amountEtb: 500,
+      status: 'SUCCEEDED',
+      providerRef: 'mock_ref_1',
+      paidAt: '2026-12-15T10:00:00Z',
+    );
+  }
 }
 
 Widget _wrap(Widget child) {
@@ -168,15 +183,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('500 ETB'), findsOneWidget);
-    expect(find.text('Telebirr'), findsOneWidget);
-    expect(find.text('CBE Birr'), findsOneWidget);
+    expect(find.text('Chapa'), findsOneWidget);
 
-    await tester.tap(find.text('CBE Birr'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Pay deposit'));
     await tester.pumpAndSettle();
 
-    expect(gateway.initiatedProvider, 'CBE_BIRR');
+    expect(gateway.initiatedProvider, 'CHAPA');
     expect(openedUrl.toString(), contains('mock-pay.example'));
     expect(find.text('Payment received'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);

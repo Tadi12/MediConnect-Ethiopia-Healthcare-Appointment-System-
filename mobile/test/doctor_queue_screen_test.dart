@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/core/utils/ethiopian_calendar.dart';
 import 'package:mediconnect_mobile/design/theme.dart';
 import 'package:mediconnect_mobile/features/booking/data/booking_api_client.dart';
@@ -57,12 +59,15 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: DoctorAppointmentQueueScreen(
-            accessToken: 'preview',
-            api: gateway,
+      BlocProvider(
+        create: (_) => AppSettingsCubit(),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: DoctorAppointmentQueueScreen(
+              accessToken: 'preview',
+              api: gateway,
+            ),
           ),
         ),
       ),
@@ -83,9 +88,10 @@ void main() {
     expect(find.text('Abebe Kebede'), findsOneWidget);
 
     // Confirmed filter -> Open Details sheet -> Close details.
-    await tester.ensureVisible(find.byType(ChoiceChip).at(1));
+    // Chip order: Checked-In, In Consultation, Confirmed, Completed, Cancelled.
+    await tester.ensureVisible(find.byType(ChoiceChip).at(2));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(ChoiceChip).at(1));
+    await tester.tap(find.byType(ChoiceChip).at(2));
     await tester.pumpAndSettle();
     expect(find.text('Sara Alemu'), findsOneWidget);
     await tester.tap(find.text('Open Details'));
@@ -96,15 +102,15 @@ void main() {
     expect(find.text('Sara Alemu'), findsOneWidget);
 
     // Remaining filters show their own appointments.
-    await tester.ensureVisible(find.byType(ChoiceChip).at(2));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(ChoiceChip).at(2));
-    await tester.pumpAndSettle();
-    expect(find.text('Mulu Tadesse'), findsOneWidget);
-
     await tester.ensureVisible(find.byType(ChoiceChip).at(3));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(ChoiceChip).at(3));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulu Tadesse'), findsOneWidget);
+
+    await tester.ensureVisible(find.byType(ChoiceChip).at(4));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ChoiceChip).at(4));
     await tester.pumpAndSettle();
     expect(find.text('Girma Bekele'), findsOneWidget);
 

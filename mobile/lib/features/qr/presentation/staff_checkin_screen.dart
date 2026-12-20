@@ -132,38 +132,51 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       });
       return;
     }
-    Map<String, dynamic>? match;
-    for (final item in _queue) {
-      if ((item['referenceCode'] as String?)?.toUpperCase() == reference) {
-        match = item;
-        break;
-      }
-    }
-    if (match == null) {
+    setState(() {
+      _busy = true;
+      _feedback = null;
+    });
+    try {
+      final result = await widget.api.verifyReference(
+        accessToken: widget.accessToken,
+        referenceCode: reference,
+      );
+      if (!mounted) return;
+      final appointment =
+          (result['appointment'] as Map<String, dynamic>?) ?? const {};
+      final date = DateTime.tryParse('${appointment['appointmentDate'] ?? ''}');
+      final today = DateTime.parse(_todayYmd());
+      final type = date != null && date.isBefore(today)
+          ? CheckInResultType.expired
+          : date != null && date.isAfter(today)
+          ? CheckInResultType.wrongDate
+          : CheckInResultType.valid;
       await _showCheckInResult(
-        CheckInResultType.invalid,
-        message:
-            'No appointment with that reference was found in today’s queue.',
+        type,
+        appointment: appointment,
+        method: 'MANUAL_FALLBACK',
+      );
+    } on CheckInApiException catch (error) {
+      if (!mounted) return;
+      final type = switch (error.code) {
+        'ALREADY_CHECKED_IN' => CheckInResultType.redeemed,
+        'WRONG_FACILITY' => CheckInResultType.wrongFacility,
+        _ => CheckInResultType.invalid,
+      };
+      await _showCheckInResult(
+        type,
+        message: error.message,
         scannedCode: reference,
       );
-      return;
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _feedback = errorMessageOf(error);
+        _feedbackSuccess = false;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (match['status'] != 'Confirmed') {
-      await _showCheckInResult(CheckInResultType.redeemed, appointment: match);
-      return;
-    }
-    final date = DateTime.tryParse('${match['appointmentDate'] ?? ''}');
-    final today = DateTime.parse(_todayYmd());
-    final type = date != null && date.isBefore(today)
-        ? CheckInResultType.expired
-        : date != null && date.isAfter(today)
-        ? CheckInResultType.wrongDate
-        : CheckInResultType.valid;
-    await _showCheckInResult(
-      type,
-      appointment: match,
-      method: 'MANUAL_FALLBACK',
-    );
   }
 
   Future<void> _showCheckInResult(
@@ -323,8 +336,8 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     controller: _referenceController,
                     enabled: !_busy,
                     textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Ticket Reference ID',
+                    decoration: InputDecoration(
+                      labelText: s.t('Ticket Reference ID'),
                       prefixIcon: Icon(Icons.confirmation_number_outlined),
                     ),
                     onSubmitted: (_) => _verifyReference(),
@@ -442,7 +455,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
               children: [
                 Expanded(child: Text('Daily Queue', style: text.titleLarge)),
                 IconButton(
-                  tooltip: 'Refresh queue',
+                  tooltip: s.t('Refresh queue'),
                   onPressed: _loadingQueue ? null : _loadQueue,
                   icon: const Icon(Icons.refresh_outlined),
                 ),

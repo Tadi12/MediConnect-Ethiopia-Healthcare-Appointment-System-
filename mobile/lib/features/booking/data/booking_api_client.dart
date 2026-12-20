@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
 import '../domain/booking_models.dart';
+import 'appointment_actions_api_client.dart';
 
 abstract class BookingGateway {
   Future<List<TimeSlotItem>> getDoctorSlots({
@@ -50,21 +51,6 @@ abstract class BookingGateway {
     required String accessToken,
     required String appointmentId,
     required String newSlotId,
-  });
-
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  });
-
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  });
-
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
   });
 
   Future<void> submitReview({
@@ -124,7 +110,12 @@ abstract class BookingGateway {
   });
 }
 
-class BookingApiClient implements BookingGateway {
+class BookingApiClient
+    implements
+        BookingGateway,
+        ReceptionGateway,
+        DoctorConsultationGateway,
+        PatientAppointmentActionsGateway {
   BookingApiClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
       _baseUrl = baseUrl ?? ApiConfig.baseUrl;
@@ -310,75 +301,6 @@ class BookingApiClient implements BookingGateway {
       throw Exception(
         (data?['error'] as String?) ?? 'Could not request reschedule.',
       );
-    }
-  }
-
-  @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async {
-    final res = await _client.get(
-      Uri.parse('$_baseUrl/appointments/reschedule-requests'),
-      headers: {'Authorization': 'Bearer $accessToken'},
-    );
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      final data = jsonDecode(res.body) as Map<String, dynamic>?;
-      throw Exception((data?['error'] as String?) ?? 'Could not load reschedule requests.');
-    }
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final items = (data['items'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
-    return items.map(RescheduleRequestItem.fromJson).toList();
-  }
-
-  @override
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  }) async {
-    await _decideRescheduleRequest(
-      accessToken: accessToken,
-      requestId: requestId,
-      status: 'Approved',
-      rejectionReason: null,
-    );
-  }
-
-  @override
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
-  }) async {
-    await _decideRescheduleRequest(
-      accessToken: accessToken,
-      requestId: requestId,
-      status: 'Rejected',
-      rejectionReason: rejectionReason,
-    );
-  }
-
-  Future<void> _decideRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String status,
-    String? rejectionReason,
-  }) async {
-    final res = await _client.patch(
-      Uri.parse('$_baseUrl/appointments/reschedule-requests/$requestId'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      },
-      body: jsonEncode({
-        'status': status,
-        if (rejectionReason != null && rejectionReason.isNotEmpty)
-          'rejectionReason': rejectionReason,
-      }),
-    );
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      final data = jsonDecode(res.body) as Map<String, dynamic>?;
-      throw Exception((data?['error'] as String?) ?? 'Could not update reschedule request.');
     }
   }
 
@@ -590,5 +512,263 @@ class BookingApiClient implements BookingGateway {
       );
     }
     return QueueStatusItem.fromJson(data);
+  }
+
+  Map<String, dynamic> _decodeBody(String body) {
+    if (body.isEmpty) return const {};
+    final decoded = jsonDecode(body);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  }
+
+  Never _throwApi(String body, String fallback) {
+    final data = _decodeBody(body);
+    throw Exception((data['error'] as String?) ?? fallback);
+  }
+
+  List<Map<String, dynamic>> _itemsOf(String body) {
+    final data = _decodeBody(body);
+    final raw = (data['items'] as List<dynamic>?) ?? const [];
+    return raw.whereType<Map<String, dynamic>>().toList();
+  }
+
+  // ---- Patient cancellation and reschedule with reason ----
+
+  @override
+  Future<AppointmentItem> cancelAppointmentWithReason({
+    required String accessToken,
+    required String appointmentId,
+    String? reason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/cancel'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not cancel booking.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
+  }
+
+  @override
+  Future<Map<String, dynamic>> requestRescheduleWithReason({
+    required String accessToken,
+    required String appointmentId,
+    required String newSlotId,
+    String? reason,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/reschedule-requests'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'newSlotId': newSlotId,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not request reschedule.');
+    }
+    return _decodeBody(res.body);
+  }
+
+  // ---- Reception endpoints ----
+
+  @override
+  Future<List<AppointmentItem>> listReceptionAppointments({
+    required String accessToken,
+    String? status,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/reception/appointments').replace(
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        'limit': '100',
+      },
+    );
+    final res = await _client.get(
+      uri,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not load reception appointments.');
+    }
+    return _itemsOf(res.body).map(AppointmentItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem> approveReceptionAppointment({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/reception/appointments/$appointmentId/approve'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not approve appointment.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
+  }
+
+  @override
+  Future<AppointmentItem> rejectReceptionAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String rejectionReason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/reception/appointments/$appointmentId/reject'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({'rejectionReason': rejectionReason.trim()}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not reject appointment.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
+  }
+
+  @override
+  Future<AppointmentItem> cancelReceptionAppointment({
+    required String accessToken,
+    required String appointmentId,
+    required String reason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/reception/appointments/$appointmentId/cancel'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({'reason': reason.trim()}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not cancel appointment.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
+  }
+
+  @override
+  Future<List<RescheduleRequestItem>> listReceptionRescheduleRequests({
+    required String accessToken,
+    String? status,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/reception/reschedule-requests').replace(
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
+    final res = await _client.get(
+      uri,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not load reschedule requests.');
+    }
+    return _itemsOf(res.body).map(RescheduleRequestItem.fromJson).toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> decideReceptionRescheduleRequest({
+    required String accessToken,
+    required String requestId,
+    required String status,
+    String? rejectionReason,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/reception/reschedule-requests/$requestId'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'status': status,
+        if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          'rejectionReason': rejectionReason.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not update reschedule request.');
+    }
+    return _decodeBody(res.body);
+  }
+
+  // ---- Doctor consultation endpoints ----
+
+  @override
+  Future<List<AppointmentItem>> getDoctorAppointments({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/doctor/appointments'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not load doctor appointments.');
+    }
+    return _itemsOf(res.body).map(AppointmentItem.fromJson).toList();
+  }
+
+  @override
+  Future<List<AppointmentItem>> getDoctorWaitingList({
+    required String accessToken,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/doctor/appointments/waiting'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not load waiting list.');
+    }
+    return _itemsOf(res.body).map(AppointmentItem.fromJson).toList();
+  }
+
+  @override
+  Future<AppointmentItem> startDoctorConsultation({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/doctor/appointments/$appointmentId/start'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not start consultation.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
+  }
+
+  @override
+  Future<AppointmentItem> completeDoctorConsultation({
+    required String accessToken,
+    required String appointmentId,
+    required String consultationSummary,
+    String? followUpRecommendation,
+  }) async {
+    final res = await _client.patch(
+      Uri.parse('$_baseUrl/doctor/appointments/$appointmentId/complete'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'consultationSummary': consultationSummary.trim(),
+        if (followUpRecommendation != null && followUpRecommendation.isNotEmpty)
+          'followUpRecommendation': followUpRecommendation,
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not complete consultation.');
+    }
+    return AppointmentItem.fromJson(_decodeBody(res.body));
   }
 }

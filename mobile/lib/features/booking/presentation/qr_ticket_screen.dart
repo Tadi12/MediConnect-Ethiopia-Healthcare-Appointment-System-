@@ -241,6 +241,21 @@ class QrTicketScreen extends StatelessWidget {
                                       ),
                                     ],
                                   ),
+                                                                    const SizedBox(height: Space.s16),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _TicketMetaItem(
+                                          label: isAm ? 'ክፍያ' : 'Payment Status',
+                                          value: appointment.depositRequired
+                                              ? (appointment.depositPaid
+                                                  ? (isAm ? 'ተከፍሏል' : 'Paid')
+                                                  : '${isAm ? 'ያልተከፈለ' : 'Unpaid'}${appointment.depositAmountEtb != null ? ' (${appointment.depositAmountEtb!.toStringAsFixed(0)} ETB)' : ''}')
+                                              : (isAm ? 'አያስፈልግም' : 'Not required'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   const SizedBox(height: Space.s16),
                                   Container(
                                     padding: const EdgeInsets.all(Space.s12),

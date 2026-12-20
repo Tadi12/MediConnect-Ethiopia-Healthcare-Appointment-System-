@@ -179,23 +179,6 @@ class _PreviewBookingGateway implements BookingGateway {
   }) async => throw UnimplementedError();
 
   @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async => const [];
-
-  @override
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  }) async => throw UnimplementedError();
-
-  @override
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
-  }) async => throw UnimplementedError();
-  @override
   Future<WaitlistEntryItem> joinWaitlist({
     required String accessToken,
     required String doctorId,
@@ -283,6 +266,19 @@ class _PreviewPaymentGateway implements PaymentGateway {
     status: 'PENDING',
     providerRef: 'mock_ref_1',
   );
+
+  @override
+  Future<PaymentItem> verifyPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async => PaymentItem(
+    paymentId: paymentId,
+    appointmentId: 'a1',
+    provider: 'MOCK',
+    amountEtb: 500,
+    status: 'SUCCEEDED',
+    providerRef: 'mock_ref_1',
+  );
 }
 
 class _PreviewNotificationGateway implements NotificationGateway {
@@ -316,6 +312,12 @@ class _PreviewCheckInGateway implements CheckInGateway {
     required String facilityId,
     required String dateYmd,
   }) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> verifyReference({
+    required String accessToken,
+    required String referenceCode,
+  }) async => const {};
 }
 
 class _PreviewUserProfileGateway implements UserProfileGateway {

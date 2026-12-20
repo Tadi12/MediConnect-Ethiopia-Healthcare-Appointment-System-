@@ -125,24 +125,6 @@ class _FakeBookingApi implements BookingGateway {
   }) async => throw UnimplementedError();
 
   @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async => const [];
-
-  @override
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  }) async => throw UnimplementedError();
-
-  @override
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
-  }) async => throw UnimplementedError();
-
-  @override
   Future<void> submitReview({
     required String accessToken,
     required String appointmentId,

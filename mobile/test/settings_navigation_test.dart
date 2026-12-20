@@ -131,24 +131,6 @@ class _FakeBookingGateway implements BookingGateway {
   }) async => throw UnimplementedError();
 
   @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async => const [];
-
-  @override
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  }) async => throw UnimplementedError();
-
-  @override
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
-  }) async => throw UnimplementedError();
-
-  @override
   Future<void> submitReview({
     required String accessToken,
     required String appointmentId,
@@ -226,6 +208,11 @@ class _FakeCheckInGateway implements CheckInGateway {
   Future<Map<String, dynamic>> verifyQr({
     required String accessToken,
     required Map<String, dynamic> payload,
+  }) async => {};
+  @override
+  Future<Map<String, dynamic>> verifyReference({
+    required String accessToken,
+    required String referenceCode,
   }) async => {};
   @override
   Future<List<Map<String, dynamic>>> getDailyQueue({
@@ -504,6 +491,7 @@ Future<void> _exerciseSettings(
   expect(find.text('Accessibility'), findsNothing);
 
   await tester.ensureVisible(find.widgetWithText(ListTile, 'Settings').first);
+  await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(ListTile, 'Settings').first);
   await tester.pumpAndSettle();
   expect(find.byType(SettingsScreen), findsOneWidget);
@@ -520,21 +508,25 @@ Future<void> _exerciseSettings(
   await tester.pumpAndSettle();
   expect(cubit.state.language, AppLanguage.am);
 
-  // Titles follow the selected language, so find the tile by its subtitle.
-  await tester.tap(
-    find.widgetWithText(ListTile, 'Text, contrast, and voice options'),
+  // Labels follow the selected language, so find the tile by its icon.
+  await tester.ensureVisible(
+    find.widgetWithIcon(ListTile, Icons.accessibility_new_outlined),
   );
+  await tester.tap(find.widgetWithIcon(ListTile, Icons.accessibility_new_outlined));
   await tester.pumpAndSettle();
   expect(find.byType(AccessibilitySettingsScreen), findsOneWidget);
 
-  await tester.tap(find.byTooltip('Back to Profile and Settings'));
+  await tester.tap(find.byTooltip('ተመለስ'));
   await tester.pumpAndSettle();
   expect(find.byType(SettingsScreen), findsOneWidget);
 
-  await tester.tap(find.byTooltip('Back to Profile'));
+  await tester.tap(find.byTooltip('ተመለስ'));
   await tester.pumpAndSettle();
   expect(find.byType(SettingsScreen), findsNothing);
-  expect(find.widgetWithText(ListTile, 'Settings'), findsWidgets);
+  expect(
+    find.widgetWithIcon(ListTile, Icons.settings_outlined),
+    findsWidgets,
+  );
 }
 
 void main() {
@@ -560,9 +552,9 @@ void main() {
     await _pumpShell(tester, UserRole.patient, userProfileGateway: fake);
     await tester.tap(find.byIcon(Icons.person_outline).first);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+    expect(find.byTooltip('Edit Profile'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Edit Profile'));
+    await tester.tap(find.byTooltip('Edit Profile'));
     await tester.pumpAndSettle();
     expect(find.byType(EditProfileScreen), findsOneWidget);
     expect(find.text('Gender'), findsWidgets);
@@ -625,13 +617,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     // Edit Profile opens the standalone editor route.
-    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Edit Profile'));
+    expect(find.byTooltip('Edit Profile'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit Profile'));
     await tester.pumpAndSettle();
     expect(find.byType(DoctorProfileEditorScreen), findsWidgets);
     await tester.tap(find.byTooltip('Back to Profile'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, 'Edit Profile'), findsOneWidget);
+    expect(find.byTooltip('Edit Profile'), findsOneWidget);
     // The embedded Profile tab shows no inline form; the form lives only
     // in the standalone Edit Profile route opened above.
     expect(find.text('Full name'), findsNothing);
@@ -642,12 +634,12 @@ void main() {
     // drag until the tile (unique subtitle) is built.
     for (var i = 0; i < 12; i++) {
       if (find
-          .text('Calendar, language, and accessibility')
+          .text('Calendar, language, theme, and accessibility')
           .evaluate()
           .isNotEmpty) {
         break;
       }
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pumpAndSettle();
     }
     await _exerciseSettings(tester, cubit);

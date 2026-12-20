@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/network_status_service.dart';
+import '../../../core/services/payment_deep_link_service.dart';
 import '../../../core/services/voice_command_parser.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
@@ -19,11 +20,13 @@ import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../applier/presentation/applier_shell_screen.dart';
+import '../../booking/data/appointment_actions_api_client.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../booking/presentation/booking_bloc.dart';
 import '../../booking/presentation/bookings_screen.dart';
 import '../../booking/presentation/doctor_appointment_queue_screen.dart';
+import '../../booking/presentation/payment_screen.dart';
 import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/reschedule_requests_screen.dart';
@@ -71,11 +74,12 @@ class HomeShellAppBarTitle extends StatelessWidget {
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
         if (!availableWidth.isFinite || availableWidth >= 56) {
-          return const Row(
-            children: [
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
               MediConnectLogo(size: 24),
               SizedBox(width: Space.s8),
-              Expanded(child: FitText('MediConnect')),
+              Flexible(child: FitText('MediConnect')),
             ],
           );
         }
@@ -95,6 +99,7 @@ class HomeShellScreen extends StatefulWidget {
     required this.session,
     this.discoveryGateway,
     this.bookingGateway,
+    this.receptionGateway,
     this.checkInGateway,
     this.syncGateway,
     this.reportGateway,
@@ -111,6 +116,7 @@ class HomeShellScreen extends StatefulWidget {
   final AuthSession session;
   final DiscoveryGateway? discoveryGateway;
   final BookingGateway? bookingGateway;
+  final ReceptionGateway? receptionGateway;
   final CheckInGateway? checkInGateway;
   final SyncGateway? syncGateway;
   final ReportGateway? reportGateway;
@@ -132,6 +138,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final DiscoveryBloc _discoveryBloc;
   late final BookingBloc _bookingBloc;
   late final BookingGateway _bookingApi;
+  ReceptionGateway? _receptionApi;
+  PatientAppointmentActionsGateway? _patientActionsApi;
+  DoctorConsultationGateway? _consultationApi;
   late final CheckInGateway _checkInApi;
   late final ReportGateway _reportApi;
   late final ScheduleGateway _scheduleApi;
@@ -158,7 +167,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       _discoveryBloc.add(const DiscoveryLoadRequested());
     }
     _bookingApi = widget.bookingGateway ?? BookingApiClient();
+    _receptionApi =
+        widget.receptionGateway ??
+        (_bookingApi is ReceptionGateway
+            ? _bookingApi as ReceptionGateway
+            : null);
+    _patientActionsApi = _bookingApi is PatientAppointmentActionsGateway
+        ? _bookingApi as PatientAppointmentActionsGateway
+        : null;
+    _consultationApi = _bookingApi is DoctorConsultationGateway
+        ? _bookingApi as DoctorConsultationGateway
+        : null;
     _bookingBloc = BookingBloc(api: _bookingApi);
+    PaymentResultSignal.revision.addListener(_onPaymentResultUpdated);
     if (!isApplier) {
       _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
     }
@@ -303,8 +324,30 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     } catch (_) {}
   }
 
+  void _onPaymentResultUpdated() {
+    if (!mounted) return;
+    _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+  }
+
+  Future<void> _openPayment(AppointmentItem appt) async {
+    final amount = appt.depositAmountEtb ?? 0;
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PaymentScreen(
+          accessToken: widget.session.accessToken,
+          appointmentId: appt.appointmentId,
+          amountEtb: amount,
+          referenceCode: appt.referenceCode,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+  }
+
   @override
   void dispose() {
+    PaymentResultSignal.revision.removeListener(_onPaymentResultUpdated);
     _voiceSub?.cancel();
     _discoveryBloc.close();
     _bookingBloc.close();
@@ -361,19 +404,37 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             dateYmd: d,
           ),
           onConfirmBooking: (slot, _) async {
-            await _bookingApi.requestReschedule(
-              accessToken: widget.session.accessToken,
-              appointmentId: appt.appointmentId,
-              newSlotId: slot.slotId,
-            );
+            final reason = await _askRescheduleReason();
+            if (reason == null || !mounted) return;
+            var allowanceText = '';
+            if (_patientActionsApi != null) {
+              final result = await _patientActionsApi!
+                  .requestRescheduleWithReason(
+                    accessToken: widget.session.accessToken,
+                    appointmentId: appt.appointmentId,
+                    newSlotId: slot.slotId,
+                    reason: reason,
+                  );
+              final allowance = result['allowance'];
+              if (allowance is Map<String, dynamic>) {
+                allowanceText =
+                    ' Requests used: ${allowance['used']} of ${allowance['max']}.';
+              }
+            } else {
+              await _bookingApi.requestReschedule(
+                accessToken: widget.session.accessToken,
+                appointmentId: appt.appointmentId,
+                newSlotId: slot.slotId,
+              );
+            }
             if (!mounted) return;
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Reschedule request sent. The doctor will review and approve it.',
+                    'Reschedule request sent to reception for review.$allowanceText',
                   ),
-                  duration: Duration(milliseconds: 1500),
+                  duration: const Duration(milliseconds: 2200),
                 ),
               );
             }
@@ -385,6 +446,79 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             setState(() => _selectedIndex = 1);
           },
         ),
+      ),
+    );
+  }
+
+  Future<String?> _askRescheduleReason() async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reschedule appointment'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: appStringsOf(context).t('Reason for reschedule'),
+            hintText: 'Tell reception why you need a new time',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Send request'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return reason;
+  }
+
+  Future<void> _confirmCancel(AppointmentItem appt) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel appointment?'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: appStringsOf(context).t('Reason (optional)'),
+            hintText: 'Tell the facility why you are cancelling',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Keep appointment'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Cancel appointment'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    _bookingBloc.add(
+      BookingCancelRequested(
+        accessToken: widget.session.accessToken,
+        appointmentId: appt.appointmentId,
+        reason: reason.isEmpty ? null : reason,
       ),
     );
   }
@@ -443,18 +577,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           errorMessage: initialError,
           onVisitTypeChanged: (v) => selectedVisitType = v,
           onDependentChanged: (id) => selectedDependentId = id,
-          onAddDependent: ({
-            required fullName,
-            required dateOfBirth,
-            required relationship,
-            gender,
-          }) => _bookingApi.createDependent(
-            accessToken: widget.session.accessToken,
-            fullName: fullName,
-            dateOfBirth: dateOfBirth,
-            relationship: relationship,
-            gender: gender,
-          ),
+          onAddDependent:
+              ({
+                required fullName,
+                required dateOfBirth,
+                required relationship,
+                gender,
+              }) => _bookingApi.createDependent(
+                accessToken: widget.session.accessToken,
+                fullName: fullName,
+                dateOfBirth: dateOfBirth,
+                relationship: relationship,
+                gender: gender,
+              ),
           onLoadSlots: (d) => _bookingApi.getDoctorSlots(
             accessToken: widget.session.accessToken,
             doctorId: doctor.doctorId,
@@ -660,14 +795,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(edge, Space.s24, edge, Space.s32),
+                  padding: EdgeInsets.fromLTRB(
+                    edge,
+                    Space.s24,
+                    edge,
+                    Space.s32,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Center(
                         child: Semantics(
                           button: true,
-                          label: 'Change profile photo',
+                          label: s.t('Change profile photo'),
                           child: InkWell(
                             onTap: _openEditProfile,
                             borderRadius: Radii.full,
@@ -731,7 +871,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            infoField(s.t('Phone'), displayPhone, tabular: true),
+                            infoField(
+                              s.t('Phone'),
+                              displayPhone,
+                              tabular: true,
+                            ),
                             const Divider(height: 1),
                             infoField(s.t('Email'), allowBreaks(displayEmail)),
                             const Divider(height: 1),
@@ -746,29 +890,99 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                       ),
                       const SizedBox(height: Space.s16),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: Space.s4,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: Space.s4),
                         decoration: BoxDecoration(
                           color: c.bg,
                           borderRadius: Radii.lg,
                         ),
-                        child: Column(
-                          children: [
-                            if (widget.session.user.role ==
-                                UserRole.facilityAdmin) ...[
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            children: [
+                              if (widget.session.user.role ==
+                                  UserRole.facilityAdmin) ...[
+                                ListTile(
+                                  leading: Icon(
+                                    Icons.business_outlined,
+                                    size: 20,
+                                    color: c.brand,
+                                  ),
+                                  title: Text(
+                                    s.pick(
+                                      en: 'Facility profile',
+                                      am: 'የተቋም መገለጫ',
+                                      om: 'Piroofaayilii dhaabbataa',
+                                      ti: 'መግለጺ ትካል',
+                                    ),
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_outlined,
+                                  ),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (routeContext) {
+                                        final isDark =
+                                            Theme.of(routeContext).brightness ==
+                                            Brightness.dark;
+                                        final headerBg = isDark
+                                            ? c.brandNavy
+                                            : c.brand;
+                                        return Scaffold(
+                                          body: SafeArea(
+                                            top: false,
+                                            child: ColoredBox(
+                                              color: headerBg,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  MediConnectTealHeader(
+                                                    centerTitle: true,
+                                                    title: s.pick(
+                                                      en: 'Facility profile',
+                                                      am: 'የተቋም መገለጫ',
+                                                      om: 'Piroofaayilii dhaabbataa',
+                                                      ti: 'መግለጺ ትካል',
+                                                    ),
+                                                    onBack: () => Navigator.of(
+                                                      routeContext,
+                                                    ).maybePop(),
+                                                  ),
+                                                  Expanded(
+                                                    child: MediConnectCurvedBody(
+                                                      child: FacilitySettingsScreen(
+                                                        accessToken: widget
+                                                            .session
+                                                            .accessToken,
+                                                        facilityId:
+                                                            assignedFacilityId,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                              ],
                               ListTile(
                                 leading: Icon(
-                                  Icons.business_outlined,
+                                  Icons.settings_outlined,
                                   size: 20,
                                   color: c.brand,
                                 ),
-                                title: Text(
+                                title: Text(s.t('Settings')),
+                                subtitle: Text(
                                   s.pick(
-                                    en: 'Facility profile',
-                                    am: 'የተቋም መገለጫ',
-                                    om: 'Piroofaayilii dhaabbataa',
-                                    ti: 'መግለጺ ትካል',
+                                    en: 'Calendar, language, theme, and accessibility',
+                                    am: 'የቀን አቆጣጠር፣ ቋንቋ፣ ገጽታ እና ተደራሽነት',
+                                    om: 'Kalandarii, afaan, bifa fi dhaqqabummaa',
+                                    ti: 'ዓውደ ኣዋርሕ፣ ቋንቋ፣ መልክዕን ተበጻሕነትን',
                                   ),
                                 ),
                                 trailing: const Icon(
@@ -776,114 +990,44 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                 ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (routeContext) {
-                                      final isDark =
-                                          Theme.of(routeContext).brightness ==
-                                          Brightness.dark;
-                                      final headerBg = isDark
-                                          ? c.brandNavy
-                                          : c.brand;
-                                      return Scaffold(
-                                        body: SafeArea(
-                                          top: false,
-                                          child: ColoredBox(
-                                            color: headerBg,
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                MediConnectTealHeader(
-                                                  centerTitle: true,
-                                                  title: s.pick(
-                                                    en: 'Facility profile',
-                                                    am: 'የተቋም መገለጫ',
-                                                    om: 'Piroofaayilii dhaabbataa',
-                                                    ti: 'መግለጺ ትካል',
-                                                  ),
-                                                  onBack: () => Navigator.of(
-                                                    routeContext,
-                                                  ).maybePop(),
-                                                ),
-                                                Expanded(
-                                                  child: MediConnectCurvedBody(
-                                                    child:
-                                                        FacilitySettingsScreen(
-                                                          accessToken: widget
-                                                              .session
-                                                              .accessToken,
-                                                          facilityId:
-                                                              assignedFacilityId,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                    builder: (_) => const SettingsScreen(),
                                   ),
                                 ),
                               ),
                               const Divider(height: 1),
-                            ],
-                            ListTile(
-                              leading: Icon(
-                                Icons.settings_outlined,
-                                size: 20,
-                                color: c.brand,
-                              ),
-                              title: Text(s.t('Settings')),
-                              subtitle: Text(
-                                s.pick(
-                                  en: 'Calendar, language, theme, and accessibility',
-                                  am: 'የቀን አቆጣጠር፣ ቋንቋ፣ ገጽታ እና ተደራሽነት',
-                                  om: 'Kalandarii, afaan, bifa fi dhaqqabummaa',
-                                  ti: 'ዓውደ ኣዋርሕ፣ ቋንቋ፣ መልክዕን ተበጻሕነትን',
+                              ListTile(
+                                leading: Icon(
+                                  Icons.lock_outline,
+                                  size: 20,
+                                  color: c.brand,
                                 ),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_outlined,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const SettingsScreen(),
+                                title: Text(s.t('Change password')),
+                                trailing: const Icon(
+                                  Icons.chevron_right_outlined,
                                 ),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: Icon(
-                                Icons.lock_outline,
-                                size: 20,
-                                color: c.brand,
-                              ),
-                              title: Text(s.t('Change password')),
-                              trailing: const Icon(
-                                Icons.chevron_right_outlined,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ChangePasswordScreen(
-                                    accessToken: widget.session.accessToken,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ChangePasswordScreen(
+                                      accessToken: widget.session.accessToken,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: Icon(
-                                Icons.notifications_outlined,
-                                size: 20,
-                                color: c.brand,
+                              const Divider(height: 1),
+                              ListTile(
+                                leading: Icon(
+                                  Icons.notifications_outlined,
+                                  size: 20,
+                                  color: c.brand,
+                                ),
+                                title: Text(s.t('Notifications')),
+                                trailing: const Icon(
+                                  Icons.chevron_right_outlined,
+                                ),
+                                onTap: _openNotifications,
                               ),
-                              title: Text(s.t('Notifications')),
-                              trailing: const Icon(
-                                Icons.chevron_right_outlined,
-                              ),
-                              onTap: _openNotifications,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: Space.s24),
@@ -911,7 +1055,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
     final role = widget.session.user.role;
     final tabs = <({NavigationDestination nav, Widget Function() build})>[
-      if (role == UserRole.checkInStaff)
+      if (role == UserRole.checkInStaff) ...[
         (
           nav: NavigationDestination(
             icon: const Icon(Icons.qr_code_scanner_outlined),
@@ -924,8 +1068,36 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
           ),
-        )
-      else if (role == UserRole.doctor) ...[
+        ),
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.fact_check_outlined),
+            label: s.t('Requests'),
+          ),
+          build: () => StaffApprovalsScreen(
+            accessToken: widget.session.accessToken,
+            api: _bookingApi,
+            receptionApi: _receptionApi,
+            onOpenNotifications: _openNotifications,
+            hasUnreadNotifications: _hasUnreadNotifications,
+          ),
+        ),
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.schedule_outlined),
+            label: s.pick(
+              en: 'Reschedules',
+              am: 'የቀጠሮ መቀየሪያዎች',
+              om: 'Jijjiirraa yeroo',
+              ti: 'ምቕያር ቆጸራ',
+            ),
+          ),
+          build: () => RescheduleRequestsScreen(
+            accessToken: widget.session.accessToken,
+            receptionApi: _receptionApi!,
+          ),
+        ),
+      ] else if (role == UserRole.doctor) ...[
         (
           nav: NavigationDestination(
             icon: const Icon(Icons.dashboard_outlined),
@@ -936,27 +1108,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             bookingApi: _bookingApi,
             doctorApi: _doctorMgmtApi,
             onOpenRequests: () => setState(() => _selectedIndex = 1),
-            onOpenSchedule: () => setState(() => _selectedIndex = 3),
-            onOpenRescheduleRequests: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => RescheduleRequestsScreen(
-                  accessToken: widget.session.accessToken,
-                  api: _bookingApi,
-                ),
-              ),
-            ),
-            onOpenNotifications: _openNotifications,
-            hasUnreadNotifications: _hasUnreadNotifications,
-          ),
-        ),
-        (
-          nav: NavigationDestination(
-            icon: const Icon(Icons.fact_check_outlined),
-            label: s.t('Requests'),
-          ),
-          build: () => StaffApprovalsScreen(
-            accessToken: widget.session.accessToken,
-            api: _bookingApi,
+            onOpenSchedule: () => setState(() => _selectedIndex = 2),
+            onOpenRescheduleRequests: () => setState(() => _selectedIndex = 1),
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
           ),
@@ -969,6 +1122,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           build: () => DoctorAppointmentQueueScreen(
             accessToken: widget.session.accessToken,
             api: _bookingApi,
+            consultationApi: _consultationApi,
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
           ),
@@ -1109,13 +1263,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             onRefresh: () => _bookingBloc.add(
               BookingLoadMyRequested(widget.session.accessToken),
             ),
-            onCancelAppointment: (appt) => _bookingBloc.add(
-              BookingCancelRequested(
-                accessToken: widget.session.accessToken,
-                appointmentId: appt.appointmentId,
-              ),
-            ),
+            onCancelAppointment: _confirmCancel,
             onRescheduleAppointment: _openReschedule,
+            onPayDeposit: _openPayment,
             onSubmitReview: (appt, rating, comment) => _bookingBloc.add(
               BookingReviewRequested(
                 accessToken: widget.session.accessToken,
@@ -1124,11 +1274,23 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 comment: comment,
               ),
             ),
-            onOpenTicket: (appt) => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => QrTicketScreen(appointment: appt),
-              ),
-            ),
+            onOpenTicket: (appt) {
+              if (!appt.canShowQrTicket) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Payment is required before the QR ticket can be shown.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => QrTicketScreen(appointment: appt),
+                ),
+              );
+            },
             onAcceptWaitlistOffer: (entry) => _bookingBloc.add(
               BookingWaitlistAcceptRequested(
                 accessToken: widget.session.accessToken,
@@ -1214,7 +1376,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                         padding: const EdgeInsets.only(right: Space.s8),
                         child: StitchIconButton(
                           icon: Icons.notifications_outlined,
-                          tooltip: 'Notifications',
+                          tooltip: s.t('Notifications'),
                           showUnreadDot: _hasUnreadNotifications,
                           onPressed: _openNotifications,
                           visualSize: 36,

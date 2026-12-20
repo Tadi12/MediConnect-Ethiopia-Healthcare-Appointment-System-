@@ -14,6 +14,12 @@ class PaymentItem {
     this.providerRef,
     this.checkoutUrl,
     this.paidAt,
+    this.txRef,
+    this.chapaRef,
+    this.currency,
+    this.paymentMethod,
+    this.verifiedAt,
+    this.appointmentReference,
   });
 
   final String paymentId;
@@ -24,6 +30,12 @@ class PaymentItem {
   final String? providerRef;
   final String? checkoutUrl;
   final String? paidAt;
+  final String? txRef;
+  final String? chapaRef;
+  final String? currency;
+  final String? paymentMethod;
+  final String? verifiedAt;
+  final String? appointmentReference;
 
   bool get isSucceeded => status == 'SUCCEEDED';
 
@@ -37,6 +49,12 @@ class PaymentItem {
       providerRef: json['providerRef'] as String?,
       checkoutUrl: json['checkoutUrl'] as String?,
       paidAt: json['paidAt'] as String?,
+      txRef: json['txRef'] as String?,
+      chapaRef: json['chapaRef'] as String?,
+      currency: json['currency'] as String?,
+      paymentMethod: json['paymentMethod'] as String?,
+      verifiedAt: json['verifiedAt'] as String?,
+      appointmentReference: json['appointmentReference'] as String?,
     );
   }
 }
@@ -52,9 +70,22 @@ abstract class PaymentGateway {
     required String accessToken,
     required String appointmentId,
   });
+
+  Future<PaymentItem> verifyPayment({
+    required String accessToken,
+    required String paymentId,
+  });
 }
 
-class PaymentApiClient implements PaymentGateway {
+/// Chapa transaction verification by transaction reference (from deep links).
+abstract class ChapaPaymentGateway {
+  Future<PaymentItem> verifyChapaTransaction({
+    required String accessToken,
+    required String txRef,
+  });
+}
+
+class PaymentApiClient implements PaymentGateway, ChapaPaymentGateway {
   PaymentApiClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
       _baseUrl = baseUrl ?? ApiConfig.baseUrl;
@@ -68,17 +99,62 @@ class PaymentApiClient implements PaymentGateway {
     required String appointmentId,
     required String provider,
   }) async {
+    final isChapa = provider.toUpperCase() == 'CHAPA';
+    final uri = isChapa
+        ? Uri.parse('$_baseUrl/payments/chapa/initialize')
+        : Uri.parse('$_baseUrl/appointments/$appointmentId/payments');
+    final body = isChapa
+        ? jsonEncode({'appointmentId': appointmentId})
+        : jsonEncode({'provider': provider});
     final res = await _client.post(
-      Uri.parse('$_baseUrl/appointments/$appointmentId/payments'),
+      uri,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessToken',
       },
-      body: jsonEncode({'provider': provider}),
+      body: body,
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception((data['error'] as String?) ?? 'Could not start payment.');
+    }
+    return PaymentItem.fromJson(data);
+  }
+
+  @override
+  Future<PaymentItem> verifyPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/payments/$paymentId/verify'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not verify payment status.',
+      );
+    }
+    return PaymentItem.fromJson(data);
+  }
+
+  @override
+  Future<PaymentItem> verifyChapaTransaction({
+    required String accessToken,
+    required String txRef,
+  }) async {
+    final res = await _client.get(
+      Uri.parse(
+        '$_baseUrl/payments/chapa/verify/${Uri.encodeComponent(txRef)}',
+      ),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not verify payment status.',
+      );
     }
     return PaymentItem.fromJson(data);
   }

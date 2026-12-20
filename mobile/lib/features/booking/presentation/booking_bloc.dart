@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../data/appointment_actions_api_client.dart';
 import '../data/booking_api_client.dart';
 import '../domain/booking_models.dart';
 
@@ -20,11 +21,13 @@ class BookingCancelRequested extends BookingEvent {
   const BookingCancelRequested({
     required this.accessToken,
     required this.appointmentId,
+    this.reason,
   });
   final String accessToken;
   final String appointmentId;
+  final String? reason;
   @override
-  List<Object?> get props => [accessToken, appointmentId];
+  List<Object?> get props => [accessToken, appointmentId, reason];
 }
 
 class BookingReviewRequested extends BookingEvent {
@@ -160,10 +163,19 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
         ? current.waitlist
         : <WaitlistEntryItem>[];
     try {
-      final updated = await api.cancelAppointment(
-        accessToken: event.accessToken,
-        appointmentId: event.appointmentId,
-      );
+      final actions = api is PatientAppointmentActionsGateway
+          ? api as PatientAppointmentActionsGateway
+          : null;
+      final updated = actions != null
+          ? await actions.cancelAppointmentWithReason(
+              accessToken: event.accessToken,
+              appointmentId: event.appointmentId,
+              reason: event.reason,
+            )
+          : await api.cancelAppointment(
+              accessToken: event.accessToken,
+              appointmentId: event.appointmentId,
+            );
       final next = existing
           .map((a) => a.appointmentId == updated.appointmentId ? updated : a)
           .toList();

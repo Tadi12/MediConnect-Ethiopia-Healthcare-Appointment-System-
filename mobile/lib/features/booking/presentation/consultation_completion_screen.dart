@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../data/appointment_actions_api_client.dart';
 import '../data/booking_api_client.dart';
 import '../domain/booking_models.dart';
 import '../../../core/utils/error_message.dart';
@@ -12,11 +15,13 @@ class ConsultationCompletionScreen extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.api,
+    this.consultationApi,
     required this.appointment,
   });
 
   final String accessToken;
   final BookingGateway api;
+  final DoctorConsultationGateway? consultationApi;
   final AppointmentItem appointment;
 
   @override
@@ -77,13 +82,22 @@ class _ConsultationCompletionScreenState
       _error = null;
     });
     try {
-      await widget.api.updateStatus(
-        accessToken: widget.accessToken,
-        appointmentId: widget.appointment.appointmentId,
-        status: 'Completed',
-        consultationSummary: summary,
-        followUpRecommendation: _followUp,
-      );
+      if (widget.consultationApi != null) {
+        await widget.consultationApi!.completeDoctorConsultation(
+          accessToken: widget.accessToken,
+          appointmentId: widget.appointment.appointmentId,
+          consultationSummary: summary,
+          followUpRecommendation: _followUp,
+        );
+      } else {
+        await widget.api.updateStatus(
+          accessToken: widget.accessToken,
+          appointmentId: widget.appointment.appointmentId,
+          status: 'Completed',
+          consultationSummary: summary,
+          followUpRecommendation: _followUp,
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -240,7 +254,7 @@ class _ConsultationCompletionScreenState
                     maxLines: 8,
                     maxLength: 5000,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText:
                           'Document findings, care provided, and next steps',
                       alignLabelWithHint: true,
@@ -259,8 +273,8 @@ class _ConsultationCompletionScreenState
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _followUp,
-                    decoration: const InputDecoration(
-                      labelText: 'Recommended follow-up',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(context).t('Recommended follow-up'),
                     ),
                     items: const [
                       DropdownMenuItem(value: 'NONE', child: Text('None')),

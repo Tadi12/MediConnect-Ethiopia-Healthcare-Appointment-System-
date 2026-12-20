@@ -44,6 +44,8 @@ class RescheduleRequestItem extends Equatable {
     required this.oldSlotEndUtc,
     this.respondedAt,
     this.rejectionReason,
+    this.reason,
+    this.requestedBy,
   });
 
   final String requestId;
@@ -60,6 +62,8 @@ class RescheduleRequestItem extends Equatable {
   final DateTime oldSlotEndUtc;
   final DateTime? respondedAt;
   final String? rejectionReason;
+  final String? reason;
+  final String? requestedBy;
 
   factory RescheduleRequestItem.fromJson(Map<String, dynamic> json) {
     return RescheduleRequestItem(
@@ -79,6 +83,8 @@ class RescheduleRequestItem extends Equatable {
           ? DateTime.parse(json['respondedAt'] as String)
           : null,
       rejectionReason: json['rejectionReason'] as String?,
+      reason: json['reason'] as String?,
+      requestedBy: json['requestedBy'] as String?,
     );
   }
 
@@ -98,6 +104,8 @@ class RescheduleRequestItem extends Equatable {
     oldSlotEndUtc,
     respondedAt,
     rejectionReason,
+    reason,
+    requestedBy,
   ];
 }
 
@@ -130,6 +138,17 @@ class AppointmentItem extends Equatable {
     this.dependentId,
     this.dependentName,
     this.dependentRelationship,
+    this.checkedInAt,
+    this.approvedBy,
+    this.approvedAt,
+    this.rejectedBy,
+    this.rejectedAt,
+    this.cancelledBy,
+    this.cancelledAt,
+    this.cancellationReason,
+    this.consultationStartedAt,
+    this.consultationCompletedAt,
+    this.rescheduleRequestCount,
   });
 
   final String appointmentId;
@@ -159,12 +178,29 @@ class AppointmentItem extends Equatable {
   final String? dependentId;
   final String? dependentName;
   final String? dependentRelationship;
+  final String? checkedInAt;
+  final String? approvedBy;
+  final String? approvedAt;
+  final String? rejectedBy;
+  final String? rejectedAt;
+  final String? cancelledBy;
+  final String? cancelledAt;
+  final String? cancellationReason;
+  final String? consultationStartedAt;
+  final String? consultationCompletedAt;
+  final int? rescheduleRequestCount;
 
   bool get needsDeposit =>
-      status == 'Pending' &&
+      (status == 'Pending' || status == 'Approved') &&
       depositRequired &&
       (depositAmountEtb ?? 0) > 0 &&
       !depositPaid;
+
+  bool get canShowQrTicket =>
+      status == 'Confirmed' || (status == 'Approved' && !needsDeposit);
+
+  bool get canModify =>
+      status == 'Pending' || status == 'Approved' || status == 'Confirmed';
 
   factory AppointmentItem.fromJson(Map<String, dynamic> json) {
     return AppointmentItem(
@@ -195,6 +231,17 @@ class AppointmentItem extends Equatable {
       dependentId: json['dependentId'] as String?,
       dependentName: json['dependentName'] as String?,
       dependentRelationship: json['dependentRelationship'] as String?,
+      checkedInAt: json['checkedInAt'] as String?,
+      approvedBy: json['approvedBy'] as String?,
+      approvedAt: json['approvedAt'] as String?,
+      rejectedBy: json['rejectedBy'] as String?,
+      rejectedAt: json['rejectedAt'] as String?,
+      cancelledBy: json['cancelledBy'] as String?,
+      cancelledAt: json['cancelledAt'] as String?,
+      cancellationReason: json['cancellationReason'] as String?,
+      consultationStartedAt: json['consultationStartedAt'] as String?,
+      consultationCompletedAt: json['consultationCompletedAt'] as String?,
+      rescheduleRequestCount: (json['rescheduleRequestCount'] as num?)?.toInt(),
     );
   }
 
@@ -227,6 +274,17 @@ class AppointmentItem extends Equatable {
     dependentId,
     dependentName,
     dependentRelationship,
+    checkedInAt,
+    approvedBy,
+    approvedAt,
+    rejectedBy,
+    rejectedAt,
+    cancelledBy,
+    cancelledAt,
+    cancellationReason,
+    consultationStartedAt,
+    consultationCompletedAt,
+    rescheduleRequestCount,
   ];
 }
 

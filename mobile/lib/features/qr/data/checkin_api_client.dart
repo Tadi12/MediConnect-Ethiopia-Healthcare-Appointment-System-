@@ -30,6 +30,11 @@ abstract class CheckInGateway {
     required Map<String, dynamic> payload,
   });
 
+  Future<Map<String, dynamic>> verifyReference({
+    required String accessToken,
+    required String referenceCode,
+  });
+
   Future<void> checkIn({
     required String accessToken,
     required String appointmentId,
@@ -68,6 +73,29 @@ class CheckInApiClient implements CheckInGateway {
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw CheckInApiException(
         message: (data['error'] as String?) ?? 'QR could not be verified.',
+        code: data['code'] as String?,
+      );
+    }
+    return data;
+  }
+
+  @override
+  Future<Map<String, dynamic>> verifyReference({
+    required String accessToken,
+    required String referenceCode,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/reception/appointments/verify/reference'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({'referenceCode': referenceCode.trim()}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw CheckInApiException(
+        message: (data['error'] as String?) ?? 'Reference could not be verified.',
         code: data['code'] as String?,
       );
     }

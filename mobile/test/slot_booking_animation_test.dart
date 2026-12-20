@@ -101,7 +101,7 @@ void main() {
     expect(find.text('Appointment booked'), findsOneWidget);
     expect(
       find.text(
-        'Your appointment is confirmed. Your QR ticket is ready in Bookings.',
+        'Your appointment request was sent to reception. Track its status in Bookings.',
       ),
       findsOneWidget,
     );

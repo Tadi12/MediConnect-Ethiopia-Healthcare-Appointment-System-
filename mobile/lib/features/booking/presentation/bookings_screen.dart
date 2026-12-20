@@ -27,6 +27,7 @@ class BookingsScreen extends StatefulWidget {
     this.onLeaveWaitlist,
     this.onLoadQueueStatus,
     this.onOpenNotifications,
+    this.onPayDeposit,
     this.hasUnreadNotifications = false,
   });
 
@@ -44,6 +45,7 @@ class BookingsScreen extends StatefulWidget {
   final Future<QueueStatusItem> Function(AppointmentItem appointment)?
   onLoadQueueStatus;
   final VoidCallback? onOpenNotifications;
+  final void Function(AppointmentItem appointment)? onPayDeposit;
   final bool hasUnreadNotifications;
 
   @override
@@ -55,8 +57,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
   static const _filters = [
     'All',
     'Pending',
+    'Approved',
     'Confirmed',
     'Checked-In',
+    'In-Consultation',
     'Completed',
     'Cancelled',
     'Expired',
@@ -67,8 +71,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final t = Theme.of(context).textTheme;
     final c = context.colors;
     final isConfirmed =
+        appt.status == 'Approved' ||
         appt.status == 'Confirmed' ||
         appt.status == 'Checked-In' ||
+        appt.status == 'In-Consultation' ||
         appt.status == 'Completed';
 
     showModalBottomSheet<void>(
@@ -101,7 +107,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 children: [
                   StitchIconButton(
                     icon: Icons.close,
-                    tooltip: 'Close',
+                    tooltip: appStringsOf(ctx).t('Close'),
                     visualSize: 36,
                     iconSize: 18,
                     onPressed: () => Navigator.of(ctx).pop(),
@@ -136,9 +142,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     const SizedBox(height: Space.s12),
                     Text(
                       appt.status == 'Pending'
-                          ? 'Your appointment request has been sent to ${appt.doctorName ?? 'the doctor'}. You will receive a notification and QR ticket once reviewed.'
+                          ? 'Your appointment request has been sent to ${appt.facilityName ?? 'the facility'} reception for review. Your QR ticket unlocks once approved.'
+                          : appt.status == 'Approved'
+                          ? 'Your appointment is approved. Pay any required deposit, then show your QR ticket at reception.'
                           : appt.status == 'Confirmed'
                           ? 'Your appointment is confirmed. Show your QR ticket at the facility reception desk.'
+                          : appt.status == 'Cancelled' &&
+                                (appt.cancellationReason?.isNotEmpty ?? false)
+                          ? 'Cancelled: ${appt.cancellationReason}'
                           : 'Status: ${appt.status}.',
                       style: t.bodyMedium?.copyWith(color: c.text2),
                     ),
@@ -184,20 +195,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     Text('Visit Information', style: t.titleSmall),
                     const SizedBox(height: Space.s12),
                     _DetailRow(
-                      label: 'Appointment Date',
+                      label: appStringsOf(ctx).t('Appointment Date'),
                       value: appt.appointmentDate,
                     ),
                     const SizedBox(height: Space.s8),
                     _DetailRow(
-                      label: 'Time Slot',
+                      label: appStringsOf(ctx).t('Time Slot'),
                       value: '${appt.startTime} - ${appt.endTime}',
                     ),
                     const SizedBox(height: Space.s8),
-                    _DetailRow(label: 'Visit Type', value: appt.visitType),
+                    _DetailRow(label: appStringsOf(ctx).t('Visit Type'), value: appt.visitType),
                     if (appt.dependentName != null) ...[
                       const SizedBox(height: Space.s8),
                       _DetailRow(
-                        label: 'Patient',
+                        label: appStringsOf(ctx).t('Patient'),
                         value: appt.dependentRelationship != null
                             ? '${appt.dependentName} (${appt.dependentRelationship})'
                             : appt.dependentName!,
@@ -280,10 +291,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       fg: isConfirmed
                           ? c.onSuccessContainer
                           : c.onWarningContainer,
-                      title: 'Doctor Review',
+                      title: 'Reception Review',
                       subtitle: isConfirmed
-                          ? 'Approved by ${appt.doctorName ?? 'doctor'}'
-                          : 'Waiting for ${appt.doctorName ?? 'doctor'} to approve',
+                          ? 'Approved by reception'
+                          : 'Waiting for reception to approve',
                     ),
                     const SizedBox(height: Space.s12),
                     _TimelineStep(
@@ -300,7 +311,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: Space.s16),
 
-              if (appt.status == 'Confirmed')
+              if (appt.needsDeposit && widget.onPayDeposit != null) ...[
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    widget.onPayDeposit!(appt);
+                  },
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Pay deposit'),
+                ),
+                const SizedBox(height: Space.s12),
+              ],
+              if (appt.canShowQrTicket)
                 FilledButton.icon(
                   onPressed: () {
                     Navigator.of(ctx).pop();
@@ -309,7 +331,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   icon: const Icon(Icons.qr_code_2_rounded),
                   label: const Text('View QR Ticket'),
                 ),
-              if ((appt.status == 'Checked-In' || appt.status == 'Confirmed') &&
+              if ((appt.status == 'Checked-In' ||
+                      appt.status == 'Confirmed' ||
+                      appt.status == 'In-Consultation') &&
                   widget.onLoadQueueStatus != null) ...[
                 const SizedBox(height: Space.s12),
                 _LiveQueueCard(
@@ -320,12 +344,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   onLoad: () => widget.onLoadQueueStatus!(appt),
                 ),
               ],
-              if (appt.status == 'Pending' || appt.status == 'Confirmed') ...[
+              if (appt.canModify) ...[
                 const SizedBox(height: Space.s8),
                 Row(
                   children: [
-                    if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
-                        widget.onRescheduleAppointment != null)
+                    if (appt.canModify && widget.onRescheduleAppointment != null)
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () {
@@ -335,8 +358,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           child: const Text('Reschedule'),
                         ),
                       ),
-                    if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
-                        widget.onRescheduleAppointment != null)
+                    if (appt.canModify && widget.onRescheduleAppointment != null)
                       const SizedBox(width: Space.s8),
                     Expanded(
                       child: OutlinedButton(
@@ -416,8 +438,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   TextField(
                     controller: commentController,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Comments (optional)',
+                    decoration: InputDecoration(
+                      labelText: appStringsOf(ctx).t('Comments (optional)'),
                     ),
                   ),
                   const SizedBox(height: Space.s16),
@@ -535,10 +557,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             Expanded(
                               child: Text(
                                 s.pick(
-                                  en: 'These requests are waiting for the doctor\'s approval. Your QR ticket unlocks once confirmed.',
-                                  am: 'እነዚህ ጥያቄዎች የዶክተሩን ማረጋገጫ እየጠበቁ ናቸው። ከተረጋገጡ በኋላ የQR ቲኬትዎ ይዘጋጃል።',
-                                  om: 'Gaaffileen kun hayyama doktoraa eegaa jiru. Erga mirkanaa\'ee booda tikkeetiin QR keessan ni banama.',
-                                  ti: 'እዞም ሕቶታት ፍቓድ ሓኪም ይጽበዩ ኣለዉ። ምስ ተረጋገጸ ትኬት QR ክኽፈት እዩ።',
+                                  en: 'These requests are waiting for reception approval. Your QR ticket unlocks once approved.',
+                                  am: 'እነዚህ ጥያቄዎች የመቀበያ ክፍል ማረጋገጫ እየጠበቁ ናቸው። ከተፈቀዱ በኋላ የQR ቲኬትዎ ይዘጋጃል።',
+                                  om: 'Gaaffileen kun hayyama kutaa simannaa eegaa jiru. Erga hayyamamee booda tikkeetiin QR keessan ni banama.',
+                                  ti: 'እዞም ሕቶታት ፍቓድ ክፍሊ ቅቡልነት ይጽበዩ ኣለዉ። ምስ ተፈቕደ ትኬት QR ክኽፈት እዩ።',
                                 ),
                                 style: t.bodySmall?.copyWith(
                                   color: c.onWarningContainer,
@@ -658,6 +680,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ? () => _openReviewSheet(context, visible[i])
                     : null,
                 onLoadQueueStatus: widget.onLoadQueueStatus,
+                onPayDeposit: widget.onPayDeposit != null
+                    ? () => widget.onPayDeposit!(visible[i])
+                    : null,
               ),
             ),
       ],
@@ -675,6 +700,7 @@ class _AppointmentCard extends StatelessWidget {
     this.onReschedule,
     this.onReview,
     this.onLoadQueueStatus,
+    this.onPayDeposit,
   });
 
   final AppointmentItem appt;
@@ -684,6 +710,7 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback? onReschedule;
   final VoidCallback? onReview;
+  final VoidCallback? onPayDeposit;
   final Future<QueueStatusItem> Function(AppointmentItem appointment)?
   onLoadQueueStatus;
 
@@ -713,10 +740,12 @@ class _AppointmentCard extends StatelessWidget {
                     const SizedBox(height: Space.s2),
                     Text(
                       appt.facilityName ??
-                          (appt.status == 'Confirmed'
+                          (appt.status == 'Approved'
+                              ? 'Approved — pay deposit if required'
+                              : appt.status == 'Confirmed'
                               ? 'Ready for check-in'
                               : appt.status == 'Pending'
-                              ? 'Awaiting approval'
+                              ? 'Awaiting reception review'
                               : 'Request reviewed'),
                       style: t.bodyMedium?.copyWith(color: c.text2),
                     ),
@@ -796,10 +825,10 @@ class _AppointmentCard extends StatelessWidget {
             const SizedBox(height: Space.s8),
             Text(
               s.pick(
-                en: 'Awaiting review by ${appt.doctorName ?? 'your doctor'}. Your QR ticket will be issued once approved.',
-                am: 'በዶክተሩ እየተገመገመ ነው። ከተረጋገጠ በኋላ የQR ቲኬት ይሰጣል።',
-                om: 'Gamaaggama ${appt.doctorName ?? 'doktoraa'} eegaa jira. Erga hayyamamee booda tikkeetiin QR ni kennama.',
-                ti: 'ብ${appt.doctorName ?? 'ሓኪምኩም'} ይግምገም ኣሎ። ምስ ተፈቕደ ትኬት QR ክውሃብ እዩ።',
+                en: 'Awaiting reception review. Your QR ticket will be issued once approved.',
+                am: 'በመቀበያ ክፍል እየተገመገመ ነው። ከተፈቀደ በኋላ የQR ቲኬት ይሰጣል።',
+                om: 'Gamaaggama kutaa simannaa eegaa jira. Erga hayyamamee booda tikkeetiin QR ni kennama.',
+                ti: 'ብክፍሊ ቅቡልነት ይግምገም ኣሎ። ምስ ተፈቕደ ትኬት QR ክውሃብ እዩ።',
               ),
               style: t.bodySmall?.copyWith(color: c.text2),
             ),
@@ -871,7 +900,13 @@ class _AppointmentCard extends StatelessWidget {
             spacing: Space.s8,
             runSpacing: Space.s8,
             children: [
-              if (appt.status == 'Confirmed')
+              if (appt.needsDeposit && onPayDeposit != null)
+                FilledButton.icon(
+                  onPressed: onPayDeposit,
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: Text(s.t('Pay deposit')),
+                ),
+              if (appt.canShowQrTicket)
                 FilledButton.icon(
                   onPressed: onOpenTicket,
                   icon: const Icon(Icons.qr_code_2_rounded, size: 18),
@@ -881,13 +916,12 @@ class _AppointmentCard extends StatelessWidget {
                 onPressed: onTapDetails,
                 child: Text(s.t('Details')),
               ),
-              if ((appt.status == 'Pending' || appt.status == 'Confirmed') &&
-                  onReschedule != null)
+              if (appt.canModify && onReschedule != null)
                 OutlinedButton(
                   onPressed: onReschedule,
                   child: Text(s.t('Reschedule')),
                 ),
-              if (appt.status == 'Pending' || appt.status == 'Confirmed')
+              if (appt.canModify)
                 TextButton(
                   onPressed: onCancel,
                   style: TextButton.styleFrom(foregroundColor: c.danger),

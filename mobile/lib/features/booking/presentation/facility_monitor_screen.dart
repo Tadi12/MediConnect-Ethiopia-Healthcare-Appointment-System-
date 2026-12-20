@@ -51,8 +51,10 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
   static const _statusFilters = [
     'All',
     'Pending',
+    'Approved',
     'Confirmed',
     'Checked-In',
+    'In-Consultation',
     'Completed',
     'Cancelled',
     'Expired',
@@ -232,7 +234,34 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                 const SizedBox(height: Space.s4),
                 Text(item.reasonForVisit!, style: t.bodyMedium),
               ],
+              if (item.cancellationReason?.isNotEmpty == true) ...[
+                const SizedBox(height: Space.s8),
+                Text('Cancellation reason', style: t.labelLarge),
+                const SizedBox(height: Space.s4),
+                Text(item.cancellationReason!, style: t.bodyMedium),
+              ],
+              if (item.cancelledAt != null && item.cancelledAt!.isNotEmpty) ...[
+                const SizedBox(height: Space.s4),
+                Text(
+                  'Cancelled at ${item.cancelledAt}',
+                  style: t.bodySmall,
+                ),
+              ],
               const SizedBox(height: Space.s16),
+              if (item.canModify) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _cancelAppointment(item);
+                    },
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancel appointment'),
+                  ),
+                ),
+                const SizedBox(height: Space.s8),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
@@ -245,6 +274,77 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
         );
       },
     );
+  }
+
+  Future<void> _cancelAppointment(AppointmentItem item) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel appointment?'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: appStringsOf(context).t('Cancellation reason'),
+            hintText: 'Tell the patient why this appointment is cancelled',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Keep appointment'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.length >= 3) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Cancel appointment'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || reason.length < 3 || !mounted) return;
+    try {
+      final res = await _client.patch(
+        Uri.parse('$_baseUrl/appointments/${item.appointmentId}/cancel'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${widget.accessToken}',
+        },
+        body: jsonEncode({'reason': reason}),
+      );
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw Exception(
+          (_decodeMessage(res.body)) ?? 'Could not cancel appointment.',
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Appointment cancelled. The patient was notified.'),
+          duration: Duration(milliseconds: 1800),
+        ),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(errorMessageOf(e))));
+    }
+  }
+
+  String? _decodeMessage(String body) {
+    try {
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      return data['error'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 
   Widget _detail(BuildContext context, String label, String value) {
@@ -273,13 +373,16 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]}${hour >= 12 ? ' PM' : ' AM'}';
   }
 
-  String _statusLabel(String status) =>
-      status == 'Pending' ? 'Pending Doctor Review' : status;
+  String _statusLabel(String status) => switch (status) {
+    'Pending' => 'Pending Reception Review',
+    _ => status,
+  };
 
   Color _statusColor(BuildContext context, String status) {
     final c = context.colors;
     return switch (status) {
-      'Confirmed' || 'Checked-In' || 'Completed' => c.success,
+      'Approved' || 'Confirmed' || 'Checked-In' || 'Completed' => c.success,
+      'In-Consultation' => c.brand,
       'Pending' => c.warning,
       'Cancelled' || 'Rejected' || 'Expired' || 'Missed' => c.danger,
       _ => c.text2,
@@ -498,15 +601,15 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
           controller: _searchController,
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _load(),
-          decoration: const InputDecoration(
-            labelText: 'Search patient or reference ID',
+          decoration: InputDecoration(
+            labelText: appStringsOf(context).t('Search patient or reference ID'),
             prefixIcon: Icon(Icons.search_outlined),
           ),
         );
         final department = DropdownButtonFormField<String>(
           initialValue: _departmentId ?? '',
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Department'),
+          decoration: InputDecoration(labelText: appStringsOf(context).t('Department')),
           items: departmentItems,
           onChanged: (value) {
             setState(
@@ -639,31 +742,31 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                                   cols;
                               final tiles = [
                                 _CountTile(
-                                  label: 'Pending review',
+                                  label: s.t('Pending review'),
                                   value: _counts['pending'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Confirmed',
+                                  label: s.t('Confirmed'),
                                   value: _counts['confirmed'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Checked in',
+                                  label: s.t('Checked in'),
                                   value: _counts['checkedIn'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Completed',
+                                  label: s.t('Completed'),
                                   value: _counts['completed'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Cancelled',
+                                  label: s.t('Cancelled'),
                                   value: _counts['cancelled'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Expired',
+                                  label: s.t('Expired'),
                                   value: _counts['expired'] ?? 0,
                                 ),
                                 _CountTile(
-                                  label: 'Missed',
+                                  label: s.t('Missed'),
                                   value: _counts['missed'] ?? 0,
                                 ),
                               ];

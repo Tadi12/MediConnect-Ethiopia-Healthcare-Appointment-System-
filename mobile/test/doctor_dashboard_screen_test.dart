@@ -67,7 +67,8 @@ class _FakeBookingApi extends BookingApiClient {
   Future<List<AppointmentItem>> getDoctorQueue({
     required String accessToken,
   }) async {
-    return [_item(id: 'a1', status: 'Pending', date: today, start: '09:00')];
+    if (failReschedule) throw Exception('queue endpoint unavailable');
+    return [_item(id: 'a1', status: 'Checked-In', date: today, start: '09:00')];
   }
 
   @override
@@ -77,32 +78,6 @@ class _FakeBookingApi extends BookingApiClient {
     return [
       _item(id: 'a2', status: 'Confirmed', date: today, start: '08:30'),
       _item(id: 'a3', status: 'Checked-In', date: today, start: '09:30'),
-    ];
-  }
-
-  @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async {
-    if (failReschedule) throw Exception('reschedule endpoint unavailable');
-    final start = DateTime.utc(2026, 12, 20, 6, 30);
-    return [
-      RescheduleRequestItem(
-        requestId: 'r1',
-        appointmentId: 'a1',
-        referenceCode: 'MC-A1',
-        patientId: 'p1',
-        patientName: 'Abebe Kebede',
-        patientPhone: '+251900000000',
-        status: 'Pending',
-        requestedAt: DateTime.utc(2026, 12, 15, 5),
-        newSlotStartUtc: start,
-        newSlotEndUtc: start.add(const Duration(minutes: 30)),
-        oldSlotStartUtc: start.subtract(const Duration(days: 1)),
-        oldSlotEndUtc: start
-            .subtract(const Duration(days: 1))
-            .add(const Duration(minutes: 30)),
-      ),
     ];
   }
 }
@@ -150,11 +125,11 @@ void main() {
     await _pumpDashboard(tester);
 
     expect(find.text('Dr. Selam Bekele'), findsWidgets);
-    expect(find.text('Pending Requests'), findsWidgets);
+    expect(find.text('Waiting Room'), findsWidgets);
     expect(find.text('Abebe Kebede'), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

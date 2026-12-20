@@ -11,6 +11,7 @@ import 'core/l10n/app_strings.dart';
 import 'core/services/app_services.dart';
 import 'core/services/error_tracking_service.dart';
 import 'core/services/location_service.dart';
+import 'core/services/payment_deep_link_service.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/services/voice_input_service.dart';
 import 'core/services/voice_output_service.dart';
@@ -31,6 +32,7 @@ import 'features/facility_registration/data/facility_application_api_client.dart
 import 'features/notifications/data/notification_api_client.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
 import 'features/auth/presentation/applicant_registration_screen.dart';
+import 'features/booking/presentation/payment_result_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -107,6 +109,7 @@ class MediConnectApp extends StatelessWidget {
     this.tokenStorage,
     this.facilityApplicationGateway,
     this.pushService,
+    this.paymentDeepLinks,
     this.showSplash = true,
   });
 
@@ -114,6 +117,7 @@ class MediConnectApp extends StatelessWidget {
   final TokenStorage? tokenStorage;
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
+  final PaymentDeepLinkSource? paymentDeepLinks;
   final bool showSplash;
 
   @override
@@ -174,6 +178,7 @@ class MediConnectApp extends StatelessWidget {
               home: _AuthGate(
                 facilityApplicationGateway: facilityApplicationGateway,
                 pushService: pushService,
+                paymentDeepLinks: paymentDeepLinks,
                 showSplash: showSplash,
               ),
             );
@@ -188,11 +193,13 @@ class _AuthGate extends StatefulWidget {
   const _AuthGate({
     this.facilityApplicationGateway,
     this.pushService,
+    this.paymentDeepLinks,
     this.showSplash = true,
   });
 
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
+  final PaymentDeepLinkSource? paymentDeepLinks;
   final bool showSplash;
 
   @override
@@ -208,6 +215,11 @@ class _AuthGateState extends State<_AuthGate> {
 
   late final PushNotificationService _pushService;
   late final bool _ownsPushService;
+  late final PaymentDeepLinkSource _paymentDeepLinks;
+  StreamSubscription<Uri>? _paymentDeepLinkSub;
+  PaymentDeepLink? _pendingPaymentLink;
+  String? _lastOpenedPaymentKey;
+  bool _openingPaymentResult = false;
   String? _lastAccessToken;
 
   @override
@@ -229,6 +241,9 @@ class _AuthGateState extends State<_AuthGate> {
       );
     };
     _pushService.onMessageTap = (_) => _openNotifications();
+    _paymentDeepLinks =
+        widget.paymentDeepLinks ?? AppLinksPaymentDeepLinkSource();
+    unawaited(_initPaymentDeepLinks());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<AuthBloc>().add(const AuthSessionRestoreRequested());
@@ -236,8 +251,72 @@ class _AuthGateState extends State<_AuthGate> {
     });
   }
 
+  Future<void> _initPaymentDeepLinks() async {
+    try {
+      final initial = await _paymentDeepLinks.getInitialLink();
+      if (initial != null && mounted) {
+        _onPaymentDeepLink(initial);
+      }
+    } catch (_) {
+      // Deep link lookup failure is non-fatal.
+    }
+    _paymentDeepLinkSub = _paymentDeepLinks.uriLinkStream.listen(
+      (uri) {
+        if (mounted) _onPaymentDeepLink(uri);
+      },
+      onError: (_) {
+        // Ignore malformed platform link events.
+      },
+    );
+  }
+
+  void _onPaymentDeepLink(Uri uri) {
+    final link = parsePaymentDeepLink(uri);
+    if (link == null) return;
+    _pendingPaymentLink = link;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tryOpenPaymentResult();
+    });
+  }
+
+  void _tryOpenPaymentResult() {
+    if (!mounted || _openingPaymentResult) return;
+    final link = _pendingPaymentLink;
+    if (link == null) return;
+    final token = _lastAccessToken;
+    if (token == null) return;
+    final key = link.txRef != null
+        ? 'tx:${link.txRef}'
+        : 'uri:${link.uri.toString()}';
+    _pendingPaymentLink = null;
+    if (key == _lastOpenedPaymentKey) return;
+    _lastOpenedPaymentKey = key;
+    _openingPaymentResult = true;
+    unawaited(_openPaymentResult(token, link));
+  }
+
+  Future<void> _openPaymentResult(
+    String accessToken,
+    PaymentDeepLink link,
+  ) async {
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentResultScreen(
+            accessToken: accessToken,
+            txRef: link.txRef ?? '',
+            linkError: link.errorMessage,
+          ),
+        ),
+      );
+    } finally {
+      _openingPaymentResult = false;
+    }
+  }
+
   @override
   void dispose() {
+    unawaited(_paymentDeepLinkSub?.cancel());
     if (_ownsPushService) {
       unawaited(_pushService.dispose());
     }
@@ -272,6 +351,9 @@ class _AuthGateState extends State<_AuthGate> {
           if (_pushService.consumePendingTap() != null) {
             _openNotifications();
           }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _tryOpenPaymentResult();
+          });
         } else if (state is AuthUnauthenticated) {
           if (_lastAccessToken != null) {
             final accessToken = _lastAccessToken!;

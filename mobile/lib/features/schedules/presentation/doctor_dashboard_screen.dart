@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +9,6 @@ import '../../../design/tokens.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../data/doctor_management_api_client.dart';
-import '../../../core/utils/error_message.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
   const DoctorDashboardScreen({
@@ -19,9 +16,9 @@ class DoctorDashboardScreen extends StatefulWidget {
     required this.accessToken,
     required this.bookingApi,
     required this.doctorApi,
-    required this.onOpenRequests,
+    this.onOpenRequests,
     required this.onOpenSchedule,
-    required this.onOpenRescheduleRequests,
+    this.onOpenRescheduleRequests,
     this.onOpenNotifications,
     this.hasUnreadNotifications = false,
   });
@@ -29,9 +26,9 @@ class DoctorDashboardScreen extends StatefulWidget {
   final String accessToken;
   final BookingGateway bookingApi;
   final DoctorManagementGateway doctorApi;
-  final VoidCallback onOpenRequests;
+  final VoidCallback? onOpenRequests;
   final VoidCallback onOpenSchedule;
-  final VoidCallback onOpenRescheduleRequests;
+  final VoidCallback? onOpenRescheduleRequests;
   final VoidCallback? onOpenNotifications;
   final bool hasUnreadNotifications;
 
@@ -41,9 +38,8 @@ class DoctorDashboardScreen extends StatefulWidget {
 
 class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   DoctorProfileDetail? _profile;
-  List<AppointmentItem> _requests = const [];
+  List<AppointmentItem> _queue = const [];
   List<AppointmentItem> _appointments = const [];
-  List<RescheduleRequestItem> _rescheduleRequests = const [];
   bool _loading = true;
   bool _failed = false;
   String? _actionMessage;
@@ -85,25 +81,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             accessToken: widget.accessToken,
           ),
         ),
-        _tryLoad(
-          () => widget.bookingApi.listPendingRescheduleRequestsForDoctor(
-            accessToken: widget.accessToken,
-          ),
-        ),
       ]);
       if (!mounted || generation != _loadGeneration) return;
 
       final hasPartialFailure =
-          values[0] == null ||
-          values[1] == null ||
-          values[2] == null ||
-          values[3] == null;
+          values[0] == null || values[1] == null || values[2] == null;
       setState(() {
         _profile = values[0] as DoctorProfileDetail? ?? _profile;
-        _requests = values[1] as List<AppointmentItem>? ?? _requests;
+        _queue = values[1] as List<AppointmentItem>? ?? _queue;
         _appointments = values[2] as List<AppointmentItem>? ?? _appointments;
-        _rescheduleRequests =
-            values[3] as List<RescheduleRequestItem>? ?? _rescheduleRequests;
         _loading = false;
         _failed = _profile == null;
         if (_failed) {
@@ -145,139 +131,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           .toList()
         ..sort((a, b) => b.appointmentDate.compareTo(a.appointmentDate));
 
-  Future<void> _setRequestStatus(AppointmentItem item, String status) async {
-    String? reason;
-    if (status == 'Rejected') {
-      final controller = TextEditingController();
-      reason = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Reject appointment?'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Reason for rejection',
-              hintText: 'Tell the patient why this request cannot be accepted',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
-              },
-              child: const Text('Reject request'),
-            ),
-          ],
-        ),
-      );
-      controller.dispose();
-      if (reason == null || reason.isEmpty) return;
-    }
-
-    try {
-      await widget.bookingApi.updateStatus(
-        accessToken: widget.accessToken,
-        appointmentId: item.appointmentId,
-        status: status,
-        rejectionReason: reason,
-      );
-      if (!mounted) return;
-      setState(() => _actionMessage = 'Request ${status.toLowerCase()}.');
-      await _load();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _actionMessage = errorMessageOf(error));
-    }
-  }
-
-  Future<void> _setRescheduleRequestStatus(
-    RescheduleRequestItem item,
-    String status,
-  ) async {
-    String? reason;
-    if (status == 'Rejected') {
-      final controller = TextEditingController();
-      reason = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Reject reschedule request?'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Reason for rejection',
-              hintText: 'Tell the patient why this cannot be accepted',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
-              },
-              child: const Text('Reject request'),
-            ),
-          ],
-        ),
-      );
-      controller.dispose();
-      if (reason == null || reason.isEmpty) return;
-    }
-
-    final previous = List<RescheduleRequestItem>.from(_rescheduleRequests);
-    setState(() {
-      _rescheduleRequests = _rescheduleRequests
-          .where((entry) => entry.requestId != item.requestId)
-          .toList();
-      _actionMessage = 'Reschedule request ${status.toLowerCase()}.';
-    });
-
-    try {
-      if (status == 'Approved') {
-        await widget.bookingApi.approveRescheduleRequest(
-          accessToken: widget.accessToken,
-          requestId: item.requestId,
-        );
-      } else {
-        await widget.bookingApi.rejectRescheduleRequest(
-          accessToken: widget.accessToken,
-          requestId: item.requestId,
-          rejectionReason: reason!,
-        );
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Reschedule request ${status.toLowerCase()}.'),
-          duration: const Duration(milliseconds: 1500),
-        ),
-      );
-      unawaited(_load());
-    } catch (error) {
-      if (!mounted) return;
-      final message = errorMessageOf(error);
-      setState(() {
-        _rescheduleRequests = previous;
-        _actionMessage = message;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-    }
-  }
-
   String _time(String raw) {
     final parts = raw.split(':');
     if (parts.length < 2) return raw;
@@ -294,8 +147,11 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final profile = _profile;
-    final pending = _requests
-        .where((item) => item.status == 'Pending')
+    final waiting = _queue
+        .where(
+          (item) =>
+              item.status == 'Checked-In' || item.status == 'In-Consultation',
+        )
         .toList();
     final today = _todaySchedule;
     final cancelled = _cancelledAppointments;
@@ -325,9 +181,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
     final cards = [
       _MetricCard(
-        label: s.t('Pending Requests'),
-        value: '${pending.length}',
-        icon: Icons.pending_actions_outlined,
+        label: s.pick(
+          en: 'Waiting Room',
+          am: 'የመጠበቂያ ክፍል',
+          om: 'Kutaa Eegumsaa',
+          ti: 'ናይ ምጽባይ ክፍሊ',
+        ),
+        value: '${waiting.length}',
+        icon: Icons.meeting_room_outlined,
         tone: colors.warning,
       ),
       _MetricCard(
@@ -348,10 +209,10 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         tone: colors.secondary,
       ),
       _MetricCard(
-        label: s.t('Reschedule Requests'),
-        value: '${_rescheduleRequests.length}',
-        icon: Icons.schedule_outlined,
-        tone: colors.brand,
+        label: s.t('Cancelled'),
+        value: '${cancelled.length}',
+        icon: Icons.cancel_outlined,
+        tone: colors.danger,
       ),
     ];
 
@@ -449,8 +310,13 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ),
           const SizedBox(height: Space.s24),
           _SectionHeading(
-            title: s.t('Pending Requests'),
-            actionLabel: '${s.t('Review all')} (${pending.length})',
+            title: s.pick(
+              en: 'Waiting Room',
+              am: 'የመጠበቂያ ክፍል',
+              om: 'Kutaa Eegumsaa',
+              ti: 'ናይ ምጽባይ ክፍሊ',
+            ),
+            actionLabel: '${s.t('Open queue')} (${waiting.length})',
             onAction: widget.onOpenRequests,
           ),
           const SizedBox(height: Space.s12),
@@ -465,27 +331,36 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ],
           if (_loading)
             const LinearProgressIndicator()
-          else if (pending.isEmpty)
+          else if (waiting.isEmpty)
             StitchEmptyState(
-              icon: Icons.inbox_outlined,
+              icon: Icons.meeting_room_outlined,
               title: s.pick(
-                en: "You're all caught up",
-                am: 'ሁሉም ተጠናቋል',
-                om: 'Hundi xumurameera',
-                ti: 'ኩሉ ተዛዚሙ',
+                en: 'No one is waiting',
+                am: 'በመጠባበቅ ላይ ማንም የለም',
+                om: 'Namaan eegu hin jiru',
+                ti: 'ዝጽበ የለን',
               ),
               subtitle: s.pick(
-                en: 'New appointment requests will appear here.',
-                am: 'አዲስ የቀጠሮ ጥያቄዎች እዚህ ይታያሉ።',
-                om: 'Gaaffileen beellamaa haaraan asitti mul\'atu.',
-                ti: 'ሓደሽቲ ሕቶታት ቆጸራ ኣብዚ ክረኣዩ እዮም።',
+                en: 'Checked-in patients will appear here.',
+                am: 'የገቡ ታካሚዎች እዚህ ይታያሉ።',
+                om: 'Dhukkubsatoonni galan asitti mul\'atu.',
+                ti: 'ዝኣተዉ ሕሙማት ኣብዚ ክረኣዩ እዮም።',
               ),
             )
           else
-            _RequestCard(
-              item: pending.first,
-              onApprove: () => _setRequestStatus(pending.first, 'Confirmed'),
-              onReject: () => _setRequestStatus(pending.first, 'Rejected'),
+            StitchCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < waiting.length; i++) ...[
+                    _ScheduleRow(
+                      item: waiting[i],
+                      time: _time(waiting[i].startTime),
+                    ),
+                    if (i != waiting.length - 1) const Divider(height: 1),
+                  ],
+                ],
+              ),
             ),
           const SizedBox(height: Space.s24),
           _SectionHeading(
@@ -530,39 +405,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                     if (i != today.length - 1) const Divider(height: 1),
                   ],
                 ],
-              ),
-            ),
-          const SizedBox(height: Space.s24),
-          _SectionHeading(
-            title: s.t('Reschedule Requests'),
-            actionLabel: '${s.t('Review all')} (${_rescheduleRequests.length})',
-            onAction: widget.onOpenRescheduleRequests,
-          ),
-          const SizedBox(height: Space.s12),
-          if (_loading)
-            const LinearProgressIndicator()
-          else if (_rescheduleRequests.isEmpty)
-            StitchEmptyState(
-              icon: Icons.schedule_outlined,
-              title: s.pick(
-                en: 'No pending reschedule requests',
-                am: 'የሚጠበቅ የቀጠሮ መቀየር ጥያቄ የለም',
-                om: 'Gaaffiin yeroo jijjiiruu eegu hin jiru',
-                ti: 'ዝጽበ ሕቶ ምቕያር ቆጸራ የለን',
-              ),
-              subtitle: s.pick(
-                en: "Patients' reschedule requests will appear here.",
-                am: 'የታካሚዎች የቀጠሮ መቀየር ጥያቄዎች እዚህ ይታያሉ።',
-                om: 'Gaaffileen yeroo jijjiiruu dhukkubsattootaa asitti mul\'atu.',
-                ti: 'ሕቶታት ምቕያር ቆጸራ ሕሙማት ኣብዚ ክረኣዩ እዮም።',
-              ),
-            )
-          else
-            ..._rescheduleRequests.map(
-              (item) => _RescheduleRequestCard(
-                item: item,
-                onApprove: () => _setRescheduleRequestStatus(item, 'Approved'),
-                onReject: () => _setRescheduleRequestStatus(item, 'Rejected'),
               ),
             ),
           const SizedBox(height: Space.s24),
@@ -676,83 +518,6 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({
-    required this.item,
-    required this.onApprove,
-    required this.onReject,
-  });
-  final AppointmentItem item;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-    return StitchCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              StitchAvatar(
-                name: item.patientName ?? item.referenceCode,
-                size: 42,
-              ),
-              const SizedBox(width: Space.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.patientName ?? 'Patient',
-                      style: text.titleMedium,
-                    ),
-                    Text(
-                      '${item.visitType == 'FOLLOW_UP' ? 'Follow-Up' : 'Initial Visit'} · Today, ${_formatTime(item.startTime)}',
-                      style: text.bodySmall?.copyWith(color: colors.text2),
-                    ),
-                  ],
-                ),
-              ),
-              const StitchStatusBadge(
-                label: 'Pending',
-                tone: StitchBadgeTone.warning,
-              ),
-            ],
-          ),
-          if (item.reasonForVisit?.isNotEmpty == true) ...[
-            const SizedBox(height: Space.s12),
-            Text(
-              'Clinical reason: ${item.reasonForVisit}',
-              style: text.bodyMedium?.copyWith(color: colors.text2),
-            ),
-          ],
-          const SizedBox(height: Space.s16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: onApprove,
-                  child: const Text('Approve'),
-                ),
-              ),
-              const SizedBox(width: Space.s8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onReject,
-                  child: const Text('Reject'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ScheduleRow extends StatelessWidget {
   const _ScheduleRow({
     required this.item,
@@ -795,111 +560,3 @@ class _ScheduleRow extends StatelessWidget {
   }
 }
 
-class _RescheduleRequestCard extends StatelessWidget {
-  const _RescheduleRequestCard({
-    required this.item,
-    required this.onApprove,
-    required this.onReject,
-  });
-  final RescheduleRequestItem item;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-    return StitchCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              StitchAvatar(name: item.patientName ?? 'Patient', size: 42),
-              const SizedBox(width: Space.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.patientName ?? 'Patient',
-                      style: text.titleMedium,
-                    ),
-                    Text(
-                      '${_formatDate(item.newSlotStartUtc)} · '
-                      '${_formatTimeOfDay(item.newSlotStartUtc)}–'
-                      '${_formatTimeOfDay(item.newSlotEndUtc)}',
-                      style: text.bodySmall?.copyWith(color: colors.text2),
-                    ),
-                    const SizedBox(height: Space.s4),
-                    Text(
-                      'Reference: ${item.referenceCode}',
-                      style: text.labelSmall?.copyWith(color: colors.text2),
-                    ),
-                  ],
-                ),
-              ),
-              const StitchStatusBadge(
-                label: 'Pending',
-                tone: StitchBadgeTone.warning,
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.s16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: onApprove,
-                  child: const Text('Approve'),
-                ),
-              ),
-              const SizedBox(width: Space.s8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onReject,
-                  child: const Text('Reject'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _formatDate(DateTime utc) {
-  final eat = toEatTime(utc);
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${months[eat.month - 1]} ${eat.day}, ${eat.year}';
-}
-
-String _formatTimeOfDay(DateTime utc) {
-  final eat = toEatTime(utc);
-  final hour = eat.hour;
-  final suffix = hour >= 12 ? 'PM' : 'AM';
-  final shown = hour % 12 == 0 ? 12 : hour % 12;
-  return '$shown:${eat.minute.toString().padLeft(2, '0')} $suffix';
-}
-
-String _formatTime(String raw) {
-  final parts = raw.split(':');
-  if (parts.length < 2) return raw;
-  final hour = int.tryParse(parts[0]);
-  if (hour == null) return raw;
-  return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-}

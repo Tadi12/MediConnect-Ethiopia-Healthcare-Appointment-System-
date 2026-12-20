@@ -48,7 +48,8 @@ class SlotBookingScreen extends StatefulWidget {
     required String dateOfBirth,
     required String relationship,
     String? gender,
-  })? onAddDependent;
+  })?
+  onAddDependent;
   final ValueChanged<String?>? onDependentChanged;
   final bool showVisitTypeSelector;
   final String? initialDateYmd;
@@ -208,16 +209,11 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    s.t('Add family member'),
-                    style: t.titleMedium,
-                  ),
+                  Text(s.t('Add family member'), style: t.titleMedium),
                   const SizedBox(height: Space.s12),
                   TextField(
                     controller: nameCtrl,
-                    decoration: InputDecoration(
-                      labelText: s.t('Full name'),
-                    ),
+                    decoration: InputDecoration(labelText: s.t('Full name')),
                   ),
                   const SizedBox(height: Space.s12),
                   TextField(
@@ -291,8 +287,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             if (name.length < 2 ||
                                 !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dob)) {
                               setSheetState(() {
-                                sheetError =
-                                    'Enter full name and date of birth as YYYY-MM-DD.';
+                                sheetError = 'Enter full name and date of birth as YYYY-MM-DD.';
                               });
                               return;
                             }
@@ -399,10 +394,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             )
           : widget.facility.approvalPolicy == 'AUTO_CONFIRM'
           ? s.pick(
-              en: 'Your appointment is confirmed. Your QR ticket is ready in Bookings.',
-              am: 'ቀጠሮዎ ተረጋግጧል። የQR ቲኬትዎ በቀጠሮዎች ገጽ ዝግጁ ነው።',
-              om: 'Beellamni keessan mirkanaa\'eera. Tikkeetiin QR keessan Beellamoota keessatti qophii dha.',
-              ti: 'ቆጸራኹም ተረጋጊጹ ኣሎ። ትኬት QR ኣብ ቆጸራታት ተዳልዩ ኣሎ።',
+              en: 'Your appointment request was sent to reception. Track its status in Bookings.',
+              am: 'የቀጠሮ ጥያቄዎ ወደ መቀበያ ክፍል ተልኳል። ሁኔታውን ከቀጠሮዎች ገጽ ይከታተሉ።',
+              om: 'Gaaffiin beellama keessanii gara kutaa simannaa ergameera. Haala isaa Beellamoota keessatti hordofaa.',
+              ti: 'ሕቶ ቆጸራኹም ናብ ክፍሊ ቅቡልነት ተላኢኹ ኣሎ። ኩነታቱ ኣብ ቆጸራታት ተኸታተሉ።',
             )
           : s.pick(
               en: 'Your request was sent to the doctor. Track its status in Bookings.',
@@ -472,434 +467,457 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(edge, Space.s20, edge, Space.s32),
+                    padding: EdgeInsets.fromLTRB(
+                      edge,
+                      Space.s20,
+                      edge,
+                      Space.s32,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    _BookingStepTracker(
-                      s: s,
-                      isReschedule: widget.isReschedule,
-                      hasSlot: _selected != null,
-                      hasReason: _reasonController.text.trim().isNotEmpty,
-                      completed: _success,
-                    ),
-                    const SizedBox(height: Space.s12),
-                    StitchCard(
-                      child: Row(
-                        children: [
-                          StitchAvatar(name: widget.doctor.fullName, size: 48),
-                          const SizedBox(width: Space.s12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                        _BookingStepTracker(
+                          s: s,
+                          isReschedule: widget.isReschedule,
+                          hasSlot: _selected != null,
+                          hasReason: _reasonController.text.trim().isNotEmpty,
+                          completed: _success,
+                        ),
+                        const SizedBox(height: Space.s12),
+                        StitchCard(
+                          child: Row(
+                            children: [
+                              StitchAvatar(
+                                name: widget.doctor.fullName,
+                                size: 48,
+                              ),
+                              const SizedBox(width: Space.s12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        widget.doctor.fullName,
-                                        style: t.titleSmall,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            widget.doctor.fullName,
+                                            style: t.titleSmall,
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.verified_outlined,
+                                          size: 18,
+                                          color: c.brand,
+                                        ),
+                                      ],
                                     ),
-                                    Icon(
-                                      Icons.verified_outlined,
-                                      size: 18,
-                                      color: c.brand,
+                                    if (widget.doctor.qualification != null &&
+                                        widget
+                                            .doctor
+                                            .qualification!
+                                            .isNotEmpty) ...[
+                                      const SizedBox(height: Space.s2),
+                                      Text(
+                                        widget.doctor.qualification!,
+                                        style: t.bodySmall?.copyWith(
+                                          color: c.text2,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: Space.s2),
+                                    Text(
+                                      widget.facility.name,
+                                      style: t.bodySmall?.copyWith(
+                                        color: c.text2,
+                                      ),
                                     ),
                                   ],
                                 ),
-                                if (widget.doctor.qualification != null &&
-                                    widget
-                                        .doctor
-                                        .qualification!
-                                        .isNotEmpty) ...[
-                                  const SizedBox(height: Space.s2),
-                                  Text(
-                                    widget.doctor.qualification!,
-                                    style: t.bodySmall?.copyWith(
-                                      color: c.text2,
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: Space.s2),
-                                Text(
-                                  widget.facility.name,
-                                  style: t.bodySmall?.copyWith(color: c.text2),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                    AnimatedSwitcher(
-                      duration: AppMotion.medium,
-                      switchInCurve: AppMotion.ease,
-                      switchOutCurve: AppMotion.ease,
-                      child: errorMsg == null
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              key: ValueKey(errorMsg),
-                              padding: const EdgeInsets.only(top: Space.s16),
-                              child: AuthFeedbackBanner(message: errorMsg),
-                            ),
-                    ),
-                    const SizedBox(height: Space.s20),
-                    _MonthCalendarCard(
-                      focusedMonth: _focusedMonth,
-                      selectedDate: _selectedDate,
-                      minDate: baseDay,
-                      onMonthChanged: (next) =>
-                          setState(() => _focusedMonth = next),
-                      onSelectDate: (d) {
-                        setState(
-                          () => _focusedMonth = DateTime(d.year, d.month),
-                        );
-                        _selectDate(d);
-                      },
-                    ),
-                    const SizedBox(height: Space.s20),
-                    Text(
-                      s.t('Available times (EAT)'),
-                      style: t.titleSmall,
-                    ),
-                    const SizedBox(height: Space.s12),
-                    AnimatedSwitcher(
-                      duration: AppMotion.medium,
-                      switchInCurve: AppMotion.ease,
-                      switchOutCurve: AppMotion.ease,
-                      child: _loadingSlots
-                          ? const SlotBookingSkeleton(
-                              key: ValueKey('slots-loading'),
-                            )
-                          : !_slots.any((s) => s.isAvailable)
-                          ? Column(
-                              key: const ValueKey('slots-empty'),
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                StitchEmptyState(
-                                  icon: Icons.event_busy_outlined,
-                                  title: s.t('No slots available'),
-                                  subtitle: s.t(
-                                    'Choose another date or join the waitlist to be notified if a slot opens.',
+                        ),
+                        AnimatedSwitcher(
+                          duration: AppMotion.medium,
+                          switchInCurve: AppMotion.ease,
+                          switchOutCurve: AppMotion.ease,
+                          child: errorMsg == null
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  key: ValueKey(errorMsg),
+                                  padding: const EdgeInsets.only(
+                                    top: Space.s16,
                                   ),
+                                  child: AuthFeedbackBanner(message: errorMsg),
                                 ),
-                                if (!widget.isReschedule &&
-                                    widget.onJoinWaitlist != null) ...[
-                                  const SizedBox(height: Space.s12),
-                                  if (_joinedWaitlist)
-                                    Container(
-                                      padding: const EdgeInsets.all(Space.s12),
-                                      decoration: BoxDecoration(
-                                        color: c.surface1,
-                                        borderRadius: Radii.md,
-                                        border: Border.all(color: c.success),
+                        ),
+                        const SizedBox(height: Space.s20),
+                        _MonthCalendarCard(
+                          focusedMonth: _focusedMonth,
+                          selectedDate: _selectedDate,
+                          minDate: baseDay,
+                          onMonthChanged: (next) =>
+                              setState(() => _focusedMonth = next),
+                          onSelectDate: (d) {
+                            setState(
+                              () => _focusedMonth = DateTime(d.year, d.month),
+                            );
+                            _selectDate(d);
+                          },
+                        ),
+                        const SizedBox(height: Space.s20),
+                        Text(s.t('Available times (EAT)'), style: t.titleSmall),
+                        const SizedBox(height: Space.s12),
+                        AnimatedSwitcher(
+                          duration: AppMotion.medium,
+                          switchInCurve: AppMotion.ease,
+                          switchOutCurve: AppMotion.ease,
+                          child: _loadingSlots
+                              ? const SlotBookingSkeleton(
+                                  key: ValueKey('slots-loading'),
+                                )
+                              : !_slots.any((s) => s.isAvailable)
+                              ? Column(
+                                  key: const ValueKey('slots-empty'),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    StitchEmptyState(
+                                      icon: Icons.event_busy_outlined,
+                                      title: s.t('No slots available'),
+                                      subtitle: s.t(
+                                        'Choose another date or join the waitlist to be notified if a slot opens.',
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.check_circle_outline_rounded,
-                                            size: 20,
-                                            color: c.success,
+                                    ),
+                                    if (!widget.isReschedule &&
+                                        widget.onJoinWaitlist != null) ...[
+                                      const SizedBox(height: Space.s12),
+                                      if (_joinedWaitlist)
+                                        Container(
+                                          padding: const EdgeInsets.all(
+                                            Space.s12,
                                           ),
-                                          const SizedBox(width: Space.s8),
-                                          Expanded(
-                                            child: Text(
-                                              s.t(
-                                                'You are on the waitlist. We will notify you when a slot opens.',
-                                              ),
-                                              style: t.bodySmall?.copyWith(
-                                                color: c.text1,
-                                              ),
+                                          decoration: BoxDecoration(
+                                            color: c.surface1,
+                                            borderRadius: Radii.md,
+                                            border: Border.all(
+                                              color: c.success,
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                    )
-                                  else
-                                    OutlinedButton.icon(
-                                      onPressed: _joiningWaitlist
-                                          ? null
-                                          : _joinWaitlist,
-                                      icon: _joiningWaitlist
-                                          ? const SizedBox.square(
-                                              dimension: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons
+                                                    .check_circle_outline_rounded,
+                                                size: 20,
+                                                color: c.success,
                                               ),
-                                            )
-                                          : const Icon(
-                                              Icons.hourglass_top_outlined,
-                                              size: 20,
-                                            ),
-                                      label: Text(s.t('Join Waitlist')),
-                                    ),
-                                ],
-                              ],
-                            )
-                          : Wrap(
-                              key: ValueKey('slots-${_ymd(_selectedDate)}'),
-                              spacing: Space.s8,
-                              runSpacing: Space.s8,
-                              children: _slots.map((slot) {
-                                final isSelected =
-                                    _selected?.slotId == slot.slotId;
-                                return Semantics(
-                                  selected: isSelected,
-                                  button: true,
-                                  enabled: slot.isAvailable,
-                                  label:
-                                      '${slot.startTimeEat} to ${slot.endTimeEat}',
-                                  child: InkWell(
-                                    borderRadius: Radii.md,
-                                    onTap: slot.isAvailable
-                                        ? () => setState(() => _selected = slot)
-                                        : null,
-                                    child: AnimatedContainer(
-                                      duration: AppMotion.fast,
-                                      curve: AppMotion.ease,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: Space.s16,
-                                        vertical: Space.s12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? c.selected
-                                            : (slot.isAvailable
-                                                  ? c.surface1
-                                                  : c.surface2),
+                                              const SizedBox(width: Space.s8),
+                                              Expanded(
+                                                child: Text(
+                                                  s.t(
+                                                    'You are on the waitlist. We will notify you when a slot opens.',
+                                                  ),
+                                                  style: t.bodySmall?.copyWith(
+                                                    color: c.text1,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      else
+                                        OutlinedButton.icon(
+                                          onPressed: _joiningWaitlist
+                                              ? null
+                                              : _joinWaitlist,
+                                          icon: _joiningWaitlist
+                                              ? const SizedBox.square(
+                                                  dimension: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                              : const Icon(
+                                                  Icons.hourglass_top_outlined,
+                                                  size: 20,
+                                                ),
+                                          label: Text(s.t('Join Waitlist')),
+                                        ),
+                                    ],
+                                  ],
+                                )
+                              : Wrap(
+                                  key: ValueKey('slots-${_ymd(_selectedDate)}'),
+                                  spacing: Space.s8,
+                                  runSpacing: Space.s8,
+                                  children: _slots.map((slot) {
+                                    final isSelected =
+                                        _selected?.slotId == slot.slotId;
+                                    return Semantics(
+                                      selected: isSelected,
+                                      button: true,
+                                      enabled: slot.isAvailable,
+                                      label:
+                                          '${slot.startTimeEat} to ${slot.endTimeEat}',
+                                      child: InkWell(
                                         borderRadius: Radii.md,
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? c.brand
-                                              : c.borderSubtle,
-                                          width: isSelected ? 1.5 : 1,
+                                        onTap: slot.isAvailable
+                                            ? () => setState(
+                                                () => _selected = slot,
+                                              )
+                                            : null,
+                                        child: AnimatedContainer(
+                                          duration: AppMotion.fast,
+                                          curve: AppMotion.ease,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: Space.s16,
+                                            vertical: Space.s12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? c.selected
+                                                : (slot.isAvailable
+                                                      ? c.surface1
+                                                      : c.surface2),
+                                            borderRadius: Radii.md,
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? c.brand
+                                                  : c.borderSubtle,
+                                              width: isSelected ? 1.5 : 1,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${slot.startTimeEat} - ${slot.endTimeEat}',
+                                            style: t.bodyMedium?.copyWith(
+                                              color: slot.isAvailable
+                                                  ? c.text1
+                                                  : c.text3,
+                                              fontFeatures: AppType.tabular,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      child: Text(
-                                        '${slot.startTimeEat} - ${slot.endTimeEat}',
-                                        style: t.bodyMedium?.copyWith(
-                                          color: slot.isAvailable
-                                              ? c.text1
-                                              : c.text3,
-                                          fontFeatures: AppType.tabular,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                    ),
-                    const SizedBox(height: Space.s20),
-                    Container(
-                      padding: const EdgeInsets.all(Space.s12),
-                      decoration: BoxDecoration(
-                        color: c.primaryContainer,
-                        borderRadius: Radii.md,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            size: 18,
-                            color: c.onPrimaryContainer,
+                                    );
+                                  }).toList(),
+                                ),
+                        ),
+                        const SizedBox(height: Space.s20),
+                        Container(
+                          padding: const EdgeInsets.all(Space.s12),
+                          decoration: BoxDecoration(
+                            color: c.primaryContainer,
+                            borderRadius: Radii.md,
                           ),
-                          const SizedBox(width: Space.s8),
-                          Expanded(
-                            child: Text(
-                              widget.facility.approvalPolicy == 'AUTO_CONFIRM'
-                                  ? s.pick(
-                                      en: 'This facility confirms bookings immediately. Your QR ticket will be ready right after submitting.',
-                                      am: 'ይህ ተቋም ቀጠሮዎችን ወዲያውኑ ያረጋግጣል። ከተረጋገጠ በኋላ የQR ቲኬትዎን ያገኛሉ።',
-                                      om: 'Dhaabbanni kun beellamoota battalumatti mirkaneessa. Erga ergamee booda tikkeetiin QR keessan qophii ta\'a.',
-                                      ti: 'እዚ ትካል ቆጸራታት ብቕጽበት የረጋግጽ። ምስ ተላእከ ትኬት QR ክዳሎ እዩ።',
-                                    )
-                                  : s.pick(
-                                      en: 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.',
-                                      am: 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።',
-                                      om: 'Gaaffiin beellama keessanii gara ${widget.doctor.fullName} ergama. Hanga doktorri hayyamutti haalli jalqabaa Eegaa dha.',
-                                      ti: 'ሕቶ ቆጸራኹም ናብ ${widget.doctor.fullName} ክልኣኽ እዩ። ክሳብ ሓኪም ዘፍቅድ ኣብ ምጽባይ ይጸንሕ።',
-                                    ),
-                              style: t.bodySmall?.copyWith(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                size: 18,
                                 color: c.onPrimaryContainer,
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!widget.isReschedule &&
-                        (_dependents.isNotEmpty ||
-                            widget.onAddDependent != null)) ...[
-                      const SizedBox(height: Space.s16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.t('Booking for'),
-                              style: t.titleSmall,
-                            ),
-                          ),
-                          if (widget.onAddDependent != null)
-                            TextButton.icon(
-                              onPressed: () => _openAddDependentSheet(s),
-                              icon: const Icon(Icons.person_add_outlined, size: 18),
-                              label: Text(s.t('Add family member')),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.s8),
-                      Wrap(
-                        spacing: Space.s8,
-                        runSpacing: Space.s8,
-                        children: [
-                          InkWell(
-                            borderRadius: Radii.md,
-                            onTap: () {
-                              setState(() => _selectedDependentId = null);
-                              widget.onDependentChanged?.call(null);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.s12,
-                                vertical: Space.s8,
+                              const SizedBox(width: Space.s8),
+                              Expanded(
+                                child: Text(
+                                  widget.facility.approvalPolicy ==
+                                          'AUTO_CONFIRM'
+                                      ? s.pick(
+                                          en: 'Your request will be sent to reception for review. Your QR ticket unlocks once approved.',
+                                          am: 'ጥያቄዎ ወደ መቀበያ ክፍል ለግምገማ ይላካል። ከተፈቀደ በኋላ የQR ቲኬትዎ ይከፈታል።',
+                                          om: 'Gaaffiin keessan gara kutaa simannaa gamaaggamaaf ergama. Erga hayyamamee booda tikkeetiin QR keessan banama.',
+                                          ti: 'ሕቶኹም ናብ ክፍሊ ቅቡልነት ንግምገማ ክልኣኽ እዩ። ምስ ተፈቕደ ትኬት QR ክኽፈት እዩ።',
+                                        )
+                                      : s.pick(
+                                          en: 'Your appointment request will be sent to ${widget.doctor.fullName}. Initial status is Pending until the doctor approves.',
+                                          am: 'ጥያቄዎ ለ ${widget.doctor.fullName} ይላካል። ሐኪሙ እስኪያረጋግጥ ድረስ በመጠባበቅ ላይ ይቆያል።',
+                                          om: 'Gaaffiin beellama keessanii gara ${widget.doctor.fullName} ergama. Hanga doktorri hayyamutti haalli jalqabaa Eegaa dha.',
+                                          ti: 'ሕቶ ቆጸራኹም ናብ ${widget.doctor.fullName} ክልኣኽ እዩ። ክሳብ ሓኪም ዘፍቅድ ኣብ ምጽባይ ይጸንሕ።',
+                                        ),
+                                  style: t.bodySmall?.copyWith(
+                                    color: c.onPrimaryContainer,
+                                  ),
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                color: _selectedDependentId == null
-                                    ? c.selected
-                                    : c.surface1,
+                            ],
+                          ),
+                        ),
+                        if (!widget.isReschedule &&
+                            (_dependents.isNotEmpty ||
+                                widget.onAddDependent != null)) ...[
+                          const SizedBox(height: Space.s16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  s.t('Booking for'),
+                                  style: t.titleSmall,
+                                ),
+                              ),
+                              if (widget.onAddDependent != null)
+                                TextButton.icon(
+                                  onPressed: () => _openAddDependentSheet(s),
+                                  icon: const Icon(
+                                    Icons.person_add_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(s.t('Add family member')),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.s8),
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s8,
+                            children: [
+                              InkWell(
                                 borderRadius: Radii.md,
-                                border: Border.all(
-                                  color: _selectedDependentId == null
-                                      ? c.brand
-                                      : c.borderSubtle,
+                                onTap: () {
+                                  setState(() => _selectedDependentId = null);
+                                  widget.onDependentChanged?.call(null);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Space.s12,
+                                    vertical: Space.s8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _selectedDependentId == null
+                                        ? c.selected
+                                        : c.surface1,
+                                    borderRadius: Radii.md,
+                                    border: Border.all(
+                                      color: _selectedDependentId == null
+                                          ? c.brand
+                                          : c.borderSubtle,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    s.t('Myself'),
+                                    style: t.bodyMedium,
+                                  ),
                                 ),
                               ),
-                              child: Text(
-                                s.t('Myself'),
-                                style: t.bodyMedium,
-                              ),
-                            ),
-                          ),
-                          for (final dep in _dependents)
-                            InkWell(
-                              borderRadius: Radii.md,
-                              onTap: () {
-                                setState(
-                                  () => _selectedDependentId = dep.dependentId,
-                                );
-                                widget.onDependentChanged?.call(
-                                  dep.dependentId,
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: Space.s12,
-                                  vertical: Space.s8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _selectedDependentId == dep.dependentId
-                                      ? c.selected
-                                      : c.surface1,
+                              for (final dep in _dependents)
+                                InkWell(
                                   borderRadius: Radii.md,
-                                  border: Border.all(
-                                    color:
-                                        _selectedDependentId == dep.dependentId
+                                  onTap: () {
+                                    setState(
+                                      () => _selectedDependentId =
+                                          dep.dependentId,
+                                    );
+                                    widget.onDependentChanged?.call(
+                                      dep.dependentId,
+                                    );
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Space.s12,
+                                      vertical: Space.s8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          _selectedDependentId ==
+                                              dep.dependentId
+                                          ? c.selected
+                                          : c.surface1,
+                                      borderRadius: Radii.md,
+                                      border: Border.all(
+                                        color:
+                                            _selectedDependentId ==
+                                                dep.dependentId
+                                            ? c.brand
+                                            : c.borderSubtle,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${dep.fullName} · ${dep.relationshipLabel}',
+                                      style: t.bodyMedium,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                        if (widget.showVisitTypeSelector) ...[
+                          const SizedBox(height: Space.s16),
+                          Text(s.t('Visit type'), style: t.titleSmall),
+                          const SizedBox(height: Space.s8),
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s8,
+                            children: [
+                              for (final opt in [
+                                ('INITIAL', s.t('Initial visit')),
+                                ('FOLLOW_UP', s.t('Follow-up')),
+                              ])
+                                ChoiceChip(
+                                  label: Text(opt.$2),
+                                  selected: _visitType == opt.$1,
+                                  onSelected: (_) {
+                                    setState(() => _visitType = opt.$1);
+                                    widget.onVisitTypeChanged?.call(opt.$1);
+                                  },
+                                  selectedColor: c.brand,
+                                  backgroundColor: c.surface1,
+                                  labelStyle: t.labelMedium?.copyWith(
+                                    color: _visitType == opt.$1
+                                        ? c.onBrand
+                                        : c.text1,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  side: BorderSide(
+                                    color: _visitType == opt.$1
                                         ? c.brand
                                         : c.borderSubtle,
                                   ),
+                                  showCheckmark: false,
                                 ),
-                                child: Text(
-                                  '${dep.fullName} · ${dep.relationshipLabel}',
-                                  style: t.bodyMedium,
-                                ),
-                              ),
-                            ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ],
-                    if (widget.showVisitTypeSelector) ...[
-                      const SizedBox(height: Space.s16),
-                      Text(
-                        s.t('Visit type'),
-                        style: t.titleSmall,
-                      ),
-                      const SizedBox(height: Space.s8),
-                      Wrap(
-                        spacing: Space.s8,
-                        runSpacing: Space.s8,
-                        children: [
-                          for (final opt in [
-                            ('INITIAL', s.t('Initial visit')),
-                            ('FOLLOW_UP', s.t('Follow-up')),
-                          ])
-                            ChoiceChip(
-                              label: Text(opt.$2),
-                              selected: _visitType == opt.$1,
-                              onSelected: (_) {
-                                setState(() => _visitType = opt.$1);
-                                widget.onVisitTypeChanged?.call(opt.$1);
-                              },
-                              selectedColor: c.brand,
-                              backgroundColor: c.surface1,
-                              labelStyle: t.labelMedium?.copyWith(
-                                color: _visitType == opt.$1
-                                    ? c.onBrand
-                                    : c.text1,
-                              ),
-                              shape: const StadiumBorder(),
-                              side: BorderSide(
-                                color: _visitType == opt.$1
-                                    ? c.brand
-                                    : c.borderSubtle,
-                              ),
-                              showCheckmark: false,
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: Space.s12),
-                    TextField(
-                      controller: _reasonController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: s.t('Reason for visit (optional)'),
-                      ),
-                    ),
-                    if (_selected != null) ...[
-                      const SizedBox(height: Space.s16),
-                      StitchCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.t('Booking summary'),
-                              style: t.titleSmall,
-                            ),
-                            const SizedBox(height: Space.s8),
-                            Text(
-                              settings.calendar == CalendarPreference.ec
-                                  ? '${EthiopianDate.fromGregorian(_selectedDate).format()} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}'
-                                  : '${_ymd(_selectedDate)} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}',
-                              style: t.bodyMedium?.copyWith(
-                                fontFeatures: AppType.tabular,
-                              ),
-                            ),
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              '${_selectedPatientLabel(s)} · ${_visitType == 'FOLLOW_UP' ? s.t('Follow-up') : s.t('Initial visit')} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
-                              style: t.bodySmall?.copyWith(
-                                color: c.text2,
-                                fontFeatures: AppType.tabular,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: Space.s12),
+                        TextField(
+                          controller: _reasonController,
+                          maxLines: 2,
+                          decoration: InputDecoration(
+                            labelText: s.t('Reason for visit (optional)'),
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
+                        if (_selected != null) ...[
+                          const SizedBox(height: Space.s16),
+                          StitchCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t('Booking summary'),
+                                  style: t.titleSmall,
+                                ),
+                                const SizedBox(height: Space.s8),
+                                Text(
+                                  settings.calendar == CalendarPreference.ec
+                                      ? '${EthiopianDate.fromGregorian(_selectedDate).format()} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}'
+                                      : '${_ymd(_selectedDate)} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}',
+                                  style: t.bodyMedium?.copyWith(
+                                    fontFeatures: AppType.tabular,
+                                  ),
+                                ),
+                                const SizedBox(height: Space.s4),
+                                Text(
+                                  '${_selectedPatientLabel(s)} · ${_visitType == 'FOLLOW_UP' ? s.t('Follow-up') : s.t('Initial visit')} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
+                                  style: t.bodySmall?.copyWith(
+                                    color: c.text2,
+                                    fontFeatures: AppType.tabular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -1009,14 +1027,14 @@ class _MonthCalendarCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Previous month',
+                  tooltip: appStringsOf(context).t('Previous month'),
                   onPressed: () => onMonthChanged(
                     DateTime(focusedMonth.year, focusedMonth.month - 1),
                   ),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 IconButton(
-                  tooltip: 'Next month',
+                  tooltip: appStringsOf(context).t('Next month'),
                   onPressed: () => onMonthChanged(
                     DateTime(focusedMonth.year, focusedMonth.month + 1),
                   ),
@@ -1152,9 +1170,7 @@ class _BookingStepTracker extends StatelessWidget {
         ? steps.length - 1
         : (isReschedule ? 2 : 2);
 
-    final progress = completed
-        ? 1.0
-        : (activeIndex + 1) / steps.length;
+    final progress = completed ? 1.0 : (activeIndex + 1) / steps.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1236,25 +1252,21 @@ class _BookingStepPill extends StatelessWidget {
         borderRadius: Radii.full,
         border: Border.all(color: border),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Space.s4,
+        runSpacing: Space.s2,
         children: [
           if (done)
             Icon(Icons.check_rounded, size: 14, color: fg)
           else
-            Text(
-              '$number.',
-              style: t.labelSmall?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          const SizedBox(width: Space.s4),
-          Text(
-            label,
-            style: t.labelSmall?.copyWith(
-              color: fg,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            Text('$number.', style: t.labelSmall?.copyWith(color: fg)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: Text(
+              label,
+              softWrap: true,
+              style: t.labelSmall?.copyWith(color: fg),
             ),
           ),
         ],

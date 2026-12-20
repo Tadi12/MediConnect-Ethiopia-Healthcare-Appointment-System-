@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/skeletons.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
-import '../../booking/data/booking_api_client.dart';
+import '../../booking/data/appointment_actions_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../../core/utils/error_message.dart';
 
@@ -14,11 +15,11 @@ class RescheduleRequestsScreen extends StatefulWidget {
   const RescheduleRequestsScreen({
     super.key,
     required this.accessToken,
-    required this.api,
+    required this.receptionApi,
   });
 
   final String accessToken;
-  final BookingGateway api;
+  final ReceptionGateway receptionApi;
 
   @override
   State<RescheduleRequestsScreen> createState() =>
@@ -45,8 +46,9 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
       _feedback = null;
     });
     try {
-      final items = await widget.api.listPendingRescheduleRequestsForDoctor(
+      final items = await widget.receptionApi.listReceptionRescheduleRequests(
         accessToken: widget.accessToken,
+        status: 'Pending',
       );
       if (!mounted) return;
       setState(() {
@@ -74,8 +76,8 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
             controller: controller,
             autofocus: true,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Reason for rejection',
+            decoration: InputDecoration(
+              labelText: appStringsOf(context).t('Reason for rejection'),
               hintText: 'Tell the patient why this cannot be accepted',
             ),
           ),
@@ -107,18 +109,12 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
       _feedbackSuccess = true;
     });
     try {
-      if (status == 'Approved') {
-        await widget.api.approveRescheduleRequest(
-          accessToken: widget.accessToken,
-          requestId: item.requestId,
-        );
-      } else {
-        await widget.api.rejectRescheduleRequest(
-          accessToken: widget.accessToken,
-          requestId: item.requestId,
-          rejectionReason: reason!,
-        );
-      }
+      await widget.receptionApi.decideReceptionRescheduleRequest(
+        accessToken: widget.accessToken,
+        requestId: item.requestId,
+        status: status,
+        rejectionReason: reason,
+      );
       if (!mounted) return;
       unawaited(_load());
     } catch (error) {
@@ -264,14 +260,26 @@ class _RequestCard extends StatelessWidget {
                     ),
                     const SizedBox(height: Space.s4),
                     Text(
+                      'From ${_date(item.oldSlotStartUtc)} · ${_time(item.oldSlotStartUtc)}',
+                      style: text.labelSmall?.copyWith(color: colors.text2),
+                    ),
+                    const SizedBox(height: Space.s2),
+                    Text(
                       'Reference: ${item.referenceCode}',
                       style: text.labelSmall?.copyWith(color: colors.text2),
                     ),
+                    if (item.reason?.trim().isNotEmpty == true) ...[
+                      const SizedBox(height: Space.s8),
+                      Text(
+                        'Patient reason: ${item.reason!.trim()}',
+                        style: text.bodySmall?.copyWith(color: colors.text1),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const StitchStatusBadge(
-                label: 'Pending',
+              StitchStatusBadge(
+                label: appStringsOf(context).t('Pending'),
                 tone: StitchBadgeTone.warning,
               ),
             ],

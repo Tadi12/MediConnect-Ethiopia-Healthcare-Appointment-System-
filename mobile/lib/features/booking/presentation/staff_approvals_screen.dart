@@ -6,17 +6,19 @@ import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../../auth/presentation/widgets/auth_feedback_banner.dart';
+import '../../booking/data/appointment_actions_api_client.dart';
 import '../../booking/data/booking_api_client.dart';
 import '../../booking/domain/booking_models.dart';
 import '../../../core/utils/error_message.dart';
 
-enum _RequestFilter { pending, approved, rejected }
+enum _RequestFilter { pending, approved, rejected, cancelled }
 
 class StaffApprovalsScreen extends StatefulWidget {
   const StaffApprovalsScreen({
     super.key,
     required this.accessToken,
     required this.api,
+    this.receptionApi,
     this.initialItems,
     this.onOpenNotifications,
     this.hasUnreadNotifications = false,
@@ -24,6 +26,7 @@ class StaffApprovalsScreen extends StatefulWidget {
 
   final String accessToken;
   final BookingGateway api;
+  final ReceptionGateway? receptionApi;
   final List<AppointmentItem>? initialItems;
   final VoidCallback? onOpenNotifications;
   final bool hasUnreadNotifications;
@@ -57,9 +60,11 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
       if (clearFeedback) _feedback = null;
     });
     try {
-      final list = await widget.api.getDoctorQueue(
-        accessToken: widget.accessToken,
-      );
+      final list = widget.receptionApi != null
+          ? await widget.receptionApi!.listReceptionAppointments(
+              accessToken: widget.accessToken,
+            )
+          : await widget.api.getDoctorQueue(accessToken: widget.accessToken);
       if (!mounted) return;
       setState(() {
         _items = list;
@@ -80,20 +85,31 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
   List<AppointmentItem> get _visibleItems => switch (_filter) {
     _RequestFilter.pending =>
       _items.where((item) => item.status == 'Pending').toList(),
-    _RequestFilter.approved =>
-      _items.where((item) => item.status == 'Confirmed').toList(),
+    _RequestFilter.approved => _items
+        .where((item) => item.status == 'Approved' || item.status == 'Confirmed')
+        .toList(),
     _RequestFilter.rejected =>
       _items.where((item) => item.status == 'Rejected').toList(),
+    _RequestFilter.cancelled =>
+      _items.where((item) => item.status == 'Cancelled').toList(),
   };
 
-  int _count(_RequestFilter filter) => switch (filter) {
-    _RequestFilter.pending =>
-      _items.where((item) => item.status == 'Pending').length,
-    _RequestFilter.approved =>
-      _items.where((item) => item.status == 'Confirmed').length,
-    _RequestFilter.rejected =>
-      _items.where((item) => item.status == 'Rejected').length,
-  };
+  int _count(_RequestFilter filter) => _visibleItemsForCount(filter).length;
+
+  List<AppointmentItem> _visibleItemsForCount(_RequestFilter filter) =>
+      switch (filter) {
+        _RequestFilter.pending =>
+          _items.where((item) => item.status == 'Pending').toList(),
+        _RequestFilter.approved => _items
+            .where(
+              (item) => item.status == 'Approved' || item.status == 'Confirmed',
+            )
+            .toList(),
+        _RequestFilter.rejected =>
+          _items.where((item) => item.status == 'Rejected').toList(),
+        _RequestFilter.cancelled =>
+          _items.where((item) => item.status == 'Cancelled').toList(),
+      };
 
   Future<void> _updateStatus(
     AppointmentItem appointment,
@@ -102,12 +118,42 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
   }) async {
     setState(() => _updating = true);
     try {
-      await widget.api.updateStatus(
-        accessToken: widget.accessToken,
-        appointmentId: appointment.appointmentId,
-        status: status,
-        rejectionReason: rejectionReason,
-      );
+      if (status == 'Confirmed') {
+        if (widget.receptionApi != null) {
+          await widget.receptionApi!.approveReceptionAppointment(
+            accessToken: widget.accessToken,
+            appointmentId: appointment.appointmentId,
+          );
+        } else {
+          await widget.api.updateStatus(
+            accessToken: widget.accessToken,
+            appointmentId: appointment.appointmentId,
+            status: status,
+          );
+        }
+      } else if (status == 'Rejected') {
+        if (widget.receptionApi != null) {
+          await widget.receptionApi!.rejectReceptionAppointment(
+            accessToken: widget.accessToken,
+            appointmentId: appointment.appointmentId,
+            rejectionReason: rejectionReason ?? '',
+          );
+        } else {
+          await widget.api.updateStatus(
+            accessToken: widget.accessToken,
+            appointmentId: appointment.appointmentId,
+            status: status,
+            rejectionReason: rejectionReason,
+          );
+        }
+      } else {
+        await widget.api.updateStatus(
+          accessToken: widget.accessToken,
+          appointmentId: appointment.appointmentId,
+          status: status,
+          rejectionReason: rejectionReason,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _feedback = status == 'Confirmed'
@@ -161,8 +207,8 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 controller: controller,
                 autofocus: true,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for rejection',
+                decoration: InputDecoration(
+                  labelText: appStringsOf(sheetContext).t('Reason for rejection'),
                   hintText: 'Let the patient know why this request cannot be accepted',
                 ),
               ),
@@ -197,6 +243,99 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     controller.dispose();
     if (reason != null && reason.isNotEmpty && mounted) {
       await _updateStatus(appointment, 'Rejected', rejectionReason: reason);
+    }
+  }
+
+  Future<void> _openCancelSheet(AppointmentItem appointment) async {
+    final controller = TextEditingController();
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final colors = sheetContext.colors;
+        final text = Theme.of(sheetContext).textTheme;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            Space.s16,
+            Space.s16,
+            Space.s16,
+            Space.s16 +
+                MediaQuery.viewPaddingOf(sheetContext).bottom +
+                MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Cancel this appointment?', style: text.titleLarge),
+              const SizedBox(height: Space.s4),
+              Text(
+                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime)}',
+                style: text.bodySmall?.copyWith(color: colors.text2),
+              ),
+              const SizedBox(height: Space.s16),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: appStringsOf(sheetContext).t('Cancellation reason'),
+                  hintText: 'Tell the patient why this appointment is cancelled',
+                ),
+              ),
+              const SizedBox(height: Space.s16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Keep appointment'),
+                    ),
+                  ),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        final value = controller.text.trim();
+                        if (value.length >= 3) {
+                          Navigator.pop(sheetContext, value);
+                        }
+                      },
+                      child: const Text('Cancel appointment'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    controller.dispose();
+    if (reason == null || reason.length < 3 || !mounted) return;
+    setState(() => _updating = true);
+    try {
+      if (widget.receptionApi != null) {
+        await widget.receptionApi!.cancelReceptionAppointment(
+          accessToken: widget.accessToken,
+          appointmentId: appointment.appointmentId,
+          reason: reason,
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _feedback = 'Appointment cancelled. The patient was notified.';
+        _feedbackSuccess = true;
+      });
+      await _load(clearFeedback: false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _updating = false;
+        _feedback = errorMessageOf(error);
+        _feedbackSuccess = false;
+      });
     }
   }
 
@@ -286,6 +425,14 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                       setState(() => _filter = _RequestFilter.rejected),
                 ),
                 const SizedBox(width: Space.s8),
+                _RequestFilterChip(
+                  label: s.t('Cancelled'),
+                  count: _count(_RequestFilter.cancelled),
+                  selected: _filter == _RequestFilter.cancelled,
+                  onTap: () =>
+                      setState(() => _filter = _RequestFilter.cancelled),
+                ),
+                const SizedBox(width: Space.s8),
                 StitchIconButton(
                   tooltip: s.t('Refresh'),
                   icon: Icons.refresh_rounded,
@@ -316,6 +463,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 _RequestFilter.pending => Icons.inbox_outlined,
                 _RequestFilter.approved => Icons.event_available_outlined,
                 _RequestFilter.rejected => Icons.event_busy_outlined,
+                _RequestFilter.cancelled => Icons.cancel_outlined,
               },
               title: switch (_filter) {
                 _RequestFilter.pending => s.pick(
@@ -335,6 +483,12 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                   am: 'ውድቅ የተደረጉ ጥያቄዎች የሉም',
                   om: 'Gaaffiin kufame hin jiru',
                   ti: 'ዝተነጽጉ ሕቶታት የለዉን',
+                ),
+                _RequestFilter.cancelled => s.pick(
+                  en: 'No cancelled appointments',
+                  am: 'የተሰረዙ ቀጠሮዎች የሉም',
+                  om: 'Beellamoonni haqaman hin jiran',
+                  ti: 'ዝተሰረዙ ቆጸራታት የለዉን',
                 ),
               },
               subtitle: switch (_filter) {
@@ -356,6 +510,12 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                   om: 'Gaaffileen kufaman asitti mul\'atu.',
                   ti: 'ዝተነጽጉ ሕቶታት ኣብዚ ክረኣዩ እዮም።',
                 ),
+                _RequestFilter.cancelled => s.pick(
+                  en: 'Cancelled appointments will appear here.',
+                  am: 'የተሰረዙ ቀጠሮዎች እዚህ ይታያሉ።',
+                  om: 'Beellamoonni haqaman asitti mul\'atu.',
+                  ti: 'ዝተሰረዙ ቆጸራታት ኣብዚ ክረኣዩ እዮም።',
+                ),
               },
             )
           else
@@ -367,7 +527,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                   updating: _updating,
                   onApprove: () => _updateStatus(appointment, 'Confirmed'),
                   onReject: () => _openRejectSheet(appointment),
-                  onMissed: () => _updateStatus(appointment, 'Missed'),
+                  onCancel: () => _openCancelSheet(appointment),
                 ),
               ),
             ),
@@ -421,14 +581,14 @@ class _AppointmentRequestCard extends StatelessWidget {
     required this.updating,
     required this.onApprove,
     required this.onReject,
-    required this.onMissed,
+    required this.onCancel,
   });
 
   final AppointmentItem appointment;
   final bool updating;
   final VoidCallback onApprove;
   final VoidCallback onReject;
-  final VoidCallback onMissed;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -538,13 +698,13 @@ class _AppointmentRequestCard extends StatelessWidget {
                 ),
               ],
             ),
-          ] else if (appointment.status == 'Confirmed') ...[
+          ] else if (appointment.canModify) ...[
             const SizedBox(height: Space.s12),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: updating ? null : onMissed,
-                child: const Text('Mark no-show'),
+                onPressed: updating ? null : onCancel,
+                child: const Text('Cancel appointment'),
               ),
             ),
           ],

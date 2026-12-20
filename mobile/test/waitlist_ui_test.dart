@@ -160,24 +160,6 @@ class FakeWaitlistBookingGateway implements BookingGateway {
   }) async => throw UnimplementedError();
 
   @override
-  Future<List<RescheduleRequestItem>> listPendingRescheduleRequestsForDoctor({
-    required String accessToken,
-  }) async => const [];
-
-  @override
-  Future<void> approveRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-  }) async => throw UnimplementedError();
-
-  @override
-  Future<void> rejectRescheduleRequest({
-    required String accessToken,
-    required String requestId,
-    required String rejectionReason,
-  }) async => throw UnimplementedError();
-
-  @override
   Future<void> submitReview({
     required String accessToken,
     required String appointmentId,
@@ -233,6 +215,8 @@ void main() {
     expect(find.text('Join Waitlist'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Follow-up check');
+    await tester.ensureVisible(find.text('Join Waitlist'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Join Waitlist'));
     await tester.pumpAndSettle();
 
@@ -248,6 +232,9 @@ void main() {
   testWidgets('BookingsScreen renders waitlist offers with countdown and actions', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final gateway = FakeWaitlistBookingGateway(
       waitlist: [
         WaitlistEntryItem(
@@ -336,6 +323,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(gateway.leftId, 'wl-wait');
 
-    await bloc.close();
+    await tester.pumpWidget(const SizedBox());
+    bloc.close();
   });
 }
