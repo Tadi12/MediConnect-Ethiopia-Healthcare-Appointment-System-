@@ -582,12 +582,16 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     const inner = asRecord(data.data);
     const checkoutUrl = firstString(inner, ['checkout_url', 'checkoutUrl']);
     if (!response.ok || data.status !== 'success' || !checkoutUrl) {
-      const detail = firstString(data, ['message']);
+      const detail = firstString(data, ['message', 'error', 'detail']);
+      console.error('Chapa hosted checkout failed', {
+        status: response.status,
+        body: data,
+      });
       throw new AppError(
         502,
         detail
           ? `Chapa rejected the payment initialization request: ${detail}`
-          : 'Chapa rejected the payment initialization request',
+          : `Chapa rejected the payment initialization request (HTTP ${response.status})`,
         'PAYMENT_GATEWAY_ERROR'
       );
     }
@@ -614,6 +618,10 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     }
     const body = asRecord(await response.json().catch(() => ({})));
     if (!response.ok) {
+      console.error('Chapa verification failed', {
+        status: response.status,
+        body,
+      });
       throw new AppError(502, 'Chapa verification failed', 'PAYMENT_VERIFY_FAILED');
     }
     const data = asRecord(body.data);
@@ -740,7 +748,7 @@ export function createPaymentGateways(
         {
           secretKey: gatewayEnv.chapaSecretKey,
           webhookSecret: gatewayEnv.chapaWebhookSecret,
-          baseUrl: gatewayEnv.chapaBaseUrl || 'https://api.chapa.co/v1',
+          baseUrl: gatewayEnv.chapaBaseUrl || 'https://api.chapa.global/v2',
           mode: (gatewayEnv.chapaMode || 'test').toLowerCase(),
           callbackUrl: gatewayEnv.chapaCallbackUrl,
           returnUrl: gatewayEnv.chapaReturnUrl,
