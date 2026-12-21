@@ -503,6 +503,16 @@ function appendQueryParam(url: string, key: string, value: string): string {
   return `${url}${separator}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
 }
 
+function isHttpsUrl(value: string | undefined): value is string {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export class ChapaTestPaymentProvider implements PaymentGateway {
   public readonly provider: PaymentProvider = 'CHAPA';
 
@@ -541,12 +551,27 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         'PAYMENT_NOT_CONFIGURED'
       );
     }
+    if (!isHttpsUrl(this.config.callbackUrl)) {
+      throw new AppError(
+        503,
+        'Chapa callback URL must start with https:// and be a valid URL',
+        'PAYMENT_NOT_CONFIGURED'
+      );
+    }
+    // Chapa v2 requires return_url to be an HTTPS URL. A mobile deep link
+    // (e.g. mediconnect://...) is not accepted, so fall back to the HTTPS
+    // callback URL when the configured return URL is not HTTPS.
+    const returnBase =
+      isHttpsUrl(this.config.returnUrl) ? this.config.returnUrl : this.config.callbackUrl;
+    if (!returnBase) {
+      throw new AppError(
+        503,
+        'Chapa return URL must start with https:// and be a valid URL',
+        'PAYMENT_NOT_CONFIGURED'
+      );
+    }
     const txRef = input.txRef ?? `mc-test-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-    const returnUrl = appendQueryParam(
-      this.config.returnUrl || 'mediconnect://payment-result',
-      'tx_ref',
-      txRef
-    );
+    const returnUrl = appendQueryParam(returnBase, 'tx_ref', txRef);
     const baseUrl = this.config.baseUrl.replace(/\/$/, '');
     let response: Awaited<ReturnType<FetchFn>>;
     try {

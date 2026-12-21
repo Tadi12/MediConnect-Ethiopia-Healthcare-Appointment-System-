@@ -262,7 +262,7 @@ describe('Chapa deep-link payment flow', () => {
     assert.match(res.body.txRef, /^mc-test-/);
     assert.equal(
       h.calls.lastInitBody?.return_url,
-      `mediconnect://payment-result?tx_ref=${res.body.txRef}`
+      `https://example.onrender.com/api/payments/chapa/callback?tx_ref=${res.body.txRef}`
     );
     assert.equal(
       h.calls.lastInitBody?.callback_url,

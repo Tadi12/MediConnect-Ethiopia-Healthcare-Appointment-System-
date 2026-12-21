@@ -235,7 +235,7 @@ describe('ChapaTestPaymentProvider', () => {
     );
     assert.equal(
       body.return_url,
-      'mediconnect://payment-result?tx_ref=mc-test-abc'
+      'https://api.example.com/api/payments/chapa/callback?tx_ref=mc-test-abc'
     );
   });
 
