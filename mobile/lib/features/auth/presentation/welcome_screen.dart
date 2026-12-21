@@ -31,8 +31,7 @@ class WelcomeScreen extends StatelessWidget {
         children: [
           Image.asset(
             'assets/images/welcome_bg.jpg',
-            fit: BoxFit.contain,
-            alignment: Alignment.center,
+            fit: BoxFit.cover,
             errorBuilder: (_, _, _) => Container(color: const Color(0xFFF5F8FC)),
           ),
           Container(
