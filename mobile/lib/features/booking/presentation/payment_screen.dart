@@ -425,7 +425,7 @@ class _ProviderOption extends StatelessWidget {
                 Text('pay with chapa', style: t.bodyMedium),
                 const SizedBox(width: Space.s12),
               ],
-              Expanded(child: Text(label, style: t.bodyLarge)),
+              const Spacer(),
               const SizedBox(width: Space.s8),
               Icon(
                 selected ? Icons.check_circle_outlined : Icons.circle_outlined,

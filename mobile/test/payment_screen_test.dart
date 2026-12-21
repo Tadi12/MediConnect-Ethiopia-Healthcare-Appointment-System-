@@ -183,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('500 ETB'), findsOneWidget);
-    expect(find.text('Chapa'), findsOneWidget);
+    expect(find.text('pay with chapa'), findsOneWidget);
 
     await tester.tap(find.text('Pay deposit'));
     await tester.pumpAndSettle();
