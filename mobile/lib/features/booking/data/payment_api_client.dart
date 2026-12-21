@@ -106,17 +106,37 @@ class PaymentApiClient implements PaymentGateway, ChapaPaymentGateway {
     final body = isChapa
         ? jsonEncode({'appointmentId': appointmentId})
         : jsonEncode({'provider': provider});
-    final res = await _client.post(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      },
-      body: body,
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    http.Response res;
+    try {
+      res = await _client.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: body,
+      );
+    } catch (error) {
+      throw Exception('Could not start payment. Check your connection and try again.');
+    }
+    Map<String, dynamic> data = <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) {
+        data = decoded;
+      }
+    } catch (_) {
+      // Non-JSON response (for example an HTML error page).
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'Could not start payment.');
+      throw Exception(
+        (data['error'] as String?) ??
+            (data['message'] as String?) ??
+            'Could not start payment.',
+      );
+    }
+    if (data.isEmpty) {
+      throw Exception('Could not start payment. Check your connection and try again.');
     }
     return PaymentItem.fromJson(data);
   }

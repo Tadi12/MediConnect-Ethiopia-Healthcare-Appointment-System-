@@ -150,10 +150,15 @@ class _PaymentScreenState extends State<PaymentScreen>
       if (!opened && mounted && _error == null) {
         setState(() => _error = 'Checkout closed. Check your payment status.');
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final message = error is Exception
+          ? error.toString().replaceFirst('Exception: ', '').trim()
+          : error.toString().trim();
       setState(
-        () => _error = 'Payment could not be started. Check your connection and try again.',
+        () => _error = message.isNotEmpty
+            ? message
+            : 'Payment could not be started. Check your connection and try again.',
       );
     } finally {
       if (mounted) setState(() => _busy = false);
