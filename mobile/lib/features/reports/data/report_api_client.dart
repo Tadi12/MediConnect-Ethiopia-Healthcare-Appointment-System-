@@ -144,7 +144,18 @@ class ReportApiClient implements ReportGateway {
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {
-      throw Exception('Could not load facility analytics.');
+      String message = 'Could not load facility analytics.';
+      try {
+        final data = jsonDecode(res.body);
+        if (data is Map<String, dynamic>) {
+          message = (data['error'] as String?) ??
+              (data['message'] as String?) ??
+              message;
+        }
+      } catch (_) {
+        // Non-JSON response.
+      }
+      throw Exception(message);
     }
     return FacilityReportSummary.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
@@ -166,7 +177,18 @@ class ReportApiClient implements ReportGateway {
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {
-      throw Exception('Could not export $format report.');
+      String message = 'Could not export $format report.';
+      try {
+        final data = jsonDecode(res.body);
+        if (data is Map<String, dynamic>) {
+          message = (data['error'] as String?) ??
+              (data['message'] as String?) ??
+              message;
+        }
+      } catch (_) {
+        // Non-JSON response.
+      }
+      throw Exception(message);
     }
     return res.body;
   }
@@ -186,7 +208,18 @@ class ReportApiClient implements ReportGateway {
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     if (res.statusCode != 200) {
-      throw Exception('Could not export $format report.');
+      String message = 'Could not export $format report.';
+      try {
+        final data = jsonDecode(res.body);
+        if (data is Map<String, dynamic>) {
+          message = (data['error'] as String?) ??
+              (data['message'] as String?) ??
+              message;
+        }
+      } catch (_) {
+        // Non-JSON response.
+      }
+      throw Exception(message);
     }
     final disposition = res.headers['content-disposition'] ?? '';
     final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);

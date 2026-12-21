@@ -133,11 +133,11 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
         _summary = res;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _feedback = 'Could not load facility analytics. Try again.';
+        _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
     }
@@ -179,11 +179,11 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
             : 'Saved ${file.filename} (${file.bytes.length} bytes).';
         _feedbackSuccess = true;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _exporting = false;
-        _feedback = 'Could not export the report. Try again.';
+        _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
     }
