@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/payment_deep_link_service.dart';
@@ -79,8 +82,20 @@ class _PaymentScreenState extends State<PaymentScreen>
         widget.openCheckout ??
         widget.checkoutLauncher;
     if (opener != null) return opener(url);
-    // Default: open the Chapa hosted checkout inside the app.
-    return _openInAppWebView(url);
+    // Use the in-app WebView only on platforms that support it.
+    // Fall back to the system browser on desktop and web.
+    if (Platform.isAndroid || Platform.isIOS) {
+      return _openInAppWebView(url);
+    }
+    return _openExternalUrl(url);
+  }
+
+  Future<bool> _openExternalUrl(Uri url) async {
+    try {
+      return await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> _openInAppWebView(Uri url) async {
