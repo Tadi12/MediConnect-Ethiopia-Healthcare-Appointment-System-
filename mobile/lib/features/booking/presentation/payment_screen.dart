@@ -421,6 +421,8 @@ class _ProviderOption extends StatelessWidget {
                   fit: BoxFit.contain,
                   semanticLabel: label,
                 ),
+                const SizedBox(width: Space.s8),
+                Text('pay with chapa', style: t.bodyMedium),
                 const SizedBox(width: Space.s12),
               ],
               Expanded(child: Text(label, style: t.bodyLarge)),
