@@ -422,10 +422,10 @@ class _ProviderOption extends StatelessWidget {
                   semanticLabel: label,
                 ),
                 const SizedBox(width: Space.s8),
-                Text('pay with chapa', style: t.bodyMedium),
-                const SizedBox(width: Space.s12),
               ],
               const Spacer(),
+              Text('pay with chapa', style: t.bodyMedium),
+              const SizedBox(width: Space.s12),
               const SizedBox(width: Space.s8),
               Icon(
                 selected ? Icons.check_circle_outlined : Icons.circle_outlined,
