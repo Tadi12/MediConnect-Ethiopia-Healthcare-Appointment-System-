@@ -524,10 +524,10 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         'CHAPA_LIVE_MODE_FORBIDDEN'
       );
     }
-    if (!this.config.secretKey.startsWith('CHASECK_TEST-')) {
+    if (!this.config.secretKey.startsWith('CHAPA_TEST_')) {
       throw new AppError(
         500,
-        'Refusing to initialize Chapa with a non-test secret key; CHAPA_SECRET_KEY must start with CHASECK_TEST-',
+        'Refusing to initialize Chapa with a non-test secret key; CHAPA_SECRET_KEY must start with CHAPA_TEST_',
         'CHAPA_LIVE_KEY_FORBIDDEN'
       );
     }
@@ -541,7 +541,7 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         'PAYMENT_NOT_CONFIGURED'
       );
     }
-    const txRef = input.txRef ?? `mc-test-${input.paymentId}`;
+    const txRef = input.txRef ?? `mc-test-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const returnUrl = appendQueryParam(
       this.config.returnUrl || 'mediconnect://payment-result',
       'tx_ref',
@@ -550,19 +550,22 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     const baseUrl = this.config.baseUrl.replace(/\/$/, '');
     let response: Awaited<ReturnType<FetchFn>>;
     try {
-      response = await this.fetchFn(`${baseUrl}/transaction/initialize`, {
+      response = await this.fetchFn(`${baseUrl}/payments/hosted`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${this.config.secretKey}`,
+          'Idempotency-Key': txRef,
         },
         body: JSON.stringify({
-          amount: input.amountEtb.toFixed(2),
+          amount: Math.round(input.amountEtb * 100),
           currency: 'ETB',
-          email: input.email ?? 'patient@mediconnect.et',
-          first_name: input.firstName ?? 'Patient',
-          last_name: input.lastName ?? 'MediConnect',
-          tx_ref: txRef,
+          merchant_reference: txRef,
+          customer: {
+            first_name: input.firstName ?? 'Patient',
+            last_name: input.lastName ?? 'MediConnect',
+            email: input.email ?? 'patient@mediconnect.et',
+          },
           callback_url: this.config.callbackUrl || undefined,
           return_url: returnUrl,
           customization: {
@@ -577,7 +580,7 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     }
     const data = asRecord(await response.json().catch(() => ({})));
     const inner = asRecord(data.data);
-    const checkoutUrl = firstString(inner, ['checkout_url']);
+    const checkoutUrl = firstString(inner, ['checkout_url', 'checkoutUrl']);
     if (!response.ok || data.status !== 'success' || !checkoutUrl) {
       const detail = firstString(data, ['message']);
       throw new AppError(
@@ -588,15 +591,17 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         'PAYMENT_GATEWAY_ERROR'
       );
     }
-    return { providerRef: txRef, checkoutUrl };
+    // Chapa reference is the last path segment of the hosted checkout URL.
+    const chapaRef = checkoutUrl.split('/').filter(Boolean).pop() ?? txRef;
+    return { providerRef: chapaRef, checkoutUrl };
   }
 
-  async verifyTransaction(txRef: string): Promise<VerifiedTransaction> {
+  async verifyTransaction(reference: string): Promise<VerifiedTransaction> {
     const baseUrl = this.config.baseUrl.replace(/\/$/, '');
     let response: Awaited<ReturnType<FetchFn>>;
     try {
       response = await this.fetchFn(
-        `${baseUrl}/transaction/verify/${encodeURIComponent(txRef)}`,
+        `${baseUrl}/payments/${encodeURIComponent(reference)}/verify`,
         {
           method: 'GET',
           headers: {
@@ -618,17 +623,18 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         ? 'SUCCEEDED'
         : rawStatus === 'cancelled' || rawStatus === 'canceled'
           ? 'CANCELLED'
-          : rawStatus === 'pending'
+          : rawStatus === 'pending' || rawStatus === 'incomplete'
             ? 'PENDING'
             : 'FAILED';
-    const rawMode = (firstString(data, ['mode']) ?? 'test').toLowerCase();
+    const rawMode = (firstString(data, ['mode', 'environment']) ?? 'test').toLowerCase();
+    const amountRaw = Number(data.amount ?? 0);
     return {
-      txRef: firstString(data, ['tx_ref']) ?? txRef,
-      chapaRef: firstString(data, ['reference']),
-      amount: Number(data.amount ?? 0),
+      txRef: firstString(data, ['merchant_reference', 'tx_ref', 'trx_ref']) ?? reference,
+      chapaRef: firstString(data, ['chapa_reference', 'reference', 'chapaRef']),
+      amount: amountRaw / 100,
       currency: (firstString(data, ['currency']) ?? '').toUpperCase(),
       status: mappedStatus,
-      environment: rawMode,
+      environment: rawMode === 'test' || rawMode === '' ? 'test' : rawMode,
       paymentMethod: firstString(data, ['payment_method', 'paymentMethod']),
       raw: body,
     };
@@ -666,7 +672,15 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
       throw new AppError(401, 'Invalid Chapa webhook signature', 'INVALID_SIGNATURE');
     }
     const body = asRecord(input.body);
-    const providerRef = firstString(body, ['tx_ref', 'trx_ref', 'providerRef', 'reference']);
+    const providerRef = firstString(body, [
+      'tx_ref',
+      'trx_ref',
+      'merchant_reference',
+      'merchantReference',
+      'chapa_reference',
+      'providerRef',
+      'reference',
+    ]);
     if (!providerRef) {
       throw new AppError(400, 'Chapa webhook is missing tx_ref', 'INVALID_CALLBACK');
     }
@@ -968,7 +982,7 @@ export class PaymentService {
         'UNSUPPORTED_PAYMENT_PROVIDER'
       );
     }
-    const txRef = payment.txRef ?? payment.providerRef;
+    const txRef = payment.providerRef ?? payment.txRef;
     if (!gateway.verifyTransaction || !txRef) {
       return this.withAppointmentReference(payment);
     }
@@ -1045,7 +1059,7 @@ export class PaymentService {
       );
     }
     const verified = await gateway.verifyTransaction(
-      payment.txRef ?? payment.providerRef ?? txRef
+      payment.providerRef ?? payment.txRef ?? txRef
     );
     const updated = await this.applyGatewayVerification(
       payment,
@@ -1110,8 +1124,10 @@ export class PaymentService {
 
     // For gateways supporting server-side verification (Chapa), never trust
     // webhook payload alone without verifying directly with the gateway.
-    if (gateway.verifyTransaction && payment.txRef) {
-      const checked = await gateway.verifyTransaction(payment.txRef);
+    if (gateway.verifyTransaction && (payment.providerRef ?? payment.txRef)) {
+      const checked = await gateway.verifyTransaction(
+        payment.providerRef ?? payment.txRef!
+      );
       return this.applyGatewayVerification(
         payment,
         checked,

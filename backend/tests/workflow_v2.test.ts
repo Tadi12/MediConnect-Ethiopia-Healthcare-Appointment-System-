@@ -436,8 +436,8 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
     assert.throws(
       () =>
         new ChapaTestPaymentProvider({
-          secretKey: 'CHASECK_TEST-abc',
-          baseUrl: 'https://api.chapa.co/v1',
+          secretKey: 'CHAPA_TEST_abc',
+          baseUrl: 'https://api.chapa.global/v2',
           mode: 'live',
         }),
       /live mode is disabled/i
@@ -445,8 +445,8 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
     assert.throws(
       () =>
         new ChapaTestPaymentProvider({
-          secretKey: 'CHASECK-live-key',
-          baseUrl: 'https://api.chapa.co/v1',
+          secretKey: 'CHAPA_LIVE_key',
+          baseUrl: 'https://api.chapa.global/v2',
           mode: 'test',
         }),
       /non-test secret key/i
@@ -458,18 +458,18 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
 
     const chapa = new ChapaTestPaymentProvider(
       {
-        secretKey: 'CHASECK_TEST-unit',
-        baseUrl: 'https://api.chapa.co/v1',
+        secretKey: 'CHAPA_TEST_unit',
+        baseUrl: 'https://api.chapa.global/v2',
         mode: 'test',
         callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
         returnUrl: 'mediconnect://payment-result',
       },
       async (url) => {
-        if (url.endsWith('/transaction/initialize')) {
+        if (url.endsWith('/payments/hosted')) {
           return {
             ok: true,
             status: 200,
-            json: async () => ({ status: 'success', data: { checkout_url: 'https://checkout.chapa.co/test/1' } }),
+            json: async () => ({ status: 'success', data: { checkout_url: 'https://checkout.chapa.global/test/1' } }),
           };
         }
         return {
@@ -477,7 +477,7 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
           status: 200,
           json: async () => ({
             status: 'success',
-            data: { tx_ref: 'mc-test-1', reference: 'CH-123', amount: 500, currency: 'ETB', status: 'success', mode: 'test' },
+            data: { merchant_reference: 'mc-test-1', chapa_reference: 'CH-123', amount: 50000, currency: 'ETB', status: 'success', mode: 'test', payment_method: 'test' },
           }),
         };
       }
@@ -495,7 +495,7 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
       .set('Authorization', `Bearer ${patientToken}`)
       .send({ appointmentId: appt.appointmentId });
     assert.equal(init.status, 201);
-    assert.equal(init.body.checkoutUrl, 'https://checkout.chapa.co/test/1');
+    assert.equal(init.body.checkoutUrl, 'https://checkout.chapa.global/test/1');
 
     const verify = await request(app)
       .get(`/api/v1/payments/${init.body.paymentId}/verify`)

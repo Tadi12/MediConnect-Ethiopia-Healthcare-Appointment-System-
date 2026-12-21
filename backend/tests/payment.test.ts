@@ -128,7 +128,7 @@ function chapaFetch(options: {
   }[] = [];
   const fetchFn: FetchFn = async (url, init) => {
     calls.push({ url, init });
-    if (url.endsWith('/transaction/initialize')) {
+    if (url.endsWith('/payments/hosted')) {
       return {
         ok: true,
         status: 200,
@@ -141,8 +141,9 @@ function chapaFetch(options: {
         }),
       };
     }
-    if (url.includes('/transaction/verify/')) {
-      const txRef = decodeURIComponent(url.split('/').pop() ?? '');
+    if (url.includes('/payments/') && url.endsWith('/verify')) {
+      const _parts = url.split('/');
+      const txRef = decodeURIComponent(_parts[_parts.length - 2] ?? '');
       return {
         ok: true,
         status: 200,
@@ -151,7 +152,7 @@ function chapaFetch(options: {
           data: {
             tx_ref: txRef,
             reference: 'CH-REF-1',
-            amount: options.amount ?? 500,
+            amount: options.amount ?? 50000,
             currency: options.currency ?? 'ETB',
             status: options.verifyStatus ?? 'success',
             mode: options.mode ?? 'test',
@@ -167,9 +168,9 @@ function chapaFetch(options: {
 
 function chapaConfig() {
   return {
-    secretKey: 'CHASECK_TEST-unit',
+    secretKey: 'CHAPA_TEST_unit',
     webhookSecret: 'whsec_test',
-    baseUrl: 'https://api.chapa.co/v1',
+    baseUrl: 'https://api.chapa.global/v2',
     mode: 'test',
     callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
     returnUrl: 'mediconnect://payment-result',
@@ -220,13 +221,13 @@ describe('ChapaTestPaymentProvider', () => {
       txRef: 'mc-test-abc',
       email: 'patient@mediconnect.et',
     });
-    assert.equal(order.providerRef, 'mc-test-abc');
+    assert.equal(order.providerRef, 'checkout-1');
     assert.equal(order.checkoutUrl, 'https://checkout.chapa.co/test/checkout-1');
-    assert.equal(calls[0].url, 'https://api.chapa.co/v1/transaction/initialize');
-    assert.equal(calls[0].init?.headers?.authorization, 'Bearer CHASECK_TEST-unit');
+    assert.equal(calls[0].url, 'https://api.chapa.global/v2/payments/hosted');
+    assert.equal(calls[0].init?.headers?.authorization, 'Bearer CHAPA_TEST_unit');
     const body = JSON.parse(calls[0].init?.body ?? '{}');
-    assert.equal(body.tx_ref, 'mc-test-abc');
-    assert.equal(body.amount, '500.00');
+    assert.equal(body.merchant_reference, 'mc-test-abc');
+    assert.equal(body.amount, 50000);
     assert.equal(body.currency, 'ETB');
     assert.equal(
       body.callback_url,
@@ -260,7 +261,7 @@ describe('ChapaTestPaymentProvider', () => {
     assert.throws(
       () =>
         new ChapaTestPaymentProvider(
-          { ...chapaConfig(), secretKey: 'CHASECK-live-key' },
+          { ...chapaConfig(), secretKey: 'CHAPA_LIVE_unit' },
           chapaFetch().fetchFn
         ),
       /non-test secret key/i
@@ -361,9 +362,9 @@ describe('createPaymentGateways', () => {
       cbeBirrBaseUrl: '',
       cbeBirrAppId: '',
       cbeBirrSecret: '',
-      chapaSecretKey: 'CHASECK_TEST-unit',
+      chapaSecretKey: 'CHAPA_TEST_unit',
       chapaWebhookSecret: 'whsec_test',
-      chapaBaseUrl: 'https://api.chapa.co/v1',
+      chapaBaseUrl: 'https://api.chapa.global/v2',
       chapaMode: 'test',
       chapaCallbackUrl: 'https://api.example.com/api/payments/chapa/callback',
       chapaReturnUrl: 'mediconnect://payment-result',
@@ -382,9 +383,9 @@ describe('PaymentService.initiate', () => {
     return createPaymentGateways(
       {
         ...emptyGatewayConfig(),
-        chapaSecretKey: 'CHASECK_TEST-unit',
+        chapaSecretKey: 'CHAPA_TEST_unit',
         chapaWebhookSecret: 'whsec_test',
-        chapaBaseUrl: 'https://api.chapa.co/v1',
+        chapaBaseUrl: 'https://api.chapa.global/v2',
         chapaMode: 'test',
         chapaCallbackUrl: 'https://api.example.com/api/payments/chapa/callback',
         chapaReturnUrl: 'mediconnect://payment-result',
@@ -414,7 +415,7 @@ describe('PaymentService.initiate', () => {
     assert.equal(payment.status, 'PENDING');
     assert.equal(payment.amountEtb, 500);
     assert.equal(payment.provider, 'CHAPA');
-    assert.match(payment.providerRef ?? '', /^mc-test-/);
+    assert.equal(payment.providerRef, 'checkout-1');
     assert.equal(
       payment.checkoutUrl,
       'https://checkout.chapa.co/test/checkout-1'

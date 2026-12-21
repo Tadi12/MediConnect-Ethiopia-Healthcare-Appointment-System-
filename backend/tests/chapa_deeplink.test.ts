@@ -187,15 +187,15 @@ function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harnes
   const calls: Harness['calls'] = { initialize: 0, verify: 0 };
   const chapa = new ChapaTestPaymentProvider(
     {
-      secretKey: 'CHASECK_TEST-unit',
+      secretKey: 'CHAPA_TEST_unit',
       webhookSecret,
-      baseUrl: 'https://api.chapa.co/v1',
+      baseUrl: 'https://api.chapa.global/v2',
       mode: 'test',
       callbackUrl: 'https://example.onrender.com/api/payments/chapa/callback',
       returnUrl: 'mediconnect://payment-result',
     },
     async (url, init) => {
-      if (url.endsWith('/transaction/initialize')) {
+      if (url.endsWith('/payments/hosted')) {
         calls.initialize += 1;
         calls.lastInitBody = JSON.parse(init?.body ?? '{}') as Record<
           string,
@@ -206,13 +206,14 @@ function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harnes
           status: 200,
           json: async () => ({
             status: 'success',
-            data: { checkout_url: 'https://checkout.chapa.co/test/checkout-1' },
+            data: { checkout_url: 'https://checkout.chapa.global/test/checkout-1' },
           }),
         };
       }
-      if (url.includes('/transaction/verify/')) {
+      if (url.includes('/payments/') && url.endsWith('/verify')) {
         calls.verify += 1;
-        const txRef = decodeURIComponent(url.split('/').pop() ?? '');
+        const _parts = url.split('/');
+        const txRef = decodeURIComponent(_parts[_parts.length - 2] ?? '');
         return {
           ok: true,
           status: 200,
@@ -221,7 +222,7 @@ function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harnes
             data: {
               tx_ref: txRef,
               reference: 'CH-REF-1',
-              amount: remote.amount,
+              amount: remote.amount * 100,
               currency: remote.currency,
               status: remote.status,
               mode: remote.mode,
@@ -257,7 +258,7 @@ describe('Chapa deep-link payment flow', () => {
     const h = createHarness();
     const res = await initialize(h);
     assert.equal(res.status, 201);
-    assert.equal(res.body.checkoutUrl, 'https://checkout.chapa.co/test/checkout-1');
+    assert.equal(res.body.checkoutUrl, 'https://checkout.chapa.global/test/checkout-1');
     assert.match(res.body.txRef, /^mc-test-/);
     assert.equal(
       h.calls.lastInitBody?.return_url,

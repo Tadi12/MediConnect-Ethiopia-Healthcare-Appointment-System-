@@ -1564,36 +1564,37 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       const webhookSecret = 'whsec_booking';
       const chapa = new ChapaTestPaymentProvider(
         {
-          secretKey: 'CHASECK_TEST-booking',
+          secretKey: 'CHAPA_TEST_booking',
           webhookSecret,
-          baseUrl: 'https://api.chapa.co/v1',
+          baseUrl: 'https://api.chapa.global/v2',
           mode: 'test',
           callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
           returnUrl: 'mediconnect://payment-result',
         },
         async (url) => {
-          if (url.endsWith('/transaction/initialize')) {
+          if (url.endsWith('/payments/hosted')) {
             return {
               ok: true,
               status: 200,
               json: async () => ({
                 status: 'success',
                 data: {
-                  checkout_url: 'https://checkout.chapa.co/test/booking',
+                  checkout_url: 'https://checkout.chapa.global/test/booking',
                 },
               }),
             };
           }
-          const txRef = decodeURIComponent(url.split('/').pop() ?? '');
+          const _parts = url.split('/');
+          const txRef = decodeURIComponent(_parts[_parts.length - 2] ?? '');
           return {
             ok: true,
             status: 200,
             json: async () => ({
               status: 'success',
               data: {
-                tx_ref: txRef,
-                reference: 'CH-BOOK',
-                amount: 500,
+                merchant_reference: txRef,
+                chapa_reference: 'CH-BOOK',
+                amount: 50000,
                 currency: 'ETB',
                 status: 'success',
                 mode: 'test',
@@ -1640,7 +1641,7 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       assert.equal(initiated.status, 201);
       assert.equal(
         initiated.body.checkoutUrl,
-        'https://checkout.chapa.co/test/booking'
+        'https://checkout.chapa.global/test/booking'
       );
 
       const payload = JSON.stringify({
