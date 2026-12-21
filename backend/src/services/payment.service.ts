@@ -513,6 +513,12 @@ function isHttpsUrl(value: string | undefined): value is string {
   }
 }
 
+function normalizeChapaBaseUrl(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!trimmed) return 'https://api.chapa.global/v2';
+  return trimmed.endsWith('/v2') ? trimmed : `${trimmed}/v2`;
+}
+
 export class ChapaTestPaymentProvider implements PaymentGateway {
   public readonly provider: PaymentProvider = 'CHAPA';
 
@@ -572,7 +578,7 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     }
     const txRef = input.txRef ?? `mc-test-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const returnUrl = appendQueryParam(returnBase, 'tx_ref', txRef);
-    const baseUrl = this.config.baseUrl.replace(/\/$/, '');
+    const baseUrl = normalizeChapaBaseUrl(this.config.baseUrl);
     let response: Awaited<ReturnType<FetchFn>>;
     try {
       response = await this.fetchFn(`${baseUrl}/payments/hosted`, {
@@ -609,6 +615,7 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     if (!response.ok || data.status !== 'success' || !checkoutUrl) {
       const detail = firstString(data, ['message', 'error', 'detail']);
       console.error('Chapa hosted checkout failed', {
+        url: `${baseUrl}/payments/hosted`,
         status: response.status,
         body: data,
       });
@@ -626,7 +633,7 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
   }
 
   async verifyTransaction(reference: string): Promise<VerifiedTransaction> {
-    const baseUrl = this.config.baseUrl.replace(/\/$/, '');
+    const baseUrl = normalizeChapaBaseUrl(this.config.baseUrl);
     let response: Awaited<ReturnType<FetchFn>>;
     try {
       response = await this.fetchFn(
