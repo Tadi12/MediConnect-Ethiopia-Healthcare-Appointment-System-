@@ -84,6 +84,7 @@ flutter:
 
   assets:
     - assets/images/mediconnect_logo.png
+    - assets/images/chapa_logo.png
     - assets/images/welcome_bg.jpg
     - assets/images/facilities/
     - assets/animations/mediconnect_splash.json

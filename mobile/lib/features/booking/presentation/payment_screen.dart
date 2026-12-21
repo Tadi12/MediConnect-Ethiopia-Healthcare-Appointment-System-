@@ -303,6 +303,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: Space.s12),
               _ProviderOption(
                 label: 'Chapa',
+                logoAsset: 'assets/images/chapa_logo.png',
                 selected: _provider == 'CHAPA',
                 onTap: _busy
                     ? null
@@ -390,9 +391,11 @@ class _ProviderOption extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.logoAsset,
   });
 
   final String label;
+  final String? logoAsset;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -411,6 +414,15 @@ class _ProviderOption extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             children: [
+              if (logoAsset != null) ...[
+                Image.asset(
+                  logoAsset!,
+                  height: 24,
+                  fit: BoxFit.contain,
+                  semanticLabel: label,
+                ),
+                const SizedBox(width: Space.s12),
+              ],
               Expanded(child: Text(label, style: t.bodyLarge)),
               const SizedBox(width: Space.s8),
               Icon(
