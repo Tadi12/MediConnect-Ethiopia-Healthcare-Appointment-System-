@@ -240,7 +240,6 @@ function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harnes
       CHAPA: chapa,
       TELEBIRR: chapa,
       CBE_BIRR: chapa,
-      MOCK: chapa,
     },
   });
   return { app, repo, appointment, remote, calls };

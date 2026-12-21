@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/payment_deep_link_service.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/payment_api_client.dart';
+import 'payment_checkout_webview_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({
@@ -13,36 +14,84 @@ class PaymentScreen extends StatefulWidget {
     required this.accessToken,
     required this.appointmentId,
     required this.amountEtb,
-    this.referenceCode,
+        this.referenceCode,
     this.api,
     this.openExternalUrl,
-  });
+    this.openWebView,
+    this.openCheckout,
+    this.checkoutLauncher,
+  });
 
   final String accessToken;
   final String appointmentId;
   final double amountEtb;
-  final String? referenceCode;
+    final String? referenceCode;
   final PaymentGateway? api;
   final Future<bool> Function(Uri url)? openExternalUrl;
+  final Future<bool> Function(Uri url)? openWebView;
+  final Future<bool> Function(Uri url)? openCheckout;
+  final Future<bool> Function(Uri url)? checkoutLauncher;
 
   @override
-  State<PaymentScreen> createState() => _PaymentScreenState();
+  State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-class _PaymentScreenState extends State<PaymentScreen> {
+class _PaymentScreenState extends State<PaymentScreen>
+    with WidgetsBindingObserver {
   String _provider = 'CHAPA';
-  bool _busy = false;
+    bool _busy = false;
   bool _succeeded = false;
   bool _checkoutOpened = false;
   String? _paymentId;
+  String? _checkoutUrl;
   String? _error;
 
-  PaymentGateway get _api => widget.api ?? PaymentApiClient();
+  PaymentGateway get _api => widget.api ?? PaymentApiClient();
 
-  Future<bool> _openUrl(Uri url) {
-    if (widget.openExternalUrl != null) return widget.openExternalUrl!(url);
-    return launchUrl(url, mode: LaunchMode.externalApplication);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // When the patient returns from the Chapa browser page, verify the
+    // payment with the backend instead of trusting any local signal.
+    if (state == AppLifecycleState.resumed &&
+        _checkoutOpened &&
+        !_succeeded &&
+        !_busy &&
+        _paymentId != null) {
+      _checkStatus();
+    }
+  }
+
+    Future<bool> _openUrl(Uri url) {
+    final opener = widget.openExternalUrl ??
+        widget.openWebView ??
+        widget.openCheckout ??
+        widget.checkoutLauncher;
+    if (opener != null) return opener(url);
+    // Default: open the Chapa hosted checkout inside the app.
+    return _openInAppWebView(url);
+  }
+
+  Future<bool> _openInAppWebView(Uri url) async {
+    if (!mounted) return false;
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PaymentCheckoutWebViewScreen(checkoutUrl: url.toString()),
+      ),
+    );
+    return result ?? false;
+  }
 
   String _formatAmount(double amount) {
     final value = amount == amount.roundToDouble()
@@ -51,7 +100,29 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return '$value ETB';
   }
 
-  Future<void> _pay() async {
+    Future<void> _pay() async {
+    if (_busy) return;
+    // Reopen an already initialized checkout without creating a duplicate
+    // payment on the backend.
+    if (_paymentId != null && _checkoutUrl != null) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      try {
+        final opened = await _openUrl(Uri.parse(_checkoutUrl!));
+        if (!mounted) return;
+        setState(() => _checkoutOpened = true);
+        await _checkStatus();
+        if (!opened && mounted && _error == null) {
+          setState(() => _error = 'Checkout closed. Check your payment status.');
+        }
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+      return;
+    }
+
     setState(() {
       _busy = true;
       _error = null;
@@ -65,13 +136,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (!mounted) return;
       _paymentId = payment.paymentId;
       final checkoutUrl = payment.checkoutUrl;
-      if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
-        await _openUrl(Uri.parse(checkoutUrl));
-        if (!mounted) return;
-        setState(() => _checkoutOpened = true);
-        await _checkStatus();
-      } else {
-        setState(() => _checkoutOpened = true);
+      if (checkoutUrl == null || checkoutUrl.isEmpty) {
+        setState(
+          () => _error = 'The server did not return a Chapa checkout link. Try again.',
+        );
+        return;
+      }
+      _checkoutUrl = checkoutUrl;
+      final opened = await _openUrl(Uri.parse(checkoutUrl));
+      if (!mounted) return;
+      setState(() => _checkoutOpened = true);
+      await _checkStatus();
+      if (!opened && mounted && _error == null) {
+        setState(() => _error = 'Checkout closed. Check your payment status.');
       }
     } catch (_) {
       if (!mounted) return;
@@ -81,7 +158,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
+  }
 
   Future<void> _checkStatus() async {
     try {
@@ -95,8 +172,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
               appointmentId: widget.appointmentId,
             );
       if (!mounted) return;
-      if (payment != null && payment.isSucceeded) {
-        setState(() => _succeeded = true);
+      if (payment != null) {
+        final status = payment.status.toUpperCase();
+        if (payment.isSucceeded) {
+          PaymentResultSignal.notifyPaymentUpdated();
+          setState(() => _succeeded = true);
+        } else if (status == 'FAILED') {
+          setState(() => _error = 'Payment failed. You can try again.');
+        } else if (status == 'CANCELLED') {
+          setState(() => _error = 'Payment was cancelled. You can try again.');
+        }
       }
     } catch (_) {
       // Status will be retried from the check button.

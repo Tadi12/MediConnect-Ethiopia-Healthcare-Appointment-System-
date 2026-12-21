@@ -4,7 +4,7 @@ import { AppointmentRepository } from '../repositories/appointment.repository';
 import { AppError } from './auth.service';
 import { NotificationService } from './notification.service';
 
-export type PaymentProvider = 'TELEBIRR' | 'CBE_BIRR' | 'CHAPA' | 'MOCK';
+export type PaymentProvider = 'TELEBIRR' | 'CBE_BIRR' | 'CHAPA';
 export type PaymentStatus =
   | 'CREATED'
   | 'PENDING'
@@ -381,30 +381,36 @@ function callbackProviderRef(body: Record<string, unknown>): string | null {
   ]);
 }
 
-export class MockPaymentProvider implements PaymentGateway {
-  constructor(public readonly provider: PaymentProvider = 'MOCK') {}
+/**
+ * Placeholder used when a real payment provider is not configured.
+ * It never creates a checkout URL and never accepts callbacks. It fails
+ * loudly so the app cannot silently fall back to a fake checkout page.
+ */
+export class UnconfiguredPaymentProvider implements PaymentGateway {
+  constructor(public readonly provider: PaymentProvider) {}
 
-  async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
-    const providerRef = `mock_${this.provider.toLowerCase()}_${input.paymentId}_${crypto
-      .randomBytes(6)
-      .toString('hex')}`;
-    return {
-      providerRef,
-      checkoutUrl: `https://mock-pay.mediconnect.et/checkout/${providerRef}`,
-    };
+  private configurationError(): AppError {
+    const label =
+      this.provider === 'CHAPA'
+        ? 'Chapa test payments'
+        : `${this.provider} payments`;
+    return new AppError(
+      503,
+      `${label} are not configured on the server`,
+      'PAYMENT_NOT_CONFIGURED'
+    );
   }
 
-  async verifyCallback(input: {
+  async createOrder(_input: CreateOrderInput): Promise<CreateOrderResult> {
+    throw this.configurationError();
+  }
+
+  async verifyCallback(_input: {
     headers: CallbackHeaders;
     rawBody?: string;
     body: unknown;
   }): Promise<VerifiedCallback> {
-    const body = asRecord(input.body);
-    const providerRef = callbackProviderRef(body);
-    if (!providerRef) {
-      throw new AppError(400, 'Payment callback is missing a provider reference', 'INVALID_CALLBACK');
-    }
-    return { providerRef, succeeded: callbackSucceeded(body), raw: input.body };
+    throw this.configurationError();
   }
 }
 
@@ -423,7 +429,7 @@ export type FetchFn = (
 
 export class HttpPaymentProvider implements PaymentGateway {
   constructor(
-    public readonly provider: Exclude<PaymentProvider, 'MOCK'>,
+    public readonly provider: PaymentProvider,
     private readonly config: { baseUrl: string; appId: string; secret: string },
     private readonly fetchFn: FetchFn = globalThis.fetch as unknown as FetchFn
   ) {}
@@ -518,23 +524,29 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
         'CHAPA_LIVE_MODE_FORBIDDEN'
       );
     }
-    if (
-      this.config.secretKey.startsWith('CHASECK-') &&
-      !this.config.secretKey.startsWith('CHASECK_TEST-')
-    ) {
+    if (!this.config.secretKey.startsWith('CHASECK_TEST-')) {
       throw new AppError(
         500,
-        'Refusing to initialize Chapa with a non-test secret key',
+        'Refusing to initialize Chapa with a non-test secret key; CHAPA_SECRET_KEY must start with CHASECK_TEST-',
         'CHAPA_LIVE_KEY_FORBIDDEN'
       );
     }
   }
 
   async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
+    if (!this.config.callbackUrl) {
+      throw new AppError(
+        503,
+        'Chapa callback URL is not configured on the server',
+        'PAYMENT_NOT_CONFIGURED'
+      );
+    }
     const txRef = input.txRef ?? `mc-test-${input.paymentId}`;
-    const returnUrl = this.config.returnUrl
-      ? appendQueryParam(this.config.returnUrl, 'tx_ref', txRef)
-      : undefined;
+    const returnUrl = appendQueryParam(
+      this.config.returnUrl || 'mediconnect://payment-result',
+      'tx_ref',
+      txRef
+    );
     const baseUrl = this.config.baseUrl.replace(/\/$/, '');
     let response: Awaited<ReturnType<FetchFn>>;
     try {
@@ -567,9 +579,12 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
     const inner = asRecord(data.data);
     const checkoutUrl = firstString(inner, ['checkout_url']);
     if (!response.ok || data.status !== 'success' || !checkoutUrl) {
+      const detail = firstString(data, ['message']);
       throw new AppError(
         502,
-        'Chapa rejected the payment initialization request',
+        detail
+          ? `Chapa rejected the payment initialization request: ${detail}`
+          : 'Chapa rejected the payment initialization request',
         'PAYMENT_GATEWAY_ERROR'
       );
     }
@@ -693,7 +708,7 @@ export function createPaymentGateways(
           },
           fetchFn
         )
-      : new MockPaymentProvider('MOCK');
+      : new UnconfiguredPaymentProvider('TELEBIRR');
   const cbeBirr =
     gatewayEnv.cbeBirrBaseUrl && gatewayEnv.cbeBirrAppId && gatewayEnv.cbeBirrSecret
       ? new HttpPaymentProvider(
@@ -705,7 +720,7 @@ export function createPaymentGateways(
           },
           fetchFn
         )
-      : new MockPaymentProvider('MOCK');
+      : new UnconfiguredPaymentProvider('CBE_BIRR');
   const chapa = gatewayEnv.chapaSecretKey
     ? new ChapaTestPaymentProvider(
         {
@@ -718,12 +733,11 @@ export function createPaymentGateways(
         },
         fetchFn
       )
-    : new MockPaymentProvider('CHAPA');
+    : new UnconfiguredPaymentProvider('CHAPA');
   return {
     TELEBIRR: telebirr,
     CBE_BIRR: cbeBirr,
     CHAPA: chapa,
-    MOCK: new MockPaymentProvider('MOCK'),
   };
 }
 
@@ -788,6 +802,13 @@ export class PaymentService {
     }
 
     const gateway = this.gateways[input.provider];
+    if (!gateway) {
+      throw new AppError(
+        400,
+        'Unsupported payment provider',
+        'UNSUPPORTED_PAYMENT_PROVIDER'
+      );
+    }
     const existing = await this.paymentRepo.findLatestByAppointment(
       input.appointmentId
     );
@@ -940,6 +961,13 @@ export class PaymentService {
     }
 
     const gateway = this.gateways[payment.provider];
+    if (!gateway) {
+      throw new AppError(
+        400,
+        'Unsupported payment provider',
+        'UNSUPPORTED_PAYMENT_PROVIDER'
+      );
+    }
     const txRef = payment.txRef ?? payment.providerRef;
     if (!gateway.verifyTransaction || !txRef) {
       return this.withAppointmentReference(payment);
@@ -1002,6 +1030,13 @@ export class PaymentService {
       return this.withAppointmentReference(payment);
     }
     const gateway = this.gateways[payment.provider];
+    if (!gateway) {
+      throw new AppError(
+        400,
+        'Unsupported payment provider',
+        'UNSUPPORTED_PAYMENT_PROVIDER'
+      );
+    }
     if (!gateway.verifyTransaction) {
       throw new AppError(
         400,
@@ -1043,6 +1078,13 @@ export class PaymentService {
     body: unknown;
   }): Promise<PaymentRecord> {
     const gateway = this.gateways[input.provider];
+    if (!gateway) {
+      throw new AppError(
+        400,
+        'Unsupported payment provider',
+        'UNSUPPORTED_PAYMENT_PROVIDER'
+      );
+    }
     const verified = await gateway.verifyCallback({
       headers: input.headers,
       rawBody: input.rawBody,

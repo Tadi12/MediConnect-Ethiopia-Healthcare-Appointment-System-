@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { describe, it } from 'node:test';
 import { AppointmentRepository } from '../src/repositories/appointment.repository';
+import { AppError } from '../src/services/auth.service';
 import {
+  ChapaTestPaymentProvider,
   createPaymentGateways,
+  FetchFn,
   HttpPaymentProvider,
-  MockPaymentProvider,
   PaymentRecord,
   PaymentRepository,
   PaymentService,
   signPayload,
+  UnconfiguredPaymentProvider,
 } from '../src/services/payment.service';
 
 class FakePaymentRepository implements PaymentRepository {
@@ -112,33 +115,155 @@ function appointmentStub(status: string) {
   } as unknown as AppointmentRepository;
 }
 
-describe('MockPaymentProvider', () => {
-  it('creates a mock checkout order', async () => {
-    const provider = new MockPaymentProvider();
+function chapaFetch(options: {
+  checkoutUrl?: string;
+  verifyStatus?: string;
+  amount?: number;
+  currency?: string;
+  mode?: string;
+} = {}) {
+  const calls: {
+    url: string;
+    init?: { method?: string; headers?: Record<string, string>; body?: string };
+  }[] = [];
+  const fetchFn: FetchFn = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith('/transaction/initialize')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          data: {
+            checkout_url:
+              options.checkoutUrl ?? 'https://checkout.chapa.co/test/checkout-1',
+          },
+        }),
+      };
+    }
+    if (url.includes('/transaction/verify/')) {
+      const txRef = decodeURIComponent(url.split('/').pop() ?? '');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          data: {
+            tx_ref: txRef,
+            reference: 'CH-REF-1',
+            amount: options.amount ?? 500,
+            currency: options.currency ?? 'ETB',
+            status: options.verifyStatus ?? 'success',
+            mode: options.mode ?? 'test',
+            payment_method: 'test',
+          },
+        }),
+      };
+    }
+    throw new Error(`Unexpected payment URL: ${url}`);
+  };
+  return { fetchFn, calls };
+}
+
+function chapaConfig() {
+  return {
+    secretKey: 'CHASECK_TEST-unit',
+    webhookSecret: 'whsec_test',
+    baseUrl: 'https://api.chapa.co/v1',
+    mode: 'test',
+    callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
+    returnUrl: 'mediconnect://payment-result',
+  };
+}
+
+function emptyGatewayConfig() {
+  return {
+    telebirrBaseUrl: '',
+    telebirrAppId: '',
+    telebirrSecret: '',
+    cbeBirrBaseUrl: '',
+    cbeBirrAppId: '',
+    cbeBirrSecret: '',
+  };
+}
+
+describe('UnconfiguredPaymentProvider', () => {
+  it('fails clearly instead of generating a mock checkout URL', async () => {
+    const provider = new UnconfiguredPaymentProvider('CHAPA');
+    await assert.rejects(
+      () =>
+        provider.createOrder({
+          paymentId: 'p1',
+          appointmentId,
+          amountEtb: 500,
+        }),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 503 &&
+        err.code === 'PAYMENT_NOT_CONFIGURED'
+    );
+    await assert.rejects(
+      () => provider.verifyCallback({ headers: {}, body: {} }),
+      /not configured on the server/
+    );
+  });
+});
+
+describe('ChapaTestPaymentProvider', () => {
+  it('uses checkout_url returned by Chapa and sends callback and return URLs', async () => {
+    const { fetchFn, calls } = chapaFetch();
+    const provider = new ChapaTestPaymentProvider(chapaConfig(), fetchFn);
     const order = await provider.createOrder({
       paymentId: 'p1',
       appointmentId,
       amountEtb: 500,
+      txRef: 'mc-test-abc',
+      email: 'patient@mediconnect.et',
     });
-    assert.match(order.providerRef, /^mock_mock_p1_/);
-    assert.match(order.checkoutUrl, /mock-pay\.mediconnect\.et\/checkout\//);
+    assert.equal(order.providerRef, 'mc-test-abc');
+    assert.equal(order.checkoutUrl, 'https://checkout.chapa.co/test/checkout-1');
+    assert.equal(calls[0].url, 'https://api.chapa.co/v1/transaction/initialize');
+    assert.equal(calls[0].init?.headers?.authorization, 'Bearer CHASECK_TEST-unit');
+    const body = JSON.parse(calls[0].init?.body ?? '{}');
+    assert.equal(body.tx_ref, 'mc-test-abc');
+    assert.equal(body.amount, '500.00');
+    assert.equal(body.currency, 'ETB');
+    assert.equal(
+      body.callback_url,
+      'https://api.example.com/api/payments/chapa/callback'
+    );
+    assert.equal(
+      body.return_url,
+      'mediconnect://payment-result?tx_ref=mc-test-abc'
+    );
   });
 
-  it('verifies a succeeded callback without a signature', async () => {
-    const provider = new MockPaymentProvider();
-    const verified = await provider.verifyCallback({
-      headers: {},
-      body: { providerRef: 'mock_x', status: 'SUCCEEDED' },
+  it('rejects a Chapa response without checkout_url instead of building one manually', async () => {
+    const fetchFn: FetchFn = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 'success', data: {} }),
     });
-    assert.equal(verified.providerRef, 'mock_x');
-    assert.equal(verified.succeeded, true);
-  });
-
-  it('rejects a callback without a provider reference', async () => {
-    const provider = new MockPaymentProvider();
+    const provider = new ChapaTestPaymentProvider(chapaConfig(), fetchFn);
     await assert.rejects(
-      () => provider.verifyCallback({ headers: {}, body: { status: 'SUCCEEDED' } }),
-      /missing a provider reference/
+      () =>
+        provider.createOrder({
+          paymentId: 'p1',
+          appointmentId,
+          amountEtb: 500,
+        }),
+      /Chapa rejected the payment initialization request/
+    );
+  });
+
+  it('refuses to initialize without a Chapa test secret key', () => {
+    assert.throws(
+      () =>
+        new ChapaTestPaymentProvider(
+          { ...chapaConfig(), secretKey: 'CHASECK-live-key' },
+          chapaFetch().fetchFn
+        ),
+      /non-test secret key/i
     );
   });
 });
@@ -205,21 +330,30 @@ describe('HttpPaymentProvider', () => {
 });
 
 describe('createPaymentGateways', () => {
-  it('falls back to mock gateways when provider config is missing', () => {
-    const gateways = createPaymentGateways({
-      telebirrBaseUrl: '',
-      telebirrAppId: '',
-      telebirrSecret: '',
-      cbeBirrBaseUrl: '',
-      cbeBirrAppId: '',
-      cbeBirrSecret: '',
-    });
-    assert.equal(gateways.TELEBIRR.provider, 'MOCK');
-    assert.equal(gateways.CBE_BIRR.provider, 'MOCK');
-    assert.equal(gateways.MOCK.provider, 'MOCK');
+  it('uses unconfigured gateways when provider config is missing and never a mock provider', async () => {
+    const gateways = createPaymentGateways(emptyGatewayConfig());
+    assert.equal(gateways.TELEBIRR.provider, 'TELEBIRR');
+    assert.equal(gateways.CBE_BIRR.provider, 'CBE_BIRR');
+    assert.equal(gateways.CHAPA.provider, 'CHAPA');
+    assert.equal('MOCK' in gateways, false);
+    for (const provider of ['TELEBIRR', 'CBE_BIRR', 'CHAPA'] as const) {
+      assert.ok(gateways[provider] instanceof UnconfiguredPaymentProvider);
+      await assert.rejects(
+        () =>
+          gateways[provider].createOrder({
+            paymentId: 'p1',
+            appointmentId,
+            amountEtb: 500,
+          }),
+        (err: unknown) =>
+          err instanceof AppError &&
+          err.statusCode === 503 &&
+          err.code === 'PAYMENT_NOT_CONFIGURED'
+      );
+    }
   });
 
-  it('uses HTTP gateways when provider config is complete', () => {
+  it('uses HTTP gateways when provider config is complete and Chapa when its test key is set', () => {
     const gateways = createPaymentGateways({
       telebirrBaseUrl: 'https://telebirr.example',
       telebirrAppId: 'app1',
@@ -227,13 +361,38 @@ describe('createPaymentGateways', () => {
       cbeBirrBaseUrl: '',
       cbeBirrAppId: '',
       cbeBirrSecret: '',
+      chapaSecretKey: 'CHASECK_TEST-unit',
+      chapaWebhookSecret: 'whsec_test',
+      chapaBaseUrl: 'https://api.chapa.co/v1',
+      chapaMode: 'test',
+      chapaCallbackUrl: 'https://api.example.com/api/payments/chapa/callback',
+      chapaReturnUrl: 'mediconnect://payment-result',
     });
     assert.equal(gateways.TELEBIRR.provider, 'TELEBIRR');
-    assert.equal(gateways.CBE_BIRR.provider, 'MOCK');
+    assert.equal(gateways.TELEBIRR instanceof HttpPaymentProvider, true);
+    assert.equal(gateways.CBE_BIRR.provider, 'CBE_BIRR');
+    assert.ok(gateways.CBE_BIRR instanceof UnconfiguredPaymentProvider);
+    assert.equal(gateways.CHAPA.provider, 'CHAPA');
+    assert.ok(gateways.CHAPA instanceof ChapaTestPaymentProvider);
   });
 });
 
 describe('PaymentService.initiate', () => {
+  function chapaGateways() {
+    return createPaymentGateways(
+      {
+        ...emptyGatewayConfig(),
+        chapaSecretKey: 'CHASECK_TEST-unit',
+        chapaWebhookSecret: 'whsec_test',
+        chapaBaseUrl: 'https://api.chapa.co/v1',
+        chapaMode: 'test',
+        chapaCallbackUrl: 'https://api.example.com/api/payments/chapa/callback',
+        chapaReturnUrl: 'mediconnect://payment-result',
+      },
+      chapaFetch().fetchFn
+    );
+  }
+
   function service(
     repo: FakePaymentRepository,
     status = 'Pending'
@@ -241,29 +400,49 @@ describe('PaymentService.initiate', () => {
     return new PaymentService(
       repo,
       appointmentStub(status),
-      createPaymentGateways({
-        telebirrBaseUrl: '',
-        telebirrAppId: '',
-        telebirrSecret: '',
-        cbeBirrBaseUrl: '',
-        cbeBirrAppId: '',
-        cbeBirrSecret: '',
-      })
+      chapaGateways()
     );
   }
 
-  it('creates a pending payment for the deposit amount', async () => {
+  it('creates a pending Chapa payment with the checkout URL returned by Chapa', async () => {
     const repo = new FakePaymentRepository();
     const payment = await service(repo).initiate({
       appointmentId,
       actorUserId: patientUserId,
-      provider: 'TELEBIRR',
+      provider: 'CHAPA',
     });
     assert.equal(payment.status, 'PENDING');
     assert.equal(payment.amountEtb, 500);
-    assert.equal(payment.provider, 'MOCK');
-    assert.ok(payment.providerRef);
-    assert.ok(payment.checkoutUrl);
+    assert.equal(payment.provider, 'CHAPA');
+    assert.match(payment.providerRef ?? '', /^mc-test-/);
+    assert.equal(
+      payment.checkoutUrl,
+      'https://checkout.chapa.co/test/checkout-1'
+    );
+  });
+
+  it('fails clearly when Chapa is not configured and never returns a mock checkout URL', async () => {
+    const repo = new FakePaymentRepository();
+    const svc = new PaymentService(
+      repo,
+      appointmentStub('Pending'),
+      createPaymentGateways(emptyGatewayConfig())
+    );
+    await assert.rejects(
+      () =>
+        svc.initiate({
+          appointmentId,
+          actorUserId: patientUserId,
+          provider: 'CHAPA',
+        }),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 503 &&
+        err.code === 'PAYMENT_NOT_CONFIGURED'
+    );
+    assert.equal(repo.payments.length, 1);
+    assert.equal(repo.payments[0].status, 'FAILED');
+    assert.equal(repo.payments[0].checkoutUrl, null);
   });
 
   it('rejects initiation by a non-owner', async () => {
@@ -273,7 +452,7 @@ describe('PaymentService.initiate', () => {
         service(repo).initiate({
           appointmentId,
           actorUserId: otherUserId,
-          provider: 'TELEBIRR',
+          provider: 'CHAPA',
         }),
       /only pay for your own appointments/
     );
@@ -286,7 +465,7 @@ describe('PaymentService.initiate', () => {
         service(repo, 'Confirmed').initiate({
           appointmentId,
           actorUserId: patientUserId,
-          provider: 'TELEBIRR',
+          provider: 'CHAPA',
         }),
       /pending or approved appointment/
     );
@@ -300,7 +479,7 @@ describe('PaymentService.initiate', () => {
         service(repo).initiate({
           appointmentId,
           actorUserId: patientUserId,
-          provider: 'TELEBIRR',
+          provider: 'CHAPA',
         }),
       /does not require a consultation deposit/
     );
@@ -312,7 +491,7 @@ describe('PaymentService.initiate', () => {
       appointmentId,
       userId: patientUserId,
       facilityId: '44444444-4444-4444-4444-444444444444',
-      provider: 'MOCK',
+      provider: 'CHAPA',
       amountEtb: 500,
     });
     const existing = repo.payments[0];
@@ -322,7 +501,7 @@ describe('PaymentService.initiate', () => {
         service(repo).initiate({
           appointmentId,
           actorUserId: patientUserId,
-          provider: 'CBE_BIRR',
+          provider: 'CHAPA',
         }),
       /already been paid/
     );
@@ -330,29 +509,45 @@ describe('PaymentService.initiate', () => {
 });
 
 describe('PaymentService.handleCallback', () => {
-  it('marks the payment succeeded and is idempotent', async () => {
-    const repo = new FakePaymentRepository();
-    const svc = new PaymentService(
+  const telebirrSecret = 'test-secret';
+
+  function service(repo: FakePaymentRepository) {
+    return new PaymentService(
       repo,
       appointmentStub('Pending'),
       createPaymentGateways({
-        telebirrBaseUrl: '',
-        telebirrAppId: '',
-        telebirrSecret: '',
-        cbeBirrBaseUrl: '',
-        cbeBirrAppId: '',
-        cbeBirrSecret: '',
+        ...emptyGatewayConfig(),
+        telebirrBaseUrl: 'https://telebirr.example',
+        telebirrAppId: 'app1',
+        telebirrSecret,
       })
     );
-    const payment = await svc.initiate({
+  }
+
+  async function pendingTelebirrPayment(repo: FakePaymentRepository) {
+    const created = await repo.createPayment({
       appointmentId,
-      actorUserId: patientUserId,
+      userId: patientUserId,
+      facilityId: '44444444-4444-4444-4444-444444444444',
       provider: 'TELEBIRR',
+      amountEtb: 500,
     });
+    created.status = 'PENDING';
+    created.providerRef = 'txn-123';
+    return created;
+  }
+
+  it('marks the payment succeeded and is idempotent', async () => {
+    const repo = new FakePaymentRepository();
+    await pendingTelebirrPayment(repo);
+    const svc = service(repo);
+    const body = { providerRef: 'txn-123', status: 'PAID' };
+    const rawBody = JSON.stringify(body);
     const callback = {
       provider: 'TELEBIRR' as const,
-      headers: {},
-      body: { providerRef: payment.providerRef, status: 'SUCCEEDED' },
+      headers: { 'x-signature': signPayload(rawBody, telebirrSecret) },
+      rawBody,
+      body,
     };
     const first = await svc.handleCallback(callback);
     assert.equal(first.status, 'SUCCEEDED');
@@ -364,24 +559,16 @@ describe('PaymentService.handleCallback', () => {
 
   it('rejects an unknown provider reference', async () => {
     const repo = new FakePaymentRepository();
-    const svc = new PaymentService(
-      repo,
-      appointmentStub('Pending'),
-      createPaymentGateways({
-        telebirrBaseUrl: '',
-        telebirrAppId: '',
-        telebirrSecret: '',
-        cbeBirrBaseUrl: '',
-        cbeBirrAppId: '',
-        cbeBirrSecret: '',
-      })
-    );
+    const svc = service(repo);
+    const body = { providerRef: 'txn_missing', status: 'PAID' };
+    const rawBody = JSON.stringify(body);
     await assert.rejects(
       () =>
         svc.handleCallback({
-          provider: 'MOCK',
-          headers: {},
-          body: { providerRef: 'mock_missing', status: 'SUCCEEDED' },
+          provider: 'TELEBIRR',
+          headers: { 'x-signature': signPayload(rawBody, telebirrSecret) },
+          rawBody,
+          body,
         }),
       /Payment not found/
     );

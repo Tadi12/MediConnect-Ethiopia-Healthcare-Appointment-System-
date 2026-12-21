@@ -12,7 +12,7 @@ import {
 } from '../services/payment.service';
 
 const initiateSchema = z.object({
-  provider: z.enum(['TELEBIRR', 'CBE_BIRR', 'CHAPA', 'MOCK']).default('CHAPA'),
+  provider: z.enum(['TELEBIRR', 'CBE_BIRR', 'CHAPA']).default('CHAPA'),
   email: z.string().email().optional(),
 });
 
@@ -26,7 +26,6 @@ function providerFromParam(param: string): PaymentProvider {
   if (normalized === 'telebirr') return 'TELEBIRR';
   if (normalized === 'cbe_birr' || normalized === 'cbebirr') return 'CBE_BIRR';
   if (normalized === 'chapa') return 'CHAPA';
-  if (normalized === 'mock') return 'MOCK';
   throw new AppError(404, 'Payment provider not found', 'PAYMENT_PROVIDER_NOT_FOUND');
 }
 

@@ -39,6 +39,6 @@ export const env = {
   chapaBaseUrl: process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1',
   chapaMode: (process.env.CHAPA_MODE || 'test').toLowerCase(),
   chapaCallbackUrl: process.env.CHAPA_CALLBACK_URL || '',
-  chapaReturnUrl: process.env.CHAPA_RETURN_URL || '',
+  chapaReturnUrl: process.env.CHAPA_RETURN_URL || 'mediconnect://payment-result',
   chapaWebhookUrl: process.env.CHAPA_WEBHOOK_URL || '',
 };

@@ -43,7 +43,7 @@ class PaymentItem {
     return PaymentItem(
       paymentId: (json['paymentId'] as String?) ?? '',
       appointmentId: (json['appointmentId'] as String?) ?? '',
-      provider: (json['provider'] as String?) ?? 'MOCK',
+      provider: (json['provider'] as String?) ?? 'CHAPA',
       amountEtb: (json['amountEtb'] as num?)?.toDouble() ?? 0,
       status: (json['status'] as String?) ?? 'CREATED',
       providerRef: json['providerRef'] as String?,

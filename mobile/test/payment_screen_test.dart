@@ -25,11 +25,11 @@ class _FakePaymentGateway implements PaymentGateway {
     return PaymentItem(
       paymentId: 'p1',
       appointmentId: appointmentId,
-      provider: 'MOCK',
+      provider: 'CHAPA',
       amountEtb: 500,
       status: 'PENDING',
-      providerRef: 'mock_ref_1',
-      checkoutUrl: 'https://mock-pay.example/checkout/mock_ref_1',
+      providerRef: 'mc-test-ref-1',
+      checkoutUrl: 'https://checkout.chapa.co/test/checkout-1',
     );
   }
 
@@ -41,10 +41,10 @@ class _FakePaymentGateway implements PaymentGateway {
     return PaymentItem(
       paymentId: 'p1',
       appointmentId: appointmentId,
-      provider: 'MOCK',
+      provider: 'CHAPA',
       amountEtb: 500,
       status: 'SUCCEEDED',
-      providerRef: 'mock_ref_1',
+      providerRef: 'mc-test-ref-1',
       paidAt: '2026-12-15T10:00:00Z',
     );
   }
@@ -59,7 +59,7 @@ class _FakePaymentGateway implements PaymentGateway {
       provider: 'CHAPA',
       amountEtb: 500,
       status: 'SUCCEEDED',
-      providerRef: 'mock_ref_1',
+      providerRef: 'mc-test-ref-1',
       paidAt: '2026-12-15T10:00:00Z',
     );
   }
@@ -118,11 +118,11 @@ void main() {
             jsonEncode({
               'paymentId': 'p1',
               'appointmentId': 'a1',
-              'provider': 'MOCK',
+              'provider': 'CHAPA',
               'amountEtb': 500,
               'status': 'PENDING',
-              'providerRef': 'mock_ref_1',
-              'checkoutUrl': 'https://mock-pay.example/checkout/mock_ref_1',
+              'providerRef': 'mc-test-ref-1',
+              'checkoutUrl': 'https://checkout.chapa.co/test/checkout-1',
             }),
             201,
           );
@@ -131,7 +131,7 @@ void main() {
           jsonEncode({
             'paymentId': 'p1',
             'appointmentId': 'a1',
-            'provider': 'MOCK',
+            'provider': 'CHAPA',
             'amountEtb': 500,
             'status': 'SUCCEEDED',
           }),
@@ -146,7 +146,7 @@ void main() {
       provider: 'TELEBIRR',
     );
     expect(initiated.status, 'PENDING');
-    expect(initiated.checkoutUrl, contains('mock-pay.example'));
+    expect(initiated.checkoutUrl, 'https://checkout.chapa.co/test/checkout-1');
 
     final status = await client.getPaymentStatus(
       accessToken: 'token',
@@ -189,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(gateway.initiatedProvider, 'CHAPA');
-    expect(openedUrl.toString(), contains('mock-pay.example'));
+    expect(openedUrl.toString(), 'https://checkout.chapa.co/test/checkout-1');
     expect(find.text('Payment received'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
   });

@@ -461,6 +461,8 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
         secretKey: 'CHASECK_TEST-unit',
         baseUrl: 'https://api.chapa.co/v1',
         mode: 'test',
+        callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
+        returnUrl: 'mediconnect://payment-result',
       },
       async (url) => {
         if (url.endsWith('/transaction/initialize')) {
@@ -475,7 +477,7 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
           status: 200,
           json: async () => ({
             status: 'success',
-            data: { tx_ref: 'mock', reference: 'CH-123', amount: 500, currency: 'ETB', status: 'success', mode: 'test' },
+            data: { tx_ref: 'mc-test-1', reference: 'CH-123', amount: 500, currency: 'ETB', status: 'success', mode: 'test' },
           }),
         };
       }
@@ -485,7 +487,7 @@ describe('Workflow v2 — Reception, Chapa Test Mode, Unified Verify, Consultati
       appointmentRepo: apptRepo,
       paymentRepo,
       staffFacilityResolver,
-      paymentGateways: { CHAPA: chapa, TELEBIRR: chapa, CBE_BIRR: chapa, MOCK: chapa },
+      paymentGateways: { CHAPA: chapa, TELEBIRR: chapa, CBE_BIRR: chapa },
     });
 
     const init = await request(app)

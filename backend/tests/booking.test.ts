@@ -27,9 +27,10 @@ import {
   WaitlistRepository,
 } from '../src/repositories/waitlist.repository';
 import {
-  createPaymentGateways,
+  ChapaTestPaymentProvider,
   PaymentRecord,
   PaymentRepository,
+  signPayload,
 } from '../src/services/payment.service';
 import { signAccessToken } from '../src/utils/crypto';
 import { signQrPayload } from '../src/utils/qr';
@@ -371,6 +372,10 @@ class FakePaymentRepository implements PaymentRepository {
     facilityId: string;
     provider: PaymentRecord['provider'];
     amountEtb: number;
+    currency?: string;
+    environment?: string;
+    patientEmail?: string | null;
+    txRef?: string | null;
   }): Promise<PaymentRecord> {
     const now = new Date();
     const record: PaymentRecord = {
@@ -380,6 +385,10 @@ class FakePaymentRepository implements PaymentRepository {
       facilityId: input.facilityId,
       provider: input.provider,
       amountEtb: input.amountEtb,
+      currency: input.currency ?? 'ETB',
+      environment: input.environment ?? 'test',
+      patientEmail: input.patientEmail ?? null,
+      txRef: input.txRef ?? null,
       status: 'CREATED',
       providerRef: null,
       checkoutUrl: null,
@@ -399,6 +408,18 @@ class FakePaymentRepository implements PaymentRepository {
     if (!record) return null;
     Object.assign(record, patch, { updatedAt: new Date() });
     return record;
+  }
+
+  async findById(paymentId: string): Promise<PaymentRecord | null> {
+    return this.payments.find((p) => p.paymentId === paymentId) ?? null;
+  }
+
+  async findByTxRef(txRef: string): Promise<PaymentRecord | null> {
+    return (
+      this.payments.find(
+        (p) => p.txRef === txRef || p.providerRef === txRef
+      ) ?? null
+    );
   }
 
   async findLatestByAppointment(
@@ -1540,22 +1561,56 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
         status: 'AVAILABLE',
       });
       const pushProvider = new MockPushProvider();
+      const webhookSecret = 'whsec_booking';
+      const chapa = new ChapaTestPaymentProvider(
+        {
+          secretKey: 'CHASECK_TEST-booking',
+          webhookSecret,
+          baseUrl: 'https://api.chapa.co/v1',
+          mode: 'test',
+          callbackUrl: 'https://api.example.com/api/payments/chapa/callback',
+          returnUrl: 'mediconnect://payment-result',
+        },
+        async (url) => {
+          if (url.endsWith('/transaction/initialize')) {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                status: 'success',
+                data: {
+                  checkout_url: 'https://checkout.chapa.co/test/booking',
+                },
+              }),
+            };
+          }
+          const txRef = decodeURIComponent(url.split('/').pop() ?? '');
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              status: 'success',
+              data: {
+                tx_ref: txRef,
+                reference: 'CH-BOOK',
+                amount: 500,
+                currency: 'ETB',
+                status: 'success',
+                mode: 'test',
+              },
+            }),
+          };
+        }
+      );
       const app = createApp({
         appointmentRepo: repo,
         staffFacilityResolver,
         paymentRepo,
         pushProvider,
         notificationRepo: new FakeNotificationRepo(),
-        paymentGateways: createPaymentGateways({
-          telebirrBaseUrl: '',
-          telebirrAppId: '',
-          telebirrSecret: '',
-          cbeBirrBaseUrl: '',
-          cbeBirrAppId: '',
-          cbeBirrSecret: '',
-        }),
+        paymentGateways: { CHAPA: chapa, TELEBIRR: chapa, CBE_BIRR: chapa },
       });
-      return { repo, paymentRepo, app, pushProvider };
+      return { repo, paymentRepo, app, pushProvider, webhookSecret };
     }
 
     async function book(app: ReturnType<typeof createApp>, slotId: string) {
@@ -1574,28 +1629,36 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
 
     it('treats a repeated succeeded webhook as idempotent', async () => {
       const slotId = '34343434-3434-3434-3434-343434343434';
-      const { app, paymentRepo } = setup(slotId);
+      const { app, paymentRepo, webhookSecret } = setup(slotId);
       const booked = await book(app, slotId);
       const appointmentId = booked.body.appointmentId;
 
       const initiated = await request(app)
-        .post(`/api/v1/appointments/${appointmentId}/payments`)
+        .post('/api/v1/payments/chapa/initialize')
         .set('Authorization', `Bearer ${patientToken}`)
-        .send({ provider: 'CBE_BIRR' });
+        .send({ appointmentId });
       assert.equal(initiated.status, 201);
+      assert.equal(
+        initiated.body.checkoutUrl,
+        'https://checkout.chapa.co/test/booking'
+      );
 
-      const payload = {
-        providerRef: initiated.body.providerRef,
-        status: 'SUCCEEDED',
-      };
-      const first = await request(app)
-        .post('/api/v1/payments/webhooks/mock')
-        .send(payload);
-      assert.equal(first.status, 200);
-      const second = await request(app)
-        .post('/api/v1/payments/webhooks/mock')
-        .send(payload);
-      assert.equal(second.status, 200);
+      const payload = JSON.stringify({
+        event: 'charge.success',
+        tx_ref: initiated.body.txRef,
+        status: 'success',
+      });
+      const signature = signPayload(payload, webhookSecret);
+      const postWebhook = () =>
+        request(app)
+          .post('/api/v1/payments/chapa/webhook')
+          .set('Content-Type', 'application/json')
+          .set('x-chapa-signature', signature)
+          .send(payload);
+      const first = await postWebhook();
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      const second = await postWebhook();
+      assert.equal(second.status, 200, JSON.stringify(second.body));
       assert.equal(second.body.status, 'SUCCEEDED');
       assert.equal(paymentRepo.payments.length, 1);
     });
@@ -1646,12 +1709,12 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
       );
     });
 
-    it('returns 404 for a webhook with an unknown provider reference', async () => {
+    it('returns 404 for a Chapa callback with an unknown transaction reference', async () => {
       const slotId = '90909090-9090-9090-9090-909090909090';
       const { app } = setup(slotId);
-      const res = await request(app)
-        .post('/api/v1/payments/webhooks/mock')
-        .send({ providerRef: 'mock_unknown', status: 'SUCCEEDED' });
+      const res = await request(app).get(
+        '/api/v1/payments/chapa/callback?trx_ref=mc-test-unknown'
+      );
       assert.equal(res.status, 404);
       assert.equal(res.body.code, 'PAYMENT_NOT_FOUND');
     });

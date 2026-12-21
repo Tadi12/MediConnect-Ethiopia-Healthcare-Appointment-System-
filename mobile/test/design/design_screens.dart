@@ -247,11 +247,11 @@ class _PreviewPaymentGateway implements PaymentGateway {
   }) async => PaymentItem(
     paymentId: 'p1',
     appointmentId: appointmentId,
-    provider: 'MOCK',
+    provider: 'CHAPA',
     amountEtb: 500,
     status: 'PENDING',
-    providerRef: 'mock_ref_1',
-    checkoutUrl: 'https://mock-pay.example/checkout/mock_ref_1',
+    providerRef: 'mc-test-ref-1',
+          checkoutUrl: 'https://checkout.chapa.co/test/checkout-1',
   );
 
   @override
@@ -261,10 +261,10 @@ class _PreviewPaymentGateway implements PaymentGateway {
   }) async => PaymentItem(
     paymentId: 'p1',
     appointmentId: appointmentId,
-    provider: 'MOCK',
+    provider: 'CHAPA',
     amountEtb: 500,
     status: 'PENDING',
-    providerRef: 'mock_ref_1',
+    providerRef: 'mc-test-ref-1',
   );
 
   @override
@@ -274,10 +274,10 @@ class _PreviewPaymentGateway implements PaymentGateway {
   }) async => PaymentItem(
     paymentId: paymentId,
     appointmentId: 'a1',
-    provider: 'MOCK',
+    provider: 'CHAPA',
     amountEtb: 500,
     status: 'SUCCEEDED',
-    providerRef: 'mock_ref_1',
+    providerRef: 'mc-test-ref-1',
   );
 }
 
