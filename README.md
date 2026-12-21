@@ -24,7 +24,7 @@ MediConnect Ethiopia connects patients with verified hospitals and clinics acros
 
 | Role | Core Capabilities |
 | --- | --- |
-| **Patient** | Discover verified facilities by specialty, rating, and map distance; book slots for self or dependents; request reschedules; join waitlists; view QR tickets and live queue status; sync offline cache. |
+| **Patient** | Discover verified facilities by specialty, rating, and map distance; book slots for self or dependents; request reschedules; join waitlists; view QR tickets and live queue status; pay consultation deposits via Chapa (test mode) with in-app checkout; sync offline cache. |
 | **Doctor** | Review pending appointment requests, reschedule requests, and cancellations; manage today's clinic queue; configure weekly schedules and exceptions; record consultation summaries. |
 | **Check-In Staff** | Scan and verify patient QR tickets at reception (`mobile_scanner`) and update arrival/check-in status. |
 | **Facility Admin** | Manage facility profile, departments, and staff; monitor appointments across departments; generate and export facility reports. |
@@ -51,7 +51,7 @@ Flutter Mobile App (Android / Windows)
 Node.js + Express + TypeScript API (Render)
   ├── Security: Helmet, CORS, rate limiting, bcryptjs, JWT rotation, HMAC QR tokens
   ├── Background Jobs: Appointment reminders (24h / 2h), waitlist expiry, no-show sweeps
-  ├── Integrations: Firebase Admin (FCM push), Brevo (Email OTP), PDFKit (reports), Sentry (@sentry/node)
+  ├── Integrations: Firebase Admin (FCM push), Brevo (Email OTP), PDFKit (reports), Sentry (@sentry/node), Chapa (test-mode consultation deposits)
   └── Data Access: pg (node-postgres) with transactional SQL & versioned migrations
           │
           ▼ TLS (verify-full)
@@ -148,6 +148,7 @@ flutter build apk --release
   - `OTP_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
   - `FIREBASE_SERVICE_ACCOUNT_JSON` (single-line service account JSON for FCM push)
   - `SENTRY_DSN`, `SENTRY_ENVIRONMENT=production`, `SENTRY_TRACES_SAMPLE_RATE`
+  - `CHAPA_SECRET_KEY` (test key, `CHAPA_TEST_...`), `CHAPA_WEBHOOK_SECRET`, `CHAPA_BASE_URL`, `CHAPA_MODE=test`, `CHAPA_CALLBACK_URL`, `CHAPA_RETURN_URL`, `CHAPA_WEBHOOK_URL` (Chapa consultation deposits)
 
 ---
 
@@ -158,3 +159,4 @@ flutter build apk --release
 - Atomic slot booking and rescheduling transactions with idempotency keys to prevent double booking.
 - Signed HMAC QR tokens for tamper-resistant clinic check-in.
 - End-to-end crash and exception reporting via Sentry across both API and mobile clients.
+- Consultation deposits use Chapa test mode only; payments are verified server-side and appointments still require reception approval after payment.
