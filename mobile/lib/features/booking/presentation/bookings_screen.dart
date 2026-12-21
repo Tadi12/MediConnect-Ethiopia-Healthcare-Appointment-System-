@@ -318,7 +318,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     widget.onPayDeposit!(appt);
                   },
                   icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Pay deposit'),
+                  label: const Text('Pay now'),
                 ),
                 const SizedBox(height: Space.s12),
               ],
@@ -821,7 +821,17 @@ class _AppointmentCard extends StatelessWidget {
             ),
           ),
 
-          if (appt.status == 'Pending') ...[
+          if (appt.depositPaid) ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              'Paid',
+              style: t.bodySmall?.copyWith(
+                color: c.success,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (appt.status == 'Pending' && appt.approvalPolicy != 'AUTO_CONFIRM') ...[
             const SizedBox(height: Space.s8),
             Text(
               s.pick(
@@ -831,6 +841,32 @@ class _AppointmentCard extends StatelessWidget {
                 ti: 'ብክፍሊ ቅቡልነት ይግምገም ኣሎ። ምስ ተፈቕደ ትኬት QR ክውሃብ እዩ።',
               ),
               style: t.bodySmall?.copyWith(color: c.text2),
+            ),
+          ],
+          if (appt.status == 'Pending' && appt.approvalPolicy == 'AUTO_CONFIRM') ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              s.pick(
+                en: 'Complete your deposit payment to confirm this appointment.',
+                am: 'ቀጠሮዎን ለማረጋገጥ የቅድመ ክፍያ ይክፈሉ።',
+                om: 'Beellama keessan mirkaneessuuf kaffaltii duraa xumuraa.',
+                ti: 'ቆጸራኹም ንምርግጋጽ መቐደም ክፍሊት ዛዚምኩም።',
+              ),
+              style: t.bodySmall?.copyWith(color: c.text2),
+            ),
+          ],
+          if (appt.status == 'Rejected') ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              appt.rejectionReason != null && appt.rejectionReason!.isNotEmpty
+                  ? appt.rejectionReason!
+                  : s.pick(
+                      en: 'This appointment was declined by the facility.',
+                      am: 'ይህ ቀጠሮ በተቋሙ ተቀባይነት አላገኘም።',
+                      om: 'Beellamni kun kutaan waldaa dabalameen hin hayyamamne.',
+                      ti: 'እዚ ቆጸራ ብተቋም ኣይተፈቕደን።',
+                    ),
+              style: t.bodySmall?.copyWith(color: c.danger),
             ),
           ],
           if (appt.status == 'Checked-In' && onLoadQueueStatus != null) ...[
@@ -904,7 +940,7 @@ class _AppointmentCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onPayDeposit,
                   icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: Text(s.t('Pay deposit')),
+                                     label: Text(s.t('Pay now')),
                 ),
               if (appt.canShowQrTicket)
                 FilledButton.icon(

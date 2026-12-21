@@ -117,7 +117,9 @@ export interface AppointmentRecord {
   cancellationReason?: string | null;
   consultationStartedAt?: string | null;
   consultationCompletedAt?: string | null;
-  rescheduleRequestCount?: number;
+    rescheduleRequestCount?: number;
+  approvalPolicy?: 'MANUAL' | 'AUTO_CONFIRM';
+
   createdAt: Date;
 }
 
@@ -349,6 +351,12 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         row.reschedule_request_count == null
           ? undefined
           : Number(row.reschedule_request_count),
+      approvalPolicy:
+        (row.approval_policy ?? row.facility_approval_policy)
+          ? String(row.approval_policy ?? row.facility_approval_policy) as
+              | 'MANUAL'
+              | 'AUTO_CONFIRM'
+          : undefined,
       createdAt: new Date(String(row.created_at)),
     };
   }
@@ -370,7 +378,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
 
   async findById(appointmentId: string): Promise<AppointmentRecord | null> {
     const res = await this.pool.query(
-      `SELECT * FROM appointments WHERE appointment_id = $1 LIMIT 1`,
+      `SELECT a.*, f.approval_policy FROM appointments a LEFT JOIN healthcare_facilities f ON f.facility_id = a.facility_id WHERE a.appointment_id = $1 LIMIT 1`,
       [appointmentId]
     );
     return res.rowCount ? this.mapAppointment(res.rows[0]) : null;
@@ -424,6 +432,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const rowsRes = await this.pool.query(
       `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at,
               fac.deposit_required AS facility_deposit_required,
+              fac.approval_policy AS facility_approval_policy,
               docfee.consultation_fee_etb AS doctor_fee_etb,
               EXISTS (
                 SELECT 1 FROM payments pay
@@ -713,34 +722,39 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           `UPDATE appointment_slots SET status = 'BOOKED', version = version + 1 WHERE slot_id = $1`,
           [appt.slotId]
         );
-        const existingQr = await client.query(
-          `SELECT qr_id, token_hash, signature_hmac, expires_at
-           FROM qr_verification_records
-           WHERE appointment_id = $1 AND status = 'ACTIVE'
-           ORDER BY created_at DESC LIMIT 1`,
-          [appt.appointmentId]
-        );
-        if (!existingQr.rowCount) {
-          const exp = Math.floor(Date.now() / 1000) + 48 * 3600;
-          const payload = {
-            appointmentId: appt.appointmentId,
-            referenceCode: appt.referenceCode,
-            patientId: appt.patientId,
-            facilityId: appt.facilityId,
-            exp,
-          };
-          const signed = signQrPayload(payload);
-          await client.query(
-            `UPDATE appointments SET qr_token_hash = $2 WHERE appointment_id = $1`,
-            [appt.appointmentId, signed.tokenHash]
+        // QR codes are only issued once an appointment is Confirmed, i.e. after
+        // verified payment for deposit-required appointments. Approval alone
+        // (pending payment) must not mint a QR ticket.
+        if (input.status === 'Confirmed') {
+          const existingQr = await client.query(
+            `SELECT qr_id, token_hash, signature_hmac, expires_at
+             FROM qr_verification_records
+             WHERE appointment_id = $1 AND status = 'ACTIVE'
+             ORDER BY created_at DESC LIMIT 1`,
+            [appt.appointmentId]
           );
-          await client.query(
-            `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
-             VALUES ($1, $2, $3, $4)`,
-            [appt.appointmentId, signed.tokenHash, signed.hmac, new Date(exp * 1000)]
-          );
-          appt.qrTokenHash = signed.tokenHash;
-          appt.qrPayload = { ...payload, hmac: signed.hmac };
+          if (!existingQr.rowCount) {
+            const exp = Math.floor(Date.now() / 1000) + 48 * 3600;
+            const payload = {
+              appointmentId: appt.appointmentId,
+              referenceCode: appt.referenceCode,
+              patientId: appt.patientId,
+              facilityId: appt.facilityId,
+              exp,
+            };
+            const signed = signQrPayload(payload);
+            await client.query(
+              `UPDATE appointments SET qr_token_hash = $2 WHERE appointment_id = $1`,
+              [appt.appointmentId, signed.tokenHash]
+            );
+            await client.query(
+              `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
+               VALUES ($1, $2, $3, $4)`,
+              [appt.appointmentId, signed.tokenHash, signed.hmac, new Date(exp * 1000)]
+            );
+            appt.qrTokenHash = signed.tokenHash;
+            appt.qrPayload = { ...payload, hmac: signed.hmac };
+          }
         }
       }
 

@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/design/theme.dart';
 import 'package:mediconnect_mobile/features/booking/data/payment_api_client.dart';
@@ -83,6 +84,7 @@ void main() {
       'startTime': '09:00',
       'endTime': '09:30',
       'status': 'Pending',
+      'approvalPolicy': 'AUTO_CONFIRM',
       'depositRequired': true,
       'depositAmountEtb': 500,
       'depositPaid': false,
@@ -100,6 +102,7 @@ void main() {
       'startTime': '09:00',
       'endTime': '09:30',
       'status': 'Pending',
+      'approvalPolicy': 'AUTO_CONFIRM',
       'depositRequired': true,
       'depositAmountEtb': 500,
       'depositPaid': true,
@@ -185,12 +188,14 @@ void main() {
     expect(find.text('500 ETB'), findsOneWidget);
     expect(find.text('pay with chapa'), findsOneWidget);
 
-    await tester.tap(find.text('Pay deposit'));
+    await tester.tap(find.text('Pay now'));
     await tester.pumpAndSettle();
 
     expect(gateway.initiatedProvider, 'CHAPA');
     expect(openedUrl.toString(), 'https://checkout.chapa.co/test/checkout-1');
-    expect(find.text('Payment received'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Payment successful'), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Pay now'), findsNothing);
+    expect(find.text('Close'), findsOneWidget);
   });
 }

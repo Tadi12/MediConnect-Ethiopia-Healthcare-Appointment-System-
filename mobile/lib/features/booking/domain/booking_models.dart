@@ -149,6 +149,8 @@ class AppointmentItem extends Equatable {
     this.consultationStartedAt,
     this.consultationCompletedAt,
     this.rescheduleRequestCount,
+    this.approvalPolicy,
+    this.rejectionReason,
   });
 
   final String appointmentId;
@@ -189,9 +191,14 @@ class AppointmentItem extends Equatable {
   final String? consultationStartedAt;
   final String? consultationCompletedAt;
   final int? rescheduleRequestCount;
+  final String? approvalPolicy;
+  final String? rejectionReason;
+
+  bool get isReceptionReview => (approvalPolicy ?? 'MANUAL') == 'MANUAL';
 
   bool get needsDeposit =>
-      (status == 'Pending' || status == 'Approved') &&
+      ((status == 'Pending' && (approvalPolicy ?? 'MANUAL') == 'AUTO_CONFIRM') ||
+              status == 'Approved') &&
       depositRequired &&
       (depositAmountEtb ?? 0) > 0 &&
       !depositPaid;
@@ -242,6 +249,8 @@ class AppointmentItem extends Equatable {
       consultationStartedAt: json['consultationStartedAt'] as String?,
       consultationCompletedAt: json['consultationCompletedAt'] as String?,
       rescheduleRequestCount: (json['rescheduleRequestCount'] as num?)?.toInt(),
+      approvalPolicy: json['approvalPolicy'] as String?,
+      rejectionReason: json['rejectionReason'] as String?,
     );
   }
 
@@ -285,6 +294,8 @@ class AppointmentItem extends Equatable {
     consultationStartedAt,
     consultationCompletedAt,
     rescheduleRequestCount,
+    approvalPolicy,
+    rejectionReason,
   ];
 }
 

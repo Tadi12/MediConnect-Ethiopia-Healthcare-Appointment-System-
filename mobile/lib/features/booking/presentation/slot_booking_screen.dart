@@ -394,10 +394,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
             )
           : widget.facility.approvalPolicy == 'AUTO_CONFIRM'
           ? s.pick(
-              en: 'Your appointment request was sent to reception. Track its status in Bookings.',
-              am: 'የቀጠሮ ጥያቄዎ ወደ መቀበያ ክፍል ተልኳል። ሁኔታውን ከቀጠሮዎች ገጽ ይከታተሉ።',
-              om: 'Gaaffiin beellama keessanii gara kutaa simannaa ergameera. Haala isaa Beellamoota keessatti hordofaa.',
-              ti: 'ሕቶ ቆጸራኹም ናብ ክፍሊ ቅቡልነት ተላኢኹ ኣሎ። ኩነታቱ ኣብ ቆጸራታት ተኸታተሉ።',
+              en: 'Your appointment was booked. Complete the deposit payment in Bookings to confirm it.',
+              am: 'ቀጠሮዎ ተመዝግቧል። ለማረጋገጥ ከቀጠሮዎች ገጽ የቅድመ ክፍያ ይክፈሉ።',
+              om: 'Beellamni keessan olkaa\'ameera. Mirkaneessuuf Beellamoota keessatti kaffaltii duraa xumuraa.',
+              ti: 'ቆጸራኹም ተመዝጊቡ ኣሎ። ንምርግጋጽ ኣብ ቆጸራታት መቐደም ክፍሊት ዛዚምኩም።',
             )
           : s.pick(
               en: 'Your request was sent to the doctor. Track its status in Bookings.',
@@ -723,7 +723,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                               Expanded(
                                 child: Text(
                                   widget.facility.approvalPolicy ==
-                                          'AUTO_CONFIRM'
+                                          'MANUAL'
                                       ? s.pick(
                                           en: 'Your request will be sent to reception for review. Your QR ticket unlocks once approved.',
                                           am: 'ጥያቄዎ ወደ መቀበያ ክፍል ለግምገማ ይላካል። ከተፈቀደ በኋላ የQR ቲኬትዎ ይከፈታል።',

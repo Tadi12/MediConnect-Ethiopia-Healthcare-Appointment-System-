@@ -32,6 +32,7 @@ import 'features/facility_registration/data/facility_application_api_client.dart
 import 'features/notifications/data/notification_api_client.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
 import 'features/auth/presentation/applicant_registration_screen.dart';
+import 'features/booking/data/booking_api_client.dart';
 import 'features/booking/presentation/payment_result_screen.dart';
 
 Future<void> main() async {
@@ -306,6 +307,7 @@ class _AuthGateState extends State<_AuthGate> {
             accessToken: accessToken,
             txRef: link.txRef ?? '',
             linkError: link.errorMessage,
+            bookingApi: BookingApiClient(),
           ),
         ),
       );

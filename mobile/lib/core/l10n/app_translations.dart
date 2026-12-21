@@ -285,7 +285,7 @@ class AppTranslations {
     'Offer expired': ('የቀረበው ቀጠሮ ጊዜው አልፏል', 'Yeroon beellama dhiyaate darbeera', 'ግዜ ዝቀረበ ቆጸራ ተወዲኡ'),
     'Open queue': ('ወረፋውን ክፈት', 'Tartiiba bani', 'ሰልፊ ክፈት'),
     'Password': ('የይለፍ ቃል', 'Jecha iccitii', 'ቃል ምስጢር'),
-    'Pay deposit': ('ቅድመ ክፍያ ይክፈሉ', 'Kaffaltii duraa kaffali', 'ቅድመ ክፍሊት ክፈል'),
+    'Pay now': ('ቅድመ ክፍያ ይክፈሉ', 'Kaffaltii duraa kaffali', 'ቅድመ ክፍሊት ክፈል'),
     'Phone number': ('ስልክ ቁጥር', 'Lakkoofsa bilbilaa', 'ቁጽሪ ስልኪ'),
     'Queue estimate unavailable': ('የወረፋ ግምት አይገኝም', 'Tilmaamni tartiibaa hin argamne', 'ግምት ሰልፊ ኣይርከብን'),
     'Reception': ('እንግዳ መቀበያ', 'Simannaa', 'ኣቀባበል'),

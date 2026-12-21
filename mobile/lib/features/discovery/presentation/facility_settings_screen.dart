@@ -158,6 +158,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
         'logoUrl': _nullable(_logoUrlCtrl.text),
         'services': _nullable(_servicesCtrl.text),
         'about': _nullable(_aboutCtrl.text),
+        'approvalPolicy': _approvalPolicy,
       };
       final res = await _http.patch(
         Uri.parse('$_base/facilities/$facilityId'),
@@ -624,6 +625,44 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                           const SizedBox(height: Space.s12),
                           overview,
                         ],
+                        const SizedBox(height: Space.s12),
+                        _section(
+                          context,
+                          'Booking approval policy',
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Choose how new appointments are handled.',
+                                style: t.bodySmall?.copyWith(color: c.text2),
+                              ),
+                              const SizedBox(height: Space.s12),
+                              DropdownButtonFormField<String>(
+                                // ignore: deprecated_member_use
+                                value: _approvalPolicy,
+                                decoration: const InputDecoration(
+                                  labelText: 'Approval policy',
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'MANUAL',
+                                    child: Text('Reception review'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'AUTO_CONFIRM',
+                                    child: Text('Instant confirmation'),
+                                  ),
+                                ],
+                                onChanged: _saving || _loading
+                                    ? null
+                                    : (value) {
+                                        if (value == null) return;
+                                        setState(() => _approvalPolicy = value);
+                                      },
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: Space.s16),
                         Align(
                           alignment: Alignment.centerRight,

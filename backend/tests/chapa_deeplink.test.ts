@@ -303,14 +303,10 @@ describe('Chapa deep-link payment flow', () => {
     assert.equal(h.repo.payments.length, 1);
   });
 
-  it('does not approve a pending appointment after payment succeeds', async () => {
+  it('does not allow payment for a pending reception-review appointment', async () => {
     const h = createHarness('Pending');
-    const init = await initialize(h);
-    const res = await request(h.app)
-      .get(`/api/payments/chapa/verify/${init.body.txRef}`)
-      .set('Authorization', `Bearer ${patientToken}`);
-    assert.equal(res.status, 200);
-    assert.equal(res.body.status, 'SUCCEEDED');
+    const res = await initialize(h);
+    assert.equal(res.status, 409);
     assert.equal(h.appointment.status, 'Pending');
   });
 

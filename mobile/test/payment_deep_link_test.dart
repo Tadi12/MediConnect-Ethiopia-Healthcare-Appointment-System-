@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:mediconnect_mobile/core/l10n/app_strings.dart';
 import 'package:mediconnect_mobile/core/services/payment_deep_link_service.dart';
@@ -158,6 +159,7 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.text('Payment successful'), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
       expect(find.textContaining('Reception will still review'), findsOneWidget);
       expect(find.text('mc-test-abc'), findsOneWidget);
       expect(find.text('MC-2026-000999'), findsOneWidget);

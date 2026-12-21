@@ -833,12 +833,8 @@ export class PaymentService {
       input.appointmentId,
       input.actorUserId
     );
-    if (appointment.status !== 'Pending' && appointment.status !== 'Approved') {
-      throw new AppError(
-        409,
-        'A consultation deposit can only be paid for a pending or approved appointment',
-        'INVALID_STATE_TRANSITION'
-      );
+    if (await this.paymentRepo.hasSucceededPayment(input.appointmentId)) {
+      throw new AppError(409, 'This appointment has already been paid for', 'ALREADY_PAID');
     }
     const requirement = await this.paymentRepo.getDepositRequirement({
       facilityId: appointment.facilityId,
@@ -847,14 +843,21 @@ export class PaymentService {
     if (!requirement.depositRequired || requirement.amountEtb <= 0) {
       throw new AppError(
         400,
-        'This facility does not require a consultation deposit for this appointment',
+                'This facility does not require a consultation deposit for this appointment',
         'DEPOSIT_NOT_REQUIRED'
       );
     }
-    if (await this.paymentRepo.hasSucceededPayment(input.appointmentId)) {
-      throw new AppError(409, 'This appointment has already been paid for', 'ALREADY_PAID');
+    const approvalPolicy = appointment.approvalPolicy ?? 'MANUAL';
+    const canPay =
+      appointment.status === 'Approved' ||
+      (appointment.status === 'Pending' && approvalPolicy === 'AUTO_CONFIRM');
+    if (!canPay) {
+      throw new AppError(
+        409,
+        'A consultation deposit can only be paid for a pending or approved appointment',
+        'INVALID_STATE_TRANSITION'
+      );
     }
-
     const gateway = this.gateways[input.provider];
     if (!gateway) {
       throw new AppError(
@@ -1112,7 +1115,12 @@ export class PaymentService {
   private async confirmApprovedAppointment(payment: PaymentRecord) {
     try {
       const appointment = await this.appointmentRepo.findById(payment.appointmentId);
-      if (appointment && appointment.status === 'Approved') {
+      if (!appointment) return;
+      const approvalPolicy = appointment.approvalPolicy ?? 'MANUAL';
+      const shouldConfirm =
+        appointment.status === 'Approved' ||
+        (appointment.status === 'Pending' && approvalPolicy === 'AUTO_CONFIRM');
+      if (shouldConfirm) {
         await this.appointmentRepo.updateStatus({
           appointmentId: appointment.appointmentId,
           status: 'Confirmed',

@@ -326,6 +326,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
   void _onPaymentResultUpdated() {
     if (!mounted) return;
+    setState(() => _selectedIndex = 1);
     _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
   }
 
@@ -338,10 +339,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           appointmentId: appt.appointmentId,
           amountEtb: amount,
           referenceCode: appt.referenceCode,
+          bookingApi: _bookingApi,
         ),
       ),
     );
     if (!mounted) return;
+    setState(() => _selectedIndex = 1);
     _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
   }
 

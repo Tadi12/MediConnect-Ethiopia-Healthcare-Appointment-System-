@@ -125,6 +125,7 @@ export interface FacilityRepository {
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
       depositRequired?: boolean;
+      approvalPolicy?: ApprovalPolicy;
     }
   ): Promise<FacilityRecord | null>;
   setFacilityActive?(facilityId: string, isActive: boolean): Promise<FacilityRecord | null>;
@@ -634,6 +635,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
       depositRequired?: boolean;
+      approvalPolicy?: ApprovalPolicy;
     }
   ): Promise<FacilityRecord | null> {
     const res = await this.pool.query(
@@ -655,6 +657,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
            no_show_cooldown_threshold = CASE WHEN $25::boolean THEN $26::int ELSE no_show_cooldown_threshold END,
            no_show_cooldown_window_hours = CASE WHEN $27::boolean THEN $28::int ELSE no_show_cooldown_window_hours END,
            deposit_required = CASE WHEN $29::boolean THEN $30::boolean ELSE deposit_required END,
+           approval_policy = COALESCE($31, approval_policy),
            updated_at = NOW()
        WHERE facility_id = $1 AND deleted_at IS NULL
        RETURNING *`,
@@ -689,6 +692,7 @@ export class PostgresFacilityRepository implements FacilityRepository {
         patch.noShowCooldownWindowHours ?? null,
         patch.depositRequired !== undefined,
         patch.depositRequired ?? null,
+        patch.approvalPolicy ?? null,
       ]
     );
     return res.rowCount ? this.mapFacility(res.rows[0]) : null;

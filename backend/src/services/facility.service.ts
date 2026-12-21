@@ -242,6 +242,7 @@ export class FacilityService {
       noShowCooldownThreshold?: number | null;
       noShowCooldownWindowHours?: number | null;
       depositRequired?: boolean;
+      approvalPolicy?: ApprovalPolicy;
     },
     actor: { userId: string; role: string }
   ) {

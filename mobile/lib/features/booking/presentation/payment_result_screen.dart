@@ -1,12 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/payment_deep_link_service.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../data/booking_api_client.dart';
 import '../data/payment_api_client.dart';
+import '../domain/booking_models.dart';
 import 'payment_screen.dart';
 
 enum _ResultPhase { loading, success, pending, failed, cancelled, invalid, error }
@@ -18,12 +24,14 @@ class PaymentResultScreen extends StatefulWidget {
     required this.txRef,
     this.linkError,
     this.api,
+    this.bookingApi,
   });
 
   final String accessToken;
   final String txRef;
   final String? linkError;
   final ChapaPaymentGateway? api;
+  final BookingGateway? bookingApi;
 
   @override
   State<PaymentResultScreen> createState() => _PaymentResultScreenState();
@@ -32,6 +40,7 @@ class PaymentResultScreen extends StatefulWidget {
 class _PaymentResultScreenState extends State<PaymentResultScreen> {
   _ResultPhase _phase = _ResultPhase.loading;
   PaymentItem? _payment;
+  AppointmentItem? _appointment;
   String? _error;
 
   ChapaPaymentGateway get _api => widget.api ?? PaymentApiClient();
@@ -70,6 +79,9 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
             ? _ResultPhase.cancelled
             : _ResultPhase.failed;
       });
+      if (status == 'SUCCEEDED') {
+        unawaited(_loadAppointment());
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -77,6 +89,43 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
         _error = errorMessageOf(e);
       });
     }
+  }
+
+  Future<void> _loadAppointment() async {
+    final api = widget.bookingApi;
+    final payment = _payment;
+    if (api == null || payment == null) return;
+    final appointmentId = payment.appointmentId;
+    if (appointmentId.isEmpty) return;
+    try {
+      final items = await api.getMyAppointments(accessToken: widget.accessToken);
+      final matches = items
+          .where((item) => item.appointmentId == appointmentId)
+          .toList();
+      if (matches.isNotEmpty && mounted) {
+        setState(() => _appointment = matches.first);
+      }
+    } catch (_) {
+      // Best-effort: the appointment reference still provides a fallback QR.
+    }
+  }
+
+  String get _resolvedQrData {
+    final appointment = _appointment;
+    if (appointment?.qrPayload != null) {
+      return jsonEncode(appointment!.qrPayload);
+    }
+    if (appointment?.qrTokenHash != null &&
+        appointment!.qrTokenHash!.isNotEmpty) {
+      return appointment.qrTokenHash!;
+    }
+    final payment = _payment;
+    final reference = payment?.appointmentReference;
+    if (reference != null && reference.isNotEmpty) return reference;
+    if (payment != null && payment.appointmentId.isNotEmpty) {
+      return payment.appointmentId;
+    }
+    return widget.txRef;
   }
 
   String _formatAmount(double amount) {
@@ -102,6 +151,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
           amountEtb: payment.amountEtb,
           referenceCode: payment.appointmentReference,
           api: gateway,
+          bookingApi: widget.bookingApi,
         ),
       ),
     );
@@ -221,6 +271,26 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                                 label: s.t('Amount'),
                                 value: _formatAmount(payment.amountEtb),
                               ),
+                              if (_phase == _ResultPhase.success) ...[
+                                const SizedBox(height: Space.s16),
+                                Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(Space.s12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: Radii.lg,
+                                      border: Border.all(color: c.borderSubtle),
+                                    ),
+                                    child: QrImageView(
+                                      data: _resolvedQrData,
+                                      version: QrVersions.auto,
+                                      size: 184,
+                                      backgroundColor: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: Space.s12),
+                              ],
                             ],
                           ),
                         ),

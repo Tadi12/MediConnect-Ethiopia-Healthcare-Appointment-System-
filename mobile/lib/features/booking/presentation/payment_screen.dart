@@ -1,14 +1,19 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/payment_deep_link_service.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
+import '../data/booking_api_client.dart';
 import '../data/payment_api_client.dart';
+import '../domain/booking_models.dart';
 import 'payment_checkout_webview_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -19,24 +24,26 @@ class PaymentScreen extends StatefulWidget {
     required this.amountEtb,
         this.referenceCode,
     this.api,
+    this.bookingApi,
     this.openExternalUrl,
     this.openWebView,
     this.openCheckout,
     this.checkoutLauncher,
-  });
+  });
 
   final String accessToken;
   final String appointmentId;
   final double amountEtb;
     final String? referenceCode;
   final PaymentGateway? api;
+  final BookingGateway? bookingApi;
   final Future<bool> Function(Uri url)? openExternalUrl;
   final Future<bool> Function(Uri url)? openWebView;
   final Future<bool> Function(Uri url)? openCheckout;
   final Future<bool> Function(Uri url)? checkoutLauncher;
 
   @override
-  State<PaymentScreen> createState() => _PaymentScreenState();
+  State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
 class _PaymentScreenState extends State<PaymentScreen>
@@ -45,11 +52,12 @@ class _PaymentScreenState extends State<PaymentScreen>
     bool _busy = false;
   bool _succeeded = false;
   bool _checkoutOpened = false;
+  AppointmentItem? _appointment;
   String? _paymentId;
   String? _checkoutUrl;
   String? _error;
 
-  PaymentGateway get _api => widget.api ?? PaymentApiClient();
+  PaymentGateway get _api => widget.api ?? PaymentApiClient();
 
   @override
   void initState() {
@@ -106,7 +114,7 @@ class _PaymentScreenState extends State<PaymentScreen>
       ),
     );
     return result ?? false;
-  }
+  }
 
   String _formatAmount(double amount) {
     final value = amount == amount.roundToDouble()
@@ -178,7 +186,7 @@ class _PaymentScreenState extends State<PaymentScreen>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
+  }
 
   Future<void> _checkStatus() async {
     try {
@@ -194,9 +202,12 @@ class _PaymentScreenState extends State<PaymentScreen>
       if (!mounted) return;
       if (payment != null) {
         final status = payment.status.toUpperCase();
-        if (payment.isSucceeded) {
+                  if (payment.isSucceeded) {
           PaymentResultSignal.notifyPaymentUpdated();
           setState(() => _succeeded = true);
+          unawaited(_loadAppointment());
+          // Keep the success screen visible; the user dismisses it with
+          // the Close button, which returns to My Appointments.
         } else if (status == 'FAILED') {
           setState(() => _error = 'Payment failed. You can try again.');
         } else if (status == 'CANCELLED') {
@@ -206,6 +217,49 @@ class _PaymentScreenState extends State<PaymentScreen>
     } catch (_) {
       // Status will be retried from the check button.
     }
+  }
+
+  Future<void> _loadAppointment() async {
+    final api = widget.bookingApi;
+    if (api == null) return;
+    try {
+      final items = await api.getMyAppointments(accessToken: widget.accessToken);
+      final matches = items
+          .where((item) => item.appointmentId == widget.appointmentId)
+          .toList();
+      if (matches.isNotEmpty && mounted) {
+        setState(() => _appointment = matches.first);
+      }
+    } catch (_) {
+      // Best-effort: the reference code still provides a fallback QR.
+    }
+  }
+
+  String get _resolvedQrData {
+    final appointment = _appointment;
+    if (appointment?.qrPayload != null) {
+      return jsonEncode(appointment!.qrPayload);
+    }
+    if (appointment?.qrTokenHash != null &&
+        appointment!.qrTokenHash!.isNotEmpty) {
+      return appointment.qrTokenHash!;
+    }
+    if (widget.referenceCode != null && widget.referenceCode!.isNotEmpty) {
+      return widget.referenceCode!;
+    }
+    return widget.appointmentId;
+  }
+
+  String get _referenceLabel {
+    final appointment = _appointment;
+    if (appointment?.referenceCode != null &&
+        appointment!.referenceCode.isNotEmpty) {
+      return appointment.referenceCode;
+    }
+    if (widget.referenceCode != null && widget.referenceCode!.isNotEmpty) {
+      return widget.referenceCode!;
+    }
+    return widget.appointmentId;
   }
 
   @override
@@ -241,6 +295,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+            if (!_succeeded) ...[
             StitchCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,27 +338,52 @@ class _PaymentScreenState extends State<PaymentScreen>
               ),
             ),
             const SizedBox(height: Space.s16),
+            ],
             if (_succeeded) ...[
               _StatusLine(
                 icon: Icons.check_circle_outlined,
                 color: c.success,
                 title: s.pick(
-                  en: 'Payment received',
-                  am: 'ክፍያው ተቀብሧል',
-                  om: 'Kaffaltiin fudhatameera',
-                  ti: 'ክፍሊት ተቐቢሉ ኣሎ',
+                  en: 'Payment successful',
+                  am: 'ክፍያው ተሳክቷል',
+                  om: 'Kaffaltiin milkaa\'e',
+                  ti: 'ክፍሊት ተዓዊቱ',
                 ),
                 message: s.pick(
-                  en: 'Your payment is verified. Reception will review and approve your appointment.',
-                  am: 'ክፍያዎ ተረጋግጧል። መቀበያ ክፍል ቀጠሮዎን ይገመግማል።',
-                  om: 'Kaffaltiin keessan mirkanaa\'eera. Kutaan simannaa beellama keessan gamaaggama.',
-                  ti: 'ክፍሊትኩም ተረጋጊጹ ኣሎ። ክፍሊ ቅቡልነት ቆጸራኹም ክግምግም እዩ።',
+                  en: 'Your payment is verified. Your appointment QR code and reference are ready.',
+                  am: 'ክፍያዎ ተረጋግጧል። የቆጸራዎ ኪውአር ኮድ እና ማጣቀሻ ዝግጁ ናቸው።',
+                  om: 'Kaffaltiin keessan mirkanaa\'eera. Koodii QR fi referansii beellama keessan qophaa\'a.',
+                  ti: 'ክፍሊትኩም ተረጋጊጹ ኣሎ። ኪውአር ኮድን ማጣቀሻን ቆጸራኹም ዝግጁ እዩ።',
                 ),
               ),
               const SizedBox(height: Space.s16),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(Space.s12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: Radii.lg,
+                    border: Border.all(color: c.borderSubtle),
+                  ),
+                  child: QrImageView(
+                    data: _resolvedQrData,
+                    version: QrVersions.auto,
+                    size: 184,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.s12),
+              Text(
+                s.t('Reference'),
+                style: t.labelSmall?.copyWith(color: c.text2),
+              ),
+              const SizedBox(height: Space.s4),
+              StitchMonoBadge(text: _referenceLabel),
+              const SizedBox(height: Space.s16),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(s.t('Done')),
+                child: Text(s.t('Close')),
               ),
             ] else ...[
               Text(
@@ -358,7 +438,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                       )
                     : Text(
                         s.pick(
-                          en: 'Pay deposit',
+                          en: 'Pay now',
                           am: 'ክፍያ ይክፈሉ',
                           om: 'Kaffaltii kaffalaa',
                           ti: 'መቐደም ክፈሉ',

@@ -107,6 +107,7 @@ function appointmentStub(status: string) {
       visitType: 'INITIAL',
       reasonForVisit: null,
       rejectionReason: null,
+      approvalPolicy: 'AUTO_CONFIRM',
       status,
       qrTokenHash: null,
       createdAt: new Date(),

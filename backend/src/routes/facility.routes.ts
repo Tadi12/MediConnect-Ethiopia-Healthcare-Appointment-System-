@@ -76,6 +76,7 @@ const updateFacilitySchema = z.object({
   noShowCooldownThreshold: z.number().int().min(1).max(100).nullable().optional(),
   noShowCooldownWindowHours: z.number().int().min(1).max(8760).nullable().optional(),
   depositRequired: z.boolean().optional(),
+  approvalPolicy: z.enum(['MANUAL', 'AUTO_CONFIRM']).optional(),
 });
 
 const activeSchema = z.object({
