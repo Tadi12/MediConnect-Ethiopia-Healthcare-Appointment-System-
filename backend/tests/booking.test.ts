@@ -236,6 +236,7 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
       rejectionReason: null,
       status: outcome.status,
       qrTokenHash: outcome.qrTokenHash,
+      approvalPolicy: slot.approvalPolicy,
       createdAt: new Date(),
     };
     this.appointments.push(appt);
@@ -1645,7 +1646,8 @@ describe('Concurrency-Safe Appointment Booking & Lifecycle', () => {
 
     it('treats a repeated succeeded webhook as idempotent', async () => {
       const slotId = '34343434-3434-3434-3434-343434343434';
-      const { app, paymentRepo, webhookSecret } = setup(slotId);
+      const { app, paymentRepo, webhookSecret, repo } = setup(slotId);
+      repo.slots.get(slotId)!.approvalPolicy = 'AUTO_CONFIRM';
       const booked = await book(app, slotId);
       const appointmentId = booked.body.appointmentId;
 
@@ -1778,7 +1780,7 @@ describe('Waitlist offers on confirmed cancellation', () => {
       slotId,
       doctorId,
       facilityId,
-      approvalPolicy: 'MANUAL',
+      approvalPolicy: 'AUTO_CONFIRM',
       slotStartUtc,
       slotEndUtc,
       status: 'BOOKED',
