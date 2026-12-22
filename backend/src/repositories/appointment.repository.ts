@@ -515,7 +515,10 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       await client.query('BEGIN');
 
       const dupRes = await client.query(
-        `SELECT * FROM appointments WHERE idempotency_key = $1 LIMIT 1`,
+        `SELECT a.*, f.approval_policy AS facility_approval_policy
+         FROM appointments a
+         LEFT JOIN healthcare_facilities f ON f.facility_id = a.facility_id
+         WHERE a.idempotency_key = $1 LIMIT 1`,
         [input.idempotencyKey]
       );
       if (dupRes.rowCount && dupRes.rowCount > 0) {
@@ -640,6 +643,9 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
 
       await client.query('COMMIT');
       const created = this.mapAppointment(apptRes.rows[0]);
+      created.approvalPolicy =
+        (slotRow.approval_policy as 'MANUAL' | 'AUTO_CONFIRM') ??
+        created.approvalPolicy;
       created.qrPayload = signedPayload;
       return {
         appointment: created,
