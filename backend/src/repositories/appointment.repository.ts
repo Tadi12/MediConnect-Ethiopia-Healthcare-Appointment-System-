@@ -431,8 +431,11 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     params.push(input.limit, offset);
     const rowsRes = await this.pool.query(
       `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at,
+              fac.name AS facility_name,
               fac.deposit_required AS facility_deposit_required,
               fac.approval_policy AS facility_approval_policy,
+              doc.full_name AS doctor_name,
+              dep.name AS department_name,
               docfee.consultation_fee_etb AS doctor_fee_etb,
               EXISTS (
                 SELECT 1 FROM payments pay
@@ -444,6 +447,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
        LEFT JOIN qr_verification_records q
          ON q.appointment_id = a.appointment_id AND q.status = 'ACTIVE'
        LEFT JOIN healthcare_facilities fac ON fac.facility_id = a.facility_id
+       LEFT JOIN doctors doc ON doc.doctor_id = a.doctor_id
+       LEFT JOIN departments dep ON dep.department_id = doc.department_id
        LEFT JOIN doctors docfee ON docfee.doctor_id = a.doctor_id
        LEFT JOIN patient_dependents pdep ON pdep.dependent_id = a.dependent_id
        WHERE ${where}

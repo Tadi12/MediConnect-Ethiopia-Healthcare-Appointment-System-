@@ -120,6 +120,7 @@ function chapaFetch(options: {
   checkoutUrl?: string;
   verifyStatus?: string;
   amount?: number;
+  serviceFee?: number;
   currency?: string;
   mode?: string;
 } = {}) {
@@ -154,6 +155,7 @@ function chapaFetch(options: {
             tx_ref: txRef,
             reference: 'CH-REF-1',
             amount: options.amount ?? 50000,
+            service_fee: options.serviceFee ?? 0,
             currency: options.currency ?? 'ETB',
             status: options.verifyStatus ?? 'success',
             mode: options.mode ?? 'test',
@@ -256,6 +258,14 @@ describe('ChapaTestPaymentProvider', () => {
         }),
       /Chapa rejected the payment initialization request/
     );
+  });
+
+  it('subtracts the Chapa service fee from the verified amount', async () => {
+    const { fetchFn } = chapaFetch({ amount: 51250, serviceFee: 1250 });
+    const provider = new ChapaTestPaymentProvider(chapaConfig(), fetchFn);
+    const verified = await provider.verifyTransaction('TEST-ref-1');
+    assert.equal(verified.amount, 500);
+    assert.equal(verified.status, 'SUCCEEDED');
   });
 
   it('refuses to initialize without a Chapa test secret key', () => {

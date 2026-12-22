@@ -668,10 +668,18 @@ export class ChapaTestPaymentProvider implements PaymentGateway {
             : 'FAILED';
     const rawMode = (firstString(data, ['mode', 'environment']) ?? 'test').toLowerCase();
     const amountRaw = Number(data.amount ?? 0);
+    // Chapa's verification amount includes the gateway service fee, while the
+    // payment record stores the merchant/order amount. Subtract the fee so the
+    // amount check compares like with like.
+    const rawServiceFee = Number(data.service_fee ?? 0);
+    const serviceFeeRaw = Number.isFinite(rawServiceFee) && rawServiceFee > 0 ? rawServiceFee : 0;
+    const orderAmountRaw = Number.isFinite(amountRaw)
+      ? Math.max(0, amountRaw - serviceFeeRaw)
+      : 0;
     return {
       txRef: firstString(data, ['merchant_reference', 'tx_ref', 'trx_ref']) ?? reference,
       chapaRef: firstString(data, ['chapa_reference', 'reference', 'chapaRef']),
-      amount: amountRaw / 100,
+      amount: orderAmountRaw / 100,
       currency: (firstString(data, ['currency']) ?? '').toUpperCase(),
       status: mappedStatus,
       environment: rawMode === 'test' || rawMode === '' ? 'test' : rawMode,
@@ -876,14 +884,41 @@ export class PaymentService {
       existing.checkoutUrl &&
       existing.txRef
     ) {
-      await this.paymentRepo
-        .recordEvent?.({
-          paymentId: existing.paymentId,
-          eventType: 'INITIALIZE_REUSED',
-          payload: { provider: gateway.provider, txRef: existing.txRef },
-        })
-        .catch(() => undefined);
-      return existing;
+      // Verify the existing checkout with the gateway before reusing it. If the
+      // patient already completed it, show that result instead of reopening a
+      // used Chapa checkout (which reports "Payment already completed").
+      if (gateway.verifyTransaction) {
+        const existingRef = existing.providerRef ?? existing.txRef;
+        const verified = await gateway.verifyTransaction(existingRef);
+        const checked = await this.applyGatewayVerification(
+          existing,
+          verified,
+          'INITIALIZE_VERIFIED'
+        );
+        if (checked.status === 'SUCCEEDED') {
+          return this.withAppointmentReference(checked);
+        }
+        if (checked.status === 'PENDING' || checked.status === 'CREATED') {
+          await this.paymentRepo
+            .recordEvent?.({
+              paymentId: checked.paymentId,
+              eventType: 'INITIALIZE_REUSED',
+              payload: { provider: gateway.provider, txRef: checked.txRef },
+            })
+            .catch(() => undefined);
+          return this.withAppointmentReference(checked);
+        }
+        // FAILED, CANCELLED, or EXPIRED: start a new payment below.
+      } else {
+        await this.paymentRepo
+          .recordEvent?.({
+            paymentId: existing.paymentId,
+            eventType: 'INITIALIZE_REUSED',
+            payload: { provider: gateway.provider, txRef: existing.txRef },
+          })
+          .catch(() => undefined);
+        return existing;
+      }
     }
 
     const txRef = `mc-test-${crypto.randomUUID()}`;

@@ -48,6 +48,40 @@ function extractTxRef(req: Request): string {
   return '';
 }
 
+function isBrowserNavigation(req: Request): boolean {
+  if (req.method !== 'GET') return false;
+  const fetchMode = String(req.headers['sec-fetch-mode'] ?? '').toLowerCase();
+  const accept = String(req.headers.accept ?? '').toLowerCase();
+  return fetchMode === 'navigate' && accept.includes('text/html');
+}
+
+function renderChapaReturnPage(txRef: string, verified: boolean): string {
+  const safeRef = /^[A-Za-z0-9._:-]{1,160}$/.test(txRef) ? txRef : '';
+  const deepLink = safeRef
+    ? `mediconnect://payment-result?tx_ref=${encodeURIComponent(safeRef)}`
+    : 'mediconnect://payment-result';
+  const heading = verified ? 'Payment verified' : 'Return to MediConnect';
+  const message = verified
+    ? 'Your payment was verified. Open MediConnect to see your appointment.'
+    : 'Open MediConnect to check your payment status.';
+  const href = deepLink.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediConnect payment</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;padding:32px;text-align:center;color:#123;background:#f5fbfa}h1{font-size:22px}p{color:#456}a{display:inline-block;margin-top:20px;padding:12px 20px;border-radius:8px;background:#0d7c74;color:#fff;text-decoration:none;font-weight:600}</style>
+</head>
+<body>
+<h1>${heading}</h1>
+<p>${message}</p>
+<a id="return-link" href="${href}">Return to MediConnect</a>
+<script>setTimeout(function(){window.location.href=${JSON.stringify(deepLink)};},400);</script>
+</body>
+</html>`;
+}
+
 export function createPaymentRouter(paymentService: PaymentService): Router {
   const router = Router();
 
@@ -113,11 +147,26 @@ export function createPaymentRouter(paymentService: PaymentService): Router {
     res: Response,
     next: NextFunction
   ) => {
+    const txRef = extractTxRef(req);
+    const browserReturn = isBrowserNavigation(req);
     try {
-      const txRef = extractTxRef(req);
       const payment = await paymentService.handleChapaCallback({ txRef });
+      if (browserReturn) {
+        res
+          .status(200)
+          .type('html')
+          .send(renderChapaReturnPage(txRef, payment.status === 'SUCCEEDED'));
+        return;
+      }
       res.status(200).json(payment);
     } catch (err) {
+      if (browserReturn) {
+        // The app still verifies the final status with the backend. Do not
+        // show gateway or verification details in the browser.
+        console.error('Chapa browser return could not verify payment', err);
+        res.status(200).type('html').send(renderChapaReturnPage(txRef, false));
+        return;
+      }
       next(err);
     }
   };

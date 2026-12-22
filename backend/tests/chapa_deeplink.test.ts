@@ -169,6 +169,7 @@ interface Harness {
   remote: {
     status: string;
     amount: number;
+    serviceFee: number;
     currency: string;
     mode: string;
   };
@@ -178,12 +179,13 @@ interface Harness {
 function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harness {
   const appointment = makeAppointment(status);
   const repo = new FakePaymentRepo();
-  const remote = {
-    status: 'success',
-    amount: 500,
-    currency: 'ETB',
-    mode: 'test',
-  };
+      const remote = {
+      status: 'success',
+      amount: 500,
+      serviceFee: 0,
+      currency: 'ETB',
+      mode: 'test',
+    };
   const calls: Harness['calls'] = { initialize: 0, verify: 0 };
   const chapa = new ChapaTestPaymentProvider(
     {
@@ -222,7 +224,8 @@ function createHarness(status: AppointmentRecord['status'] = 'Approved'): Harnes
             data: {
               tx_ref: txRef,
               reference: 'CH-REF-1',
-              amount: remote.amount * 100,
+              amount: remote.amount * 100 + remote.serviceFee * 100,
+              service_fee: remote.serviceFee * 100,
               currency: remote.currency,
               status: remote.status,
               mode: remote.mode,
@@ -272,13 +275,39 @@ describe('Chapa deep-link payment flow', () => {
 
   it('reuses an active pending payment instead of creating a duplicate', async () => {
     const h = createHarness();
+    h.remote.status = 'pending';
     const first = await initialize(h);
     const second = await initialize(h);
     assert.equal(second.status, 201);
     assert.equal(second.body.paymentId, first.body.paymentId);
     assert.equal(second.body.txRef, first.body.txRef);
+    assert.equal(second.body.status, 'PENDING');
     assert.equal(h.repo.payments.length, 1);
     assert.equal(h.calls.initialize, 1);
+  });
+
+  it('verifies an existing pending payment before reusing its checkout', async () => {
+    const h = createHarness('Approved');
+    const first = await initialize(h);
+    const second = await initialize(h);
+    assert.equal(second.status, 201);
+    assert.equal(second.body.paymentId, first.body.paymentId);
+    assert.equal(second.body.status, 'SUCCEEDED');
+    assert.equal(h.calls.initialize, 1);
+    assert.equal(h.repo.payments.length, 1);
+    assert.equal(h.appointment.status, 'Confirmed');
+  });
+
+  it('creates a new checkout when an existing pending payment failed at Chapa', async () => {
+    const h = createHarness('Approved');
+    const first = await initialize(h);
+    h.remote.status = 'failed';
+    const second = await initialize(h);
+    assert.equal(second.status, 201);
+    assert.notEqual(second.body.paymentId, first.body.paymentId);
+    assert.equal(second.body.status, 'PENDING');
+    assert.equal(h.calls.initialize, 2);
+    assert.equal(h.repo.payments.length, 2);
   });
 
   it('verifies a successful payment, confirms an approved appointment, and is idempotent', async () => {
@@ -301,6 +330,18 @@ describe('Chapa deep-link payment flow', () => {
     assert.equal(second.status, 200);
     assert.equal(second.body.status, 'SUCCEEDED');
     assert.equal(h.repo.payments.length, 1);
+  });
+
+  it('accepts a Chapa verification amount that includes the gateway service fee', async () => {
+    const h = createHarness('Approved');
+    h.remote.serviceFee = 12.5;
+    const init = await initialize(h);
+    const res = await request(h.app)
+      .get(`/api/payments/chapa/verify/${init.body.txRef}`)
+      .set('Authorization', `Bearer ${patientToken}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'SUCCEEDED');
+    assert.equal(h.appointment.status, 'Confirmed');
   });
 
   it('does not allow payment for a pending reception-review appointment', async () => {
@@ -394,6 +435,25 @@ describe('Chapa deep-link payment flow', () => {
     assert.equal(second.status, 200);
     assert.equal(second.body.status, 'SUCCEEDED');
     assert.equal(h.repo.payments.length, 1);
+  });
+
+  it('returns a browser page that opens the MediConnect payment result link', async () => {
+    const h = createHarness('Approved');
+    const init = await initialize(h);
+    const res = await request(h.app)
+      .get(`/api/payments/chapa/callback?tx_ref=${encodeURIComponent(init.body.txRef)}`)
+      .set('Accept', 'text/html,application/xhtml+xml')
+      .set('Sec-Fetch-Mode', 'navigate');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.text, /Payment verified/);
+    assert.ok(
+      res.text.includes(
+        `mediconnect://payment-result?tx_ref=${init.body.txRef}`
+      )
+    );
+    assert.equal(h.repo.payments[0].status, 'SUCCEEDED');
+    assert.equal(h.appointment.status, 'Confirmed');
   });
 
   it('never trusts webhook payload success without Chapa verification', async () => {

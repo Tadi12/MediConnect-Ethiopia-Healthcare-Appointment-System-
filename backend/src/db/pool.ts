@@ -1,5 +1,9 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { Pool, PoolClient, QueryResult, QueryResultRow, types } from 'pg';
 import { env } from '../config/env';
+
+// Keep PostgreSQL DATE columns as their raw YYYY-MM-DD text. The default parser
+// returns a JS Date, which stringifies as "Wed Dec 23" when sliced.
+types.setTypeParser(1082, (value: string) => value);
 
 function resolveSslConfig(connectionString: string): boolean | { rejectUnauthorized: boolean } | undefined {
   try {

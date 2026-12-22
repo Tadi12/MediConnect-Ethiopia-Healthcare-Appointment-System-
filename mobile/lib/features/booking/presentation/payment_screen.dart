@@ -125,32 +125,36 @@ class _PaymentScreenState extends State<PaymentScreen>
 
     Future<void> _pay() async {
     if (_busy) return;
-    // Reopen an already initialized checkout without creating a duplicate
-    // payment on the backend.
-    if (_paymentId != null && _checkoutUrl != null) {
-      setState(() {
-        _busy = true;
-        _error = null;
-      });
-      try {
-        final opened = await _openUrl(Uri.parse(_checkoutUrl!));
-        if (!mounted) return;
-        setState(() => _checkoutOpened = true);
-        await _checkStatus();
-        if (!opened && mounted && _error == null) {
-          setState(() => _error = 'Checkout closed. Check your payment status.');
-        }
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
-      return;
-    }
-
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      // Verify with the backend before reusing a checkout link. This avoids
+      // reopening a Chapa checkout that has already completed.
+      if (_paymentId != null && _checkoutUrl != null) {
+        final status = await _checkStatus();
+        if (!mounted) return;
+        if (_succeeded) return;
+        if (status == 'PENDING' || status == 'CREATED') {
+          await _openCheckoutAndVerify(_checkoutUrl!);
+          return;
+        }
+        if (status == null) {
+          if (_error == null && mounted) {
+            setState(
+              () => _error =
+                  'Could not verify payment status. Check your connection and try again.',
+            );
+          }
+          return;
+        }
+        // FAILED, CANCELLED or EXPIRED: start a new payment attempt.
+        _paymentId = null;
+        _checkoutUrl = null;
+        _error = null;
+      }
+
       final payment = await _api.initiatePayment(
         accessToken: widget.accessToken,
         appointmentId: widget.appointmentId,
@@ -158,6 +162,13 @@ class _PaymentScreenState extends State<PaymentScreen>
       );
       if (!mounted) return;
       _paymentId = payment.paymentId;
+      if (payment.isSucceeded) {
+        // The backend verified an earlier checkout as already paid.
+        PaymentResultSignal.notifyPaymentUpdated();
+        setState(() => _succeeded = true);
+        unawaited(_loadAppointment());
+        return;
+      }
       final checkoutUrl = payment.checkoutUrl;
       if (checkoutUrl == null || checkoutUrl.isEmpty) {
         setState(
@@ -166,13 +177,7 @@ class _PaymentScreenState extends State<PaymentScreen>
         return;
       }
       _checkoutUrl = checkoutUrl;
-      final opened = await _openUrl(Uri.parse(checkoutUrl));
-      if (!mounted) return;
-      setState(() => _checkoutOpened = true);
-      await _checkStatus();
-      if (!opened && mounted && _error == null) {
-        setState(() => _error = 'Checkout closed. Check your payment status.');
-      }
+      await _openCheckoutAndVerify(checkoutUrl);
     } catch (error) {
       if (!mounted) return;
       final message = error is Exception
@@ -188,7 +193,32 @@ class _PaymentScreenState extends State<PaymentScreen>
     }
   }
 
-  Future<void> _checkStatus() async {
+  Future<void> _openCheckoutAndVerify(String checkoutUrl) async {
+    final opened = await _openUrl(Uri.parse(checkoutUrl));
+    if (!mounted) return;
+    setState(() {
+      _checkoutOpened = true;
+      if (!opened && _error == null) {
+        _error = 'Checkout closed. Check your payment status.';
+      }
+    });
+    await _verifyAfterCheckout();
+  }
+
+  Future<void> _verifyAfterCheckout() async {
+    // Chapa can take a moment to report the final status. Retry only while the
+    // backend reports the payment as pending.
+    for (var attempt = 0; attempt < 4; attempt++) {
+      final status = await _checkStatus();
+      if (!mounted || _succeeded) return;
+      if (status != 'PENDING' && status != 'CREATED') return;
+      if (attempt < 3) {
+        await Future<void>.delayed(const Duration(milliseconds: 1000));
+      }
+    }
+  }
+
+  Future<String?> _checkStatus() async {
     try {
       final payment = _paymentId != null && _paymentId!.isNotEmpty
           ? await _api.verifyPayment(
@@ -199,23 +229,35 @@ class _PaymentScreenState extends State<PaymentScreen>
               accessToken: widget.accessToken,
               appointmentId: widget.appointmentId,
             );
-      if (!mounted) return;
-      if (payment != null) {
-        final status = payment.status.toUpperCase();
-                  if (payment.isSucceeded) {
-          PaymentResultSignal.notifyPaymentUpdated();
-          setState(() => _succeeded = true);
-          unawaited(_loadAppointment());
-          // Keep the success screen visible; the user dismisses it with
-          // the Close button, which returns to My Appointments.
-        } else if (status == 'FAILED') {
-          setState(() => _error = 'Payment failed. You can try again.');
-        } else if (status == 'CANCELLED') {
-          setState(() => _error = 'Payment was cancelled. You can try again.');
-        }
+      if (!mounted) return null;
+      if (payment == null) return null;
+      final status = payment.status.toUpperCase();
+      if (payment.isSucceeded) {
+        PaymentResultSignal.notifyPaymentUpdated();
+        setState(() => _succeeded = true);
+        unawaited(_loadAppointment());
+        // Keep the success screen visible; the user dismisses it with
+        // the Close button, which returns to My Appointments.
+        return status;
       }
+      if (status == 'FAILED') {
+        setState(() => _error = 'Payment failed. You can try again.');
+      } else if (status == 'CANCELLED') {
+        setState(() => _error = 'Payment was cancelled. You can try again.');
+      } else if (status == 'EXPIRED') {
+        setState(
+          () => _error = 'Payment expired. Try again to start a new payment.',
+        );
+      }
+      return status;
     } catch (_) {
-      // Status will be retried from the check button.
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not verify payment status. Check your connection and try again.',
+        );
+      }
+      return null;
     }
   }
 
@@ -458,7 +500,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ),
                 const SizedBox(height: Space.s12),
                 OutlinedButton(
-                  onPressed: _busy ? null : _checkStatus,
+                  onPressed: _busy ? null : () => _checkStatus(),
                   child: Text(
                     s.pick(
                       en: 'Check payment status',
@@ -518,8 +560,15 @@ class _ProviderOption extends StatelessWidget {
                 ),
                 const SizedBox(width: Space.s8),
               ],
-              const Spacer(),
-              Text('pay with chapa', style: t.bodyMedium),
+              Expanded(
+                child: Text(
+                  'pay with chapa',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodyMedium,
+                ),
+              ),
               const SizedBox(width: Space.s12),
               const SizedBox(width: Space.s8),
               Icon(

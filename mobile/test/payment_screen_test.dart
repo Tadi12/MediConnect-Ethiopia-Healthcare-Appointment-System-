@@ -15,6 +15,9 @@ import 'package:mediconnect_mobile/features/booking/presentation/payment_screen.
 
 class _FakePaymentGateway implements PaymentGateway {
   String? initiatedProvider;
+  String verifyStatus = 'SUCCEEDED';
+  bool verifyThrows = false;
+  List<String> verifyStatuses = [];
 
   @override
   Future<PaymentItem> initiatePayment({
@@ -44,7 +47,7 @@ class _FakePaymentGateway implements PaymentGateway {
       appointmentId: appointmentId,
       provider: 'CHAPA',
       amountEtb: 500,
-      status: 'SUCCEEDED',
+      status: verifyStatus,
       providerRef: 'mc-test-ref-1',
       paidAt: '2026-12-15T10:00:00Z',
     );
@@ -54,14 +57,20 @@ class _FakePaymentGateway implements PaymentGateway {
     required String accessToken,
     required String paymentId,
   }) async {
+    if (verifyThrows) {
+      throw Exception('Could not verify payment status.');
+    }
+    final status = verifyStatuses.isNotEmpty
+        ? verifyStatuses.removeAt(0)
+        : verifyStatus;
     return PaymentItem(
       paymentId: paymentId,
       appointmentId: 'a1',
       provider: 'CHAPA',
       amountEtb: 500,
-      status: 'SUCCEEDED',
+      status: status,
       providerRef: 'mc-test-ref-1',
-      paidAt: '2026-12-15T10:00:00Z',
+      paidAt: status == 'SUCCEEDED' ? '2026-12-15T10:00:00Z' : null,
     );
   }
 }
@@ -197,5 +206,92 @@ void main() {
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text('Pay now'), findsNothing);
     expect(find.text('Close'), findsOneWidget);
+  });
+
+  testWidgets('late verification retry shows success without reopening checkout', (
+    tester,
+  ) async {
+    final gateway = _FakePaymentGateway();
+    // First checkout: verification stays pending for all four attempts.
+    gateway.verifyStatuses = [
+      'PENDING',
+      'PENDING',
+      'PENDING',
+      'PENDING',
+      'SUCCEEDED',
+    ];
+    var openCount = 0;
+
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        PaymentScreen(
+          accessToken: 'token',
+          appointmentId: 'a1',
+          amountEtb: 500,
+          referenceCode: 'MC-ABCD1234',
+          api: gateway,
+          openExternalUrl: (url) async {
+            openCount += 1;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pay now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay now'), findsOneWidget);
+    expect(openCount, 1);
+
+    await tester.tap(find.text('Pay now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment successful'), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(openCount, 1);
+  });
+
+  testWidgets('verification error does not reopen a used checkout', (
+    tester,
+  ) async {
+    final gateway = _FakePaymentGateway();
+    gateway.verifyStatus = 'PENDING';
+    gateway.verifyThrows = true;
+    var openCount = 0;
+
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        PaymentScreen(
+          accessToken: 'token',
+          appointmentId: 'a1',
+          amountEtb: 500,
+          referenceCode: 'MC-ABCD1234',
+          api: gateway,
+          openExternalUrl: (url) async {
+            openCount += 1;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pay now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay now'), findsOneWidget);
+    expect(openCount, 1);
+
+    await tester.tap(find.text('Pay now'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not verify payment status'), findsOneWidget);
+    expect(openCount, 1);
   });
 }
