@@ -47,7 +47,8 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   late String _selectedFacilityId;
   _ReportPeriod _period = _ReportPeriod.last30Days;
   bool _loading = true;
-  bool _exporting = false;
+  String? _exportingFormat;
+  bool get _exporting => _exportingFormat != null;
   String? _feedback;
   bool _feedbackSuccess = false;
 
@@ -144,8 +145,9 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
   }
 
   Future<void> _exportReport(String format) async {
+    if (_exporting) return;
     setState(() {
-      _exporting = true;
+      _exportingFormat = format;
       _feedback = null;
     });
     try {
@@ -173,7 +175,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _exporting = false;
+        _exportingFormat = null;
         _feedback = format == 'csv'
             ? 'Saved ${file.filename} and copied CSV to clipboard.'
             : 'Saved ${file.filename} (${file.bytes.length} bytes).';
@@ -182,7 +184,7 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _exporting = false;
+        _exportingFormat = null;
         _feedback = error.toString().replaceFirst('Exception: ', '');
         _feedbackSuccess = false;
       });
@@ -337,21 +339,31 @@ class _FacilityReportsScreenState extends State<FacilityReportsScreen> {
               onPressed: _exporting || summary == null
                   ? null
                   : () => _exportReport('pdf'),
-              icon: _exporting
+              icon: _exportingFormat == 'pdf'
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: Text(_exporting ? 'Preparing…' : 'Export PDF'),
+              label: Text(
+                _exportingFormat == 'pdf' ? 'Preparing…' : 'Export PDF',
+              ),
             ),
             OutlinedButton.icon(
               onPressed: _exporting || summary == null
                   ? null
                   : () => _exportReport('csv'),
-              icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Export CSV'),
+              icon: _exportingFormat == 'csv'
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_outlined, size: 18),
+              label: Text(
+                _exportingFormat == 'csv' ? 'Preparing…' : 'Export CSV',
+              ),
             ),
           ],
         );

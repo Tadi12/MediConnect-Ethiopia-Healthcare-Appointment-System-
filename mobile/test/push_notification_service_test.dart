@@ -43,16 +43,16 @@ class FakePushMessaging implements PushMessaging {
   }
 
   @override
-  Future<void> register() async {
+  Future<String?> getToken() async {
     registered = true;
-    registeredController.add(tokenToEmit);
+    return tokenToEmit;
   }
 
   @override
   Future<PushMessage?> getInitialMessage() async => initialMessage;
 
   @override
-  Stream<String> get onRegistered => registeredController.stream;
+  Stream<String> get onTokenRefresh => registeredController.stream;
 
   @override
   Stream<PushMessage> get onMessage => messageController.stream;

@@ -49,6 +49,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
   bool _isListed = false;
   bool _loading = true;
   bool _saving = false;
+  bool _savingFromBottom = false;
   String? _feedback;
   bool _feedbackSuccess = false;
   http.Client? _ownedClient;
@@ -136,12 +137,13 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
     }
   }
 
-  Future<void> _saveFacility() async {
+  Future<void> _saveFacility({bool fromBottom = false}) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final facilityId = _facilityId;
     if (facilityId == null || facilityId.isEmpty || _saving) return;
     setState(() {
       _saving = true;
+      _savingFromBottom = fromBottom;
       _feedback = null;
     });
     try {
@@ -177,6 +179,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
+        _savingFromBottom = false;
         _feedback = 'Facility profile updated.';
         _feedbackSuccess = true;
       });
@@ -185,6 +188,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
+        _savingFromBottom = false;
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
@@ -571,9 +575,22 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                     if (wide) ...[
                       const SizedBox(width: Space.s8),
                       FilledButton.icon(
-                        onPressed: _saving || _loading ? null : _saveFacility,
-                        icon: const Icon(Icons.save_outlined),
-                        label: const Text('Save profile changes'),
+                        onPressed: _saving || _loading
+                            ? null
+                            : () => _saveFacility(),
+                        icon: _saving && !_savingFromBottom
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.save_outlined),
+                        label: Text(
+                          _saving && !_savingFromBottom
+                              ? 'Saving changes'
+                              : 'Save profile changes',
+                        ),
                       ),
                     ],
                   ],
@@ -667,8 +684,10 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: FilledButton.icon(
-                            onPressed: _saving ? null : _saveFacility,
-                            icon: _saving
+                            onPressed: _saving || _loading
+                                ? null
+                                : () => _saveFacility(fromBottom: true),
+                            icon: _saving && _savingFromBottom
                                 ? const SizedBox.square(
                                     dimension: 18,
                                     child: CircularProgressIndicator(
@@ -677,7 +696,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                                   )
                                 : const Icon(Icons.save_outlined),
                             label: Text(
-                              _saving
+                              _saving && _savingFromBottom
                                   ? 'Saving changes'
                                   : 'Save profile changes',
                             ),

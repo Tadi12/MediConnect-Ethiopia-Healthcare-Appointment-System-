@@ -120,13 +120,8 @@ class _DoctorAppointmentQueueScreenState
     return 'Today, ${months[now.month - 1]} ${now.day}';
   }
 
-  String _formatTime(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-  }
+  String _formatTime(String raw, [String languageCode = 'en']) =>
+      formatEthiopianTime(raw, languageCode: languageCode);
 
   Future<void> _openDetails(AppointmentItem appointment) async {
     await showModalBottomSheet<void>(
@@ -173,7 +168,11 @@ class _DoctorAppointmentQueueScreenState
                 _DetailLine(
                   label: appStringsOf(sheetContext).t('Time slot'),
                   value:
-                      '${_formatTime(appointment.startTime)} – ${_formatTime(appointment.endTime)}',
+                      formatEthiopianTimeRange(
+                        appointment.startTime,
+                        appointment.endTime,
+                        languageCode: appStringsOf(sheetContext).lang.name,
+                      ),
                 ),
                 if (appointment.facilityName?.isNotEmpty == true)
                   _DetailLine(
@@ -376,7 +375,7 @@ class _DoctorAppointmentQueueScreenState
                 padding: const EdgeInsets.only(bottom: Space.s12),
                 child: _QueueAppointmentCard(
                   appointment: appointment,
-                  time: _formatTime(appointment.startTime),
+                  time: _formatTime(appointment.startTime, s.lang.name),
                   onStart: () => _startConsultation(appointment),
                   onOpenDetails: () => _openDetails(appointment),
                 ),
@@ -492,11 +491,15 @@ class _QueueAppointmentCard extends StatelessWidget {
             children: [
               Icon(Icons.schedule_outlined, size: 18, color: colors.brand),
               const SizedBox(width: Space.s8),
-              Text(
-                time,
-                style: text.bodyLarge?.copyWith(fontFeatures: AppType.tabular),
+              Expanded(
+                child: Text(
+                  time,
+                  style: text.bodyLarge?.copyWith(
+                    fontFeatures: AppType.tabular,
+                  ),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: Space.s8),
               if (checkedIn)
                 Text(
                   'Checked in',

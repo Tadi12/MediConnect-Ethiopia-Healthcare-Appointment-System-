@@ -72,7 +72,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   List<TimeSlotItem> _slots = const [];
   bool _profileLoading = true;
   bool _slotsLoading = false;
-  bool _busy = false;
+  bool _savingAvailability = false;
+  bool _addingException = false;
+  final Set<String> _togglingSlotIds = <String>{};
   String? _feedback;
   bool _feedbackSuccess = false;
 
@@ -213,7 +215,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
     }
 
     setState(() {
-      _busy = true;
+      _savingAvailability = true;
       _feedback = null;
     });
     try {
@@ -260,15 +262,15 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _savingAvailability = false);
     }
   }
 
   Future<void> _toggleSlot(TimeSlotItem slot) async {
-    if (!_canToggle(slot)) return;
+    if (!_canToggle(slot) || _togglingSlotIds.contains(slot.slotId)) return;
     final isBlocked = slot.status == 'AVAILABLE';
     setState(() {
-      _busy = true;
+      _togglingSlotIds.add(slot.slotId);
       _feedback = null;
     });
     try {
@@ -286,7 +288,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _togglingSlotIds.remove(slot.slotId));
+      }
     }
   }
 
@@ -312,8 +316,9 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   }
 
   Future<void> _addException() async {
+    if (_addingException) return;
     setState(() {
-      _busy = true;
+      _addingException = true;
       _feedback = null;
     });
     try {
@@ -339,17 +344,12 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _addingException = false);
     }
   }
 
-  String _formatTime(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-  }
+  String _formatTime(String raw, [String languageCode = 'en']) =>
+      formatEthiopianTime(raw, languageCode: languageCode);
 
   String _dateLabel(DateTime date, int offset) {
     if (offset == 0) return 'Today';
@@ -474,7 +474,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                               MaterialTapTargetSize.shrinkWrap,
                           label: Text(_shortDays[day]),
                           selected: active,
-                          onSelected: _busy
+                          onSelected: _savingAvailability
                               ? null
                               : (selected) => setState(() {
                                   if (selected) {
@@ -513,7 +513,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   Expanded(
                     child: TextField(
                       controller: _startController,
-                      enabled: !_busy,
+                      enabled: !_savingAvailability,
                       keyboardType: TextInputType.datetime,
                       decoration: InputDecoration(
                         labelText: appStringsOf(context).t('Start'),
@@ -527,7 +527,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   Expanded(
                     child: TextField(
                       controller: _endController,
-                      enabled: !_busy,
+                      enabled: !_savingAvailability,
                       keyboardType: TextInputType.datetime,
                       decoration: InputDecoration(
                         labelText: appStringsOf(context).t('End'),
@@ -551,7 +551,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   DropdownMenuItem(value: 20, child: Text('20 minutes')),
                   DropdownMenuItem(value: 30, child: Text('30 minutes')),
                 ],
-                onChanged: _busy
+                onChanged: _savingAvailability
                     ? null
                     : (value) {
                         if (value != null) {
@@ -561,8 +561,8 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
               ),
               const SizedBox(height: Space.s12),
               FilledButton.icon(
-                onPressed: _busy ? null : _saveAvailability,
-                icon: _busy
+                onPressed: _savingAvailability ? null : _saveAvailability,
+                icon: _savingAvailability
                     ? const SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
@@ -578,7 +578,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   ),
                   if (dayBlock != null)
                     Text(
-                      '${_formatTime(dayBlock.startTime)} – ${_formatTime(dayBlock.endTime)}',
+                      formatEthiopianTimeRange(dayBlock.startTime, dayBlock.endTime, languageCode: appStringsOf(context).lang.name),
                       style: text.bodySmall?.copyWith(color: colors.text2),
                     ),
                 ],
@@ -640,8 +640,11 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                       for (var i = 0; i < _slots.length; i++) ...[
                         _SlotRow(
                           slot: _slots[i],
-                          time: _formatTime(_slots[i].startTimeEat),
-                          canToggle: !_busy && _canToggle(_slots[i]),
+                          time: _formatTime(_slots[i].startTimeEat, appStringsOf(context).lang.name),
+                          busy: _togglingSlotIds.contains(_slots[i].slotId),
+                          canToggle:
+                              !_togglingSlotIds.contains(_slots[i].slotId) &&
+                              _canToggle(_slots[i]),
                           onTap: () => _toggleSlot(_slots[i]),
                         ),
                         if (i != _slots.length - 1) const Divider(height: 1),
@@ -681,8 +684,13 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                     ),
                     const SizedBox(height: Space.s8),
                     OutlinedButton(
-                      onPressed: _busy ? null : _addException,
-                      child: const Text('Record unavailable date'),
+                      onPressed: _addingException ? null : _addException,
+                      child: _addingException
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Record unavailable date'),
                     ),
                   ],
                 ),
@@ -699,12 +707,14 @@ class _SlotRow extends StatelessWidget {
   const _SlotRow({
     required this.slot,
     required this.time,
+    required this.busy,
     required this.canToggle,
     required this.onTap,
   });
 
   final TimeSlotItem slot;
   final String time;
+  final bool busy;
   final bool canToggle;
   final VoidCallback onTap;
 
@@ -744,15 +754,21 @@ class _SlotRow extends StatelessWidget {
               ),
               StitchStatusBadge(label: label, tone: tone),
               const SizedBox(width: Space.s8),
-              Icon(
-                canToggle
-                    ? (blocked
-                          ? Icons.lock_open_outlined
-                          : Icons.block_outlined)
-                    : Icons.lock_outline,
-                size: 20,
-                color: canToggle ? colors.brand : colors.text3,
-              ),
+              if (busy)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  canToggle
+                      ? (blocked
+                            ? Icons.lock_open_outlined
+                            : Icons.block_outlined)
+                      : Icons.lock_outline,
+                  size: 20,
+                  color: canToggle ? colors.brand : colors.text3,
+                ),
             ],
           ),
         ),

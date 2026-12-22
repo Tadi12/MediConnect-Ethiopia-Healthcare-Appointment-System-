@@ -37,6 +37,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
   List<SpecializationItem> _specializations = [];
   final _searchController = TextEditingController();
   bool _loading = true;
+  final Set<String> _updatingIds = <String>{};
   String? _feedback;
   bool _feedbackSuccess = false;
   String _roleFilter = 'ALL';
@@ -420,6 +421,8 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
   }
 
   Future<void> _toggleActive(FacilityStaffItem member) async {
+    if (_updatingIds.contains(member.userId)) return;
+    setState(() => _updatingIds.add(member.userId));
     try {
       await widget.api.setStaffActive(
         accessToken: widget.accessToken,
@@ -428,6 +431,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _updatingIds.remove(member.userId);
         _feedback =
             '${member.fullName} is now ${!member.isActive ? "active" : "inactive"}.';
         _feedbackSuccess = true;
@@ -436,6 +440,7 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _updatingIds.remove(member.userId);
         _feedback = errorMessageOf(e);
         _feedbackSuccess = false;
       });
@@ -770,8 +775,15 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
             label: Text(item.$2),
             selected: _roleFilter == item.$1,
             onSelected: (_) => setState(() => _roleFilter = item.$1),
+            selectedColor: c.brand,
+            backgroundColor: c.surface1,
+            showCheckmark: false,
+            shape: const StadiumBorder(),
             side: BorderSide(
               color: _roleFilter == item.$1 ? c.brand : c.borderSubtle,
+            ),
+            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: _roleFilter == item.$1 ? c.onBrand : c.text1,
             ),
           ),
       ],
@@ -946,13 +958,19 @@ class _FacilityDoctorsScreenState extends State<FacilityDoctorsScreen> {
     if (member.role == 'FACILITY_ADMIN') {
       return const Text('Admin account');
     }
+    final updating = _updatingIds.contains(member.userId);
     return Wrap(
       spacing: Space.s4,
       runSpacing: Space.s4,
       children: [
         OutlinedButton(
-          onPressed: () => _toggleActive(member),
-          child: Text(member.isActive ? 'Deactivate' : 'Activate'),
+          onPressed: updating ? null : () => _toggleActive(member),
+          child: updating
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(member.isActive ? 'Deactivate' : 'Activate'),
         ),
         if (member.role == 'DOCTOR' && member.doctorId != null)
           OutlinedButton.icon(

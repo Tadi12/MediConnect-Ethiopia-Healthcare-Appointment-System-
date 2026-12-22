@@ -32,6 +32,7 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
   bool _failed = false;
   String? _feedback;
   bool _feedbackSuccess = false;
+  final Set<String> _updatingIds = <String>{};
 
   @override
   void initState() {
@@ -65,6 +66,7 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
   }
 
   Future<void> _decide(RescheduleRequestItem item, String status) async {
+    if (_updatingIds.contains(item.requestId)) return;
     String? reason;
     if (status == 'Rejected') {
       final controller = TextEditingController();
@@ -100,14 +102,7 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
       if (reason == null || reason.isEmpty) return;
     }
 
-    final previous = List<RescheduleRequestItem>.from(_items);
-    setState(() {
-      _items = _items
-          .where((entry) => entry.requestId != item.requestId)
-          .toList();
-      _feedback = 'Reschedule request ${status.toLowerCase()}.';
-      _feedbackSuccess = true;
-    });
+    setState(() => _updatingIds.add(item.requestId));
     try {
       await widget.receptionApi.decideReceptionRescheduleRequest(
         accessToken: widget.accessToken,
@@ -116,11 +111,19 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
         rejectionReason: reason,
       );
       if (!mounted) return;
+      setState(() {
+        _updatingIds.remove(item.requestId);
+        _items = _items
+            .where((entry) => entry.requestId != item.requestId)
+            .toList();
+        _feedback = 'Reschedule request ${status.toLowerCase()}.';
+        _feedbackSuccess = true;
+      });
       unawaited(_load());
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _items = previous;
+        _updatingIds.remove(item.requestId);
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
@@ -189,6 +192,7 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
               ..._items.map(
                 (item) => _RequestCard(
                   item: item,
+                  updating: _updatingIds.contains(item.requestId),
                   onApprove: () => _decide(item, 'Approved'),
                   onReject: () => _decide(item, 'Rejected'),
                 ),
@@ -208,11 +212,13 @@ class _RescheduleRequestsScreenState extends State<RescheduleRequestsScreen> {
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
     required this.item,
+    required this.updating,
     required this.onApprove,
     required this.onReject,
   });
 
   final RescheduleRequestItem item;
+  final bool updating;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
@@ -225,13 +231,7 @@ class _RequestCard extends StatelessWidget {
     return '${months[eat.month - 1]} ${eat.day}, ${eat.year}';
   }
 
-  String _time(DateTime utc) {
-    final eat = toEatTime(utc);
-    final hour = eat.hour;
-    final suffix = hour >= 12 ? 'PM' : 'AM';
-    final shown = hour % 12 == 0 ? 12 : hour % 12;
-    return '$shown:${eat.minute.toString().padLeft(2, '0')} $suffix';
-  }
+  String _time(DateTime utc) => formatEthiopianTimeUtc(utc);
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +255,7 @@ class _RequestCard extends StatelessWidget {
                       style: text.titleMedium,
                     ),
                     Text(
-                      '${_date(item.newSlotStartUtc)} · ${_time(item.newSlotStartUtc)}–${_time(item.newSlotEndUtc)}',
+                      '${_date(item.newSlotStartUtc)} · ${formatEthiopianTimeRange(eatClockString(item.newSlotStartUtc), eatClockString(item.newSlotEndUtc))}',
                       style: text.bodySmall?.copyWith(color: colors.text2),
                     ),
                     const SizedBox(height: Space.s4),
@@ -289,14 +289,19 @@ class _RequestCard extends StatelessWidget {
             children: [
               Expanded(
                 child: FilledButton(
-                  onPressed: onApprove,
-                  child: const Text('Approve'),
+                  onPressed: updating ? null : onApprove,
+                  child: updating
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Approve'),
                 ),
               ),
               const SizedBox(width: Space.s8),
               Expanded(
                 child: OutlinedButton(
-                  onPressed: onReject,
+                  onPressed: updating ? null : onReject,
                   child: const Text('Reject'),
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// In-app Chapa hosted checkout opened inside MediConnect.
 ///
@@ -23,12 +24,16 @@ class _PaymentCheckoutWebViewScreenState
     extends State<PaymentCheckoutWebViewScreen> {
   late final WebViewController _controller;
   bool _loading = true;
+  bool _completionHandled = false;
 
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setOnConsoleMessage((JavaScriptConsoleMessage message) {
+        debugPrint('Chapa checkout console ${message.level.name}: ${message.message}');
+      })
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
@@ -41,21 +46,53 @@ class _PaymentCheckoutWebViewScreenState
             if (mounted) setState(() => _loading = false);
           },
           onNavigationRequest: (request) {
-            final url = request.url.toLowerCase();
-            if (url.startsWith('mediconnect://') ||
-                url.contains('payment-result') ||
-                url.contains('/payments/chapa/callback') ||
-                url.contains('/payments/chapa/webhook')) {
-              // Stop the WebView from following the return URL; the caller
-              // verifies the payment with the backend.
+            // Only the actual completion deep link or the backend callback
+            // URL may close the checkout. Intermediate Chapa pages, test
+            // authentication pages, and redirects must keep loading.
+            if (_isCompletionUrl(request.url) && !_completionHandled) {
+              _completionHandled = true;
               if (mounted) Navigator.of(context).pop(true);
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;
           },
         ),
-      )
-      ..loadRequest(Uri.parse(widget.checkoutUrl));
+      );
+    _configureAndLoad();
+  }
+
+  /// True only for the MediConnect payment-result deep link or the exact
+  /// backend callback path. Substring matches are intentionally avoided so
+  /// Chapa pages that merely mention these terms do not close the WebView.
+  bool _isCompletionUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'mediconnect') {
+      // mediconnect://payment-result?tx_ref=...
+      return uri.host.toLowerCase() == 'payment-result' ||
+          uri.path.toLowerCase().contains('payment-result');
+    }
+    // Exact backend callback path, not a substring of a query value.
+    final path = uri.path.toLowerCase();
+    return path == '/payments/chapa/callback' ||
+        path.endsWith('/payments/chapa/callback');
+  }
+
+  Future<void> _configureAndLoad() async {
+    // Chapa's hosted checkout uses session state for payment-method selection.
+    // Android WebView blocks third-party cookies by default, which makes the
+    // Test Bank Payment option appear to do nothing when tapped.
+    if (WebViewPlatform.instance is AndroidWebViewPlatform) {
+      final androidController = _controller.platform as AndroidWebViewController;
+      final cookieManager = WebViewCookieManager().platform;
+      await (cookieManager as dynamic).setAcceptThirdPartyCookies(
+        androidController,
+        true,
+      );
+    }
+    if (!mounted) return;
+    await _controller.loadRequest(Uri.parse(widget.checkoutUrl));
   }
 
   @override
@@ -70,9 +107,13 @@ class _PaymentCheckoutWebViewScreenState
         leading: IconButton(
           icon: const Icon(Icons.close),
           tooltip: 'Close',
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () {
+            if (_completionHandled) return;
+            _completionHandled = true;
+            Navigator.of(context).pop(false);
+          },
+          ),
         ),
-      ),
       body: Stack(
         children: [
           WebViewWidget(controller: _controller),

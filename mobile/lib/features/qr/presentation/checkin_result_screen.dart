@@ -4,6 +4,7 @@ import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
 import '../data/checkin_api_client.dart';
 import '../../../../core/utils/error_message.dart';
+import '../../../../core/utils/ethiopian_calendar.dart';
 
 enum CheckInResultType { invalid, expired, redeemed, wrongFacility, wrongDate, valid, completed }
 
@@ -87,11 +88,7 @@ class _CheckInResultScreenState extends State<CheckInResultScreen> {
 
   String _time(String? raw) {
     if (raw == null || raw.isEmpty) return 'Time not available';
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
+    return formatEthiopianTime(raw);
   }
 
   Widget _detail(BuildContext context, String label, String value) {

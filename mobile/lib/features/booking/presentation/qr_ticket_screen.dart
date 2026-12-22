@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/utils/ethiopian_calendar.dart';
 import '../../../design/mediconnect_logo.dart';
 import '../../../design/stitch_widgets.dart';
 import '../../../design/tokens.dart';
@@ -227,7 +228,7 @@ class QrTicketScreen extends StatelessWidget {
                                         child: _TicketMetaItem(
                                           label: s.t('Date & Time'),
                                           value:
-                                              '${appointment.appointmentDate} · ${appointment.startTime} - ${appointment.endTime}',
+                                              '${appointment.appointmentDate} · ${formatEthiopianTimeRange(appointment.startTime, appointment.endTime, languageCode: s.lang.name)}',
                                         ),
                                       ),
                                       const SizedBox(width: Space.s12),

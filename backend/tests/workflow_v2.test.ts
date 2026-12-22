@@ -133,12 +133,12 @@ class WorkflowAppointmentRepo implements AppointmentRepository {
   async rescheduleAtomically(input: {
     appointmentId: string;
     newSlotId: string;
-    newReferenceQrHash: string | null;
     actorUserId: string;
+    nextStatus?: AppointmentRecord['status'];
   }) {
     const appt = this.appointments.get(input.appointmentId)!;
     appt.slotId = input.newSlotId;
-    appt.qrTokenHash = input.newReferenceQrHash;
+    if (input.nextStatus) appt.status = input.nextStatus;
     return appt;
   }
   async expirePendingBefore() { return 0; }

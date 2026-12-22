@@ -293,7 +293,8 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
   async rescheduleAtomically(input: {
     appointmentId: string;
     newSlotId: string;
-    newReferenceQrHash: string | null;
+    actorUserId: string;
+    nextStatus?: AppointmentRecord['status'];
   }): Promise<AppointmentRecord> {
     const appt = this.appointments.find(
       (a) => a.appointmentId === input.appointmentId
@@ -307,7 +308,21 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
     if (oldSlot) oldSlot.status = 'AVAILABLE';
     newSlot.status = 'BOOKED';
     appt.slotId = input.newSlotId;
-    appt.qrTokenHash = input.newReferenceQrHash;
+    if (input.nextStatus) appt.status = input.nextStatus;
+    if (appt.status === 'Confirmed') {
+      const payload = {
+        appointmentId: appt.appointmentId,
+        referenceCode: appt.referenceCode,
+        patientId: appt.patientId,
+        facilityId: appt.facilityId,
+        exp: Math.floor(newSlot.slotEndUtc.getTime() / 1000) + 3600,
+      };
+      const signed = signQrPayload(payload);
+      appt.qrTokenHash = signed.tokenHash;
+      appt.qrPayload = { ...payload, hmac: signed.hmac };
+    } else {
+      appt.qrTokenHash = null;
+    }
     return appt;
   }
 

@@ -9,6 +9,7 @@ import '../data/appointment_actions_api_client.dart';
 import '../data/booking_api_client.dart';
 import '../domain/booking_models.dart';
 import '../../../core/utils/error_message.dart';
+import '../../../core/utils/ethiopian_calendar.dart';
 
 class ConsultationCompletionScreen extends StatefulWidget {
   const ConsultationCompletionScreen({
@@ -33,7 +34,8 @@ class _ConsultationCompletionScreenState
     extends State<ConsultationCompletionScreen> {
   late final TextEditingController _summaryController;
   String _followUp = 'NONE';
-  bool _busy = false;
+  String? _busyAction;
+  bool get _busy => _busyAction != null;
   String? _error;
 
   @override
@@ -51,13 +53,7 @@ class _ConsultationCompletionScreenState
     super.dispose();
   }
 
-  String _time(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-  }
+  String _time(String raw) => formatEthiopianTime(raw);
 
   String get _patientMeta {
     final bits = <String>[];
@@ -78,7 +74,7 @@ class _ConsultationCompletionScreenState
       return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'complete';
       _error = null;
     });
     try {
@@ -103,7 +99,7 @@ class _ConsultationCompletionScreenState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _busy = false;
+        _busyAction = null;
         _error = errorMessageOf(error);
       });
     }
@@ -129,7 +125,7 @@ class _ConsultationCompletionScreenState
     );
     if (confirmed != true || !mounted) return;
     setState(() {
-      _busy = true;
+      _busyAction = 'noShow';
       _error = null;
     });
     try {
@@ -143,7 +139,7 @@ class _ConsultationCompletionScreenState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _busy = false;
+        _busyAction = null;
         _error = errorMessageOf(error);
       });
     }
@@ -307,7 +303,7 @@ class _ConsultationCompletionScreenState
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _busy ? null : _completeConsultation,
-                icon: _busy
+                icon: _busyAction == 'complete'
                     ? const SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
@@ -319,7 +315,12 @@ class _ConsultationCompletionScreenState
             const SizedBox(height: Space.s8),
             OutlinedButton(
               onPressed: _busy ? null : _markNoShow,
-              child: const Text('Mark No-Show'),
+              child: _busyAction == 'noShow'
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Mark No-Show'),
             ),
                   ],
                 ),

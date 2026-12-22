@@ -1149,6 +1149,83 @@ export class AppointmentService {
       throw err;
     }
 
+    const used = Math.min(2, currentUsed + 1);
+    const allowance = { used, max: 2, remaining: Math.max(0, 2 - used) };
+    const patientNotifyUserId =
+      (this.repo.findPatientUserIdByPatientId
+        ? await this.repo.findPatientUserIdByPatientId(existing.patientId)
+        : null) ?? patientUserId;
+
+    // AUTO_CONFIRM facilities apply the reschedule instantly. The request
+    // still counts toward the 2-request limit and keeps the existing payment.
+    if ((existing.approvalPolicy ?? 'MANUAL') === 'AUTO_CONFIRM') {
+      const alreadyPaid = this.paymentRepo
+        ? await this.paymentRepo.hasSucceededPayment(existing.appointmentId)
+        : false;
+      const nextStatus =
+        alreadyPaid &&
+        (existing.status === 'Pending' || existing.status === 'Approved')
+          ? 'Confirmed'
+          : existing.status;
+      let updated;
+      try {
+        updated = await this.repo.rescheduleAtomically({
+          appointmentId,
+          newSlotId,
+          actorUserId: patientUserId,
+          nextStatus,
+        });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {
+          await this.repo
+            .rejectRescheduleRequest(
+              request.requestId,
+              patientUserId,
+              'The requested new time slot is no longer available.'
+            )
+            .catch(() => undefined);
+          throw new AppError(
+            409,
+            'The requested new time slot is no longer available.',
+            'SLOT_UNAVAILABLE'
+          );
+        }
+        throw err;
+      }
+      const approved = await this.repo.approveRescheduleRequest(
+        request.requestId,
+        patientUserId
+      );
+      if (patientNotifyUserId) {
+        await this.notifySafely({
+          userId: patientNotifyUserId,
+          titleEn: 'Appointment rescheduled',
+          titleAm: 'ቀጠሮ ተቀይሯል',
+          bodyEn: `Appointment ${existing.referenceCode} was moved to ${updated.appointmentDate} ${updated.startTime}. Your payment is kept and no new payment is needed.`,
+          bodyAm: `ቀጠሮ ${existing.referenceCode} ወደ ${updated.appointmentDate} ${updated.startTime} ተቀይሯል። ክፍያዎ እንዲሁ ይቆያል፤ እንደገና መክፈል አያስፈልግም።`,
+        });
+      }
+      const doctorUserId = await this.repo.findDoctorUserIdByDoctorId?.(
+        existing.doctorId
+      );
+      if (doctorUserId) {
+        await this.notifySafely({
+          userId: doctorUserId,
+          titleEn: 'Appointment rescheduled',
+          titleAm: 'ቀጠሮ ተቀይሯል',
+          bodyEn: `Appointment ${existing.referenceCode} was moved to ${updated.appointmentDate} ${updated.startTime}.`,
+          bodyAm: `ቀጠሮ ${existing.referenceCode} ወደ ${updated.appointmentDate} ${updated.startTime} ተቀይሯል።`,
+          doctorPreference: 'appointmentRequests',
+        });
+      }
+      return {
+        ...approved,
+        appointment: updated,
+        instant: true,
+        allowance,
+      };
+    }
+
     const receptionistUserIds = this.repo.findFacilityReceptionistUserIds
       ? await this.repo.findFacilityReceptionistUserIds(existing.facilityId)
       : [];
@@ -1161,10 +1238,6 @@ export class AppointmentService {
         bodyAm: `ቀጠሮ ${existing.referenceCode} የቀጠሮ መቀየሪያ ጥያቄ የመቀበያ ክፍል ግምገማ እየጠበቀ ነው።`,
       });
     }
-    const patientNotifyUserId =
-      (this.repo.findPatientUserIdByPatientId
-        ? await this.repo.findPatientUserIdByPatientId(existing.patientId)
-        : null) ?? patientUserId;
     if (patientNotifyUserId) {
       await this.notifySafely({
         userId: patientNotifyUserId,
@@ -1174,10 +1247,10 @@ export class AppointmentService {
         bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄዎ ተልኮ የመቀበያ ክፍል ግምገማ እየጠበቀ ነው።`,
       });
     }
-    const used = Math.min(2, currentUsed + 1);
     return {
       ...request,
-      allowance: { used, max: 2, remaining: Math.max(0, 2 - used) },
+      instant: false,
+      allowance,
     };
   }
 
@@ -1261,13 +1334,24 @@ export class AppointmentService {
     );
 
     if (input.decision === 'Approved') {
+      // A paid appointment keeps its payment. Confirm it if payment already
+      // succeeded but the status was still Approved, so no second payment is
+      // ever required after rescheduling.
+      const alreadyPaid = this.paymentRepo
+        ? await this.paymentRepo.hasSucceededPayment(existing.appointmentId)
+        : false;
+      const nextStatus =
+        alreadyPaid &&
+        (existing.status === 'Pending' || existing.status === 'Approved')
+          ? 'Confirmed'
+          : existing.status;
       let updated;
       try {
         updated = await this.repo.rescheduleAtomically({
           appointmentId: existing.appointmentId,
           newSlotId: request.newSlotId,
-          newReferenceQrHash: hashSha256(`${existing.referenceCode}:${request.newSlotId}`),
           actorUserId: input.staffUserId,
+          nextStatus,
         });
       } catch (err) {
         if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {
@@ -1292,8 +1376,8 @@ export class AppointmentService {
             userId: patientUserId,
             titleEn: 'Reschedule approved',
             titleAm: 'የቀጠሮ ቀይር ተረጋግጧል',
-            bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was approved. New time: ${updated.appointmentDate} ${updated.startTime}.`,
-            bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተረጋግጧል። አዲስ ሰዓት: ${updated.appointmentDate} ${updated.startTime}.`,
+            bodyEn: `Your reschedule request for appointment ${existing.referenceCode} was approved. New time: ${updated.appointmentDate} ${updated.startTime}. Your payment is kept and no new payment is needed.`,
+            bodyAm: `የቀጠሮ ${existing.referenceCode} የቀይር ጥያቄው ተረጋግጧል። አዲስ ሰዓት: ${updated.appointmentDate} ${updated.startTime}. ክፍያዎ እንዲሁ ይቆያል፤ እንደገና መክፈል አያስፈልግም።`,
           });
         }
       }
@@ -1372,13 +1456,21 @@ export class AppointmentService {
         );
       }
     }
+    const alreadyPaid = this.paymentRepo
+      ? await this.paymentRepo.hasSucceededPayment(existing.appointmentId)
+      : false;
+    const nextStatus =
+      alreadyPaid &&
+      (existing.status === 'Pending' || existing.status === 'Approved')
+        ? 'Confirmed'
+        : existing.status;
     let updated;
     try {
       updated = await this.repo.rescheduleAtomically({
         appointmentId: existing.appointmentId,
         newSlotId: input.newSlotId,
-        newReferenceQrHash: hashSha256(`${existing.referenceCode}:${input.newSlotId}`),
         actorUserId: input.staffUserId,
+        nextStatus,
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'SLOT_UNAVAILABLE') {

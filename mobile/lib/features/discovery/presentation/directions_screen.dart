@@ -160,7 +160,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
 
   void _retry() {
     _timer?.cancel();
-    if (_origin != null && widget.enableMapTiles) {
+    if (_origin != null) {
       unawaited(_fetchLiveRoute());
       return;
     }
@@ -220,7 +220,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       _locationShared = granted;
       _origin = origin;
     });
-    if (granted && origin != null && widget.enableMapTiles) {
+    if (granted && origin != null) {
       unawaited(_fetchLiveRoute());
     }
     if (!granted) {

@@ -131,15 +131,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           .toList()
         ..sort((a, b) => b.appointmentDate.compareTo(a.appointmentDate));
 
-  String _time(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    final suffix = hour >= 12 ? 'PM' : 'AM';
-    final shown = hour % 12 == 0 ? 12 : hour % 12;
-    return '$shown:${parts[1]} $suffix';
-  }
+  String _time(String raw, [String languageCode = 'en']) =>
+      formatEthiopianTime(raw, languageCode: languageCode);
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +348,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                   for (var i = 0; i < waiting.length; i++) ...[
                     _ScheduleRow(
                       item: waiting[i],
-                      time: _time(waiting[i].startTime),
+                      time: _time(waiting[i].startTime, s.lang.name),
                     ),
                     if (i != waiting.length - 1) const Divider(height: 1),
                   ],
@@ -400,7 +393,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                   for (var i = 0; i < today.length; i++) ...[
                     _ScheduleRow(
                       item: today[i],
-                      time: _time(today[i].startTime),
+                      time: _time(today[i].startTime, s.lang.name),
                     ),
                     if (i != today.length - 1) const Divider(height: 1),
                   ],
@@ -438,7 +431,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                   for (var i = 0; i < cancelled.length; i++) ...[
                     _ScheduleRow(
                       item: cancelled[i],
-                      time: _time(cancelled[i].startTime),
+                      time: _time(cancelled[i].startTime, s.lang.name),
                       subtitle:
                           '${cancelled[i].appointmentDate} · '
                           '${cancelled[i].visitType == 'FOLLOW_UP' ? 'Follow-Up' : 'Initial Visit'}',

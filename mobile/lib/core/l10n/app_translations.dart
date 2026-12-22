@@ -248,7 +248,7 @@ class AppTranslations {
     'Appointment reference': ('የቀጠሮ ማጣቀሻ', 'Wabii beellamaa', 'መወከሲ ቆጸራ'),
     'Appointment rescheduled': ('ቀጠሮ ቀይሯል', 'Beellamni jijjiirameera', 'ቆጸራ ተቐይሩ'),
     'Approved': ('ጸድቋል', 'Eeyyamameera', 'ተፈቒዱ'),
-    'Available times (EAT)': ('ያሉ ሰዓቶች (EAT)', 'Sa’aatiiwwan argaman (EAT)', 'ዝርከቡ ሰዓታት (EAT)'),
+    'Available times (Ethiopian time)': ('ያሉ ሰዓቶች (የኢትዮጵያ ሰዓት)', 'Sa’aatiiwwan argaman (sa’aatii Itoophiyaa)', 'ዝርከቡ ሰዓታት (ሰዓት ኢትዮጵያ)'),
     'Back to Profile': ('ወደ መገለጫ ተመለስ', 'Gara profaayilii deebi’i', 'ናብ መግለጺ ተመለስ'),
     'Booking for': ('ቀጠሮ ለ', 'Beellamaaf', 'ቆጸራ ን'),
     'Calendar, language, theme, and accessibility': ('የቀን መቁጠሪያ፣ ቋንቋ፣ ገጽታ እና ተደራሽነት', 'Kalaandarii, afaan, bifa fi argaa dhaqqabummaa', 'ካላንደር፣ ቋንቋ፣ ቅርጺን ተበጻሕነትን'),

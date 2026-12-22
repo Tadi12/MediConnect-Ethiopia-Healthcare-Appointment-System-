@@ -359,6 +359,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   }
 
   Future<void> _openReschedule(AppointmentItem appt) async {
+    final isInstant = (appt.approvalPolicy ?? 'MANUAL') == 'AUTO_CONFIRM';
     final tomorrow = toEatTime(DateTime.now().toUtc())
         .add(const Duration(days: 1));
     final dateYmd =
@@ -381,6 +382,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       MaterialPageRoute<void>(
         builder: (_) => SlotBookingScreen(
           isReschedule: true,
+          rescheduleAlreadyPaid:
+              appt.depositPaid || appt.status == 'Confirmed',
+          rescheduleIsInstant: isInstant,
           showVisitTypeSelector: false,
           facility: FacilitySummary(
             facilityId: appt.facilityId,
@@ -388,7 +392,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             facilityType: '',
             city: '',
             address: appt.referenceCode,
-            approvalPolicy: 'AUTO_CONFIRM',
+            approvalPolicy: appt.approvalPolicy ?? 'MANUAL',
             averageRating: 0,
           ),
           doctor: DoctorSummary(
@@ -435,7 +439,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Reschedule request sent to reception for review.$allowanceText',
+                    isInstant
+                        ? 'Appointment rescheduled.$allowanceText'
+                        : 'Reschedule request sent to reception for review.$allowanceText',
                   ),
                   duration: const Duration(milliseconds: 2200),
                 ),

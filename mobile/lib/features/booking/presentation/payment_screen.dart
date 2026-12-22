@@ -49,7 +49,9 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen>
     with WidgetsBindingObserver {
   String _provider = 'CHAPA';
-    bool _busy = false;
+  bool _paying = false;
+  bool _checkingStatus = false;
+  bool get _busy => _paying || _checkingStatus;
   bool _succeeded = false;
   bool _checkoutOpened = false;
   AppointmentItem? _appointment;
@@ -126,7 +128,7 @@ class _PaymentScreenState extends State<PaymentScreen>
     Future<void> _pay() async {
     if (_busy) return;
     setState(() {
-      _busy = true;
+      _paying = true;
       _error = null;
     });
     try {
@@ -189,7 +191,20 @@ class _PaymentScreenState extends State<PaymentScreen>
             : 'Payment could not be started. Check your connection and try again.',
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  Future<void> _checkPaymentStatus() async {
+    if (_busy) return;
+    setState(() {
+      _checkingStatus = true;
+      _error = null;
+    });
+    try {
+      await _checkStatus();
+    } finally {
+      if (mounted) setState(() => _checkingStatus = false);
     }
   }
 
@@ -472,7 +487,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: Space.s24),
               FilledButton(
                 onPressed: _busy ? null : _pay,
-                child: _busy
+                child: _paying
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -500,15 +515,21 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ),
                 const SizedBox(height: Space.s12),
                 OutlinedButton(
-                  onPressed: _busy ? null : () => _checkStatus(),
-                  child: Text(
-                    s.pick(
-                      en: 'Check payment status',
-                      am: 'የክፍያ ሁኔታን ይመልከቱ',
-                      om: 'Haala kaffaltii ilaali',
-                      ti: 'ኩነታት ክፍሊት ርኣዩ',
-                    ),
-                  ),
+                  onPressed: _busy ? null : _checkPaymentStatus,
+                  child: _checkingStatus
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          s.pick(
+                            en: 'Check payment status',
+                            am: 'የክፍያ ሁኔታን ይመልከቱ',
+                            om: 'Haala kaffaltii ilaali',
+                            ti: 'ኩነታት ክፍሊት ርኣዩ',
+                          ),
+                        ),
                 ),
               ],
             ],

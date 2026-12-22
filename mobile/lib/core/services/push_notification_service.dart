@@ -20,10 +20,10 @@ class PushMessage {
 abstract class PushMessaging {
   Future<void> requestPermission();
 
-  /// Starts (or restarts) registration; the token arrives on [onRegistered].
-  Future<void> register();
+  /// Returns the default FCM token for this device.
+  Future<String?> getToken();
   Future<PushMessage?> getInitialMessage();
-  Stream<String> get onRegistered;
+  Stream<String> get onTokenRefresh;
   Stream<PushMessage> get onMessage;
   Stream<PushMessage> get onMessageOpenedApp;
 }
@@ -47,7 +47,8 @@ class FirebasePushMessaging implements PushMessaging {
   }
 
   @override
-  Future<void> register() => _messaging.register();
+  // ignore: deprecated_member_use
+  Future<String?> getToken() => _messaging.getToken();
 
   @override
   Future<PushMessage?> getInitialMessage() async {
@@ -56,7 +57,8 @@ class FirebasePushMessaging implements PushMessaging {
   }
 
   @override
-  Stream<String> get onRegistered => _messaging.onRegistered;
+  // ignore: deprecated_member_use
+  Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
 
   @override
   Stream<PushMessage> get onMessage =>
@@ -154,13 +156,23 @@ class PushNotificationService {
       _initialized = true;
 
       _subscriptions.add(
-        messaging.onRegistered.listen((token) {
+        // ignore: deprecated_member_use
+        messaging.onTokenRefresh.listen((token) {
           _currentToken = token;
-          if (_accessToken != null) {
+          if (_accessToken != null && token.isNotEmpty) {
             unawaited(_registerToken(token));
           }
         }),
       );
+
+      // ignore: deprecated_member_use
+      final initialToken = await messaging.getToken();
+      if (initialToken != null && initialToken.isNotEmpty) {
+        _currentToken = initialToken;
+        if (_accessToken != null) {
+          unawaited(_registerToken(initialToken));
+        }
+      }
       _subscriptions.add(
         messaging.onMessage.listen(
           (message) => onForegroundMessage?.call(message),
@@ -203,14 +215,22 @@ class PushNotificationService {
       if (messaging == null) return;
       var token = _currentToken;
       if (token == null || token.isEmpty) {
-        // Subscribe before register(): onRegistered is a broadcast stream
-        // and drops events emitted with no listener attached.
-        final nextToken = messaging.onRegistered.first;
-        await messaging.register();
-        token = await nextToken.timeout(const Duration(seconds: 15));
+        // ignore: deprecated_member_use
+        token = await messaging.getToken();
         _currentToken = token;
       }
-      if (token.isEmpty) return;
+      if (token == null || token.isEmpty) {
+        try {
+          // ignore: deprecated_member_use
+          token = await messaging.onTokenRefresh.first.timeout(
+            const Duration(seconds: 15),
+          );
+          _currentToken = token;
+        } catch (_) {
+          token = null;
+        }
+      }
+      if (token == null || token.isEmpty) return;
       await _registerToken(token);
     } catch (error) {
       debugPrint('[Push] token registration unavailable: $error');

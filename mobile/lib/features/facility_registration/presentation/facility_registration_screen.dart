@@ -82,6 +82,8 @@ class _FacilityRegistrationScreenState
   String? _applicationId;
   bool _loading = true;
   bool _busy = false;
+  FacilityDocumentType? _uploadingType;
+  bool get _anyBusy => _busy || _uploadingType != null;
   bool _emergencyServices = false;
   bool _appointmentAvailability = true;
   bool _repAuthorized = false;
@@ -498,6 +500,7 @@ class _FacilityRegistrationScreenState
   }
 
   Future<void> _pickAndUpload(FacilityDocumentType type) async {
+    if (_anyBusy) return;
     final s = _strings();
     if (_applicationId == null) {
       final saved = await _saveDraft(silent: true);
@@ -549,7 +552,7 @@ class _FacilityRegistrationScreenState
       );
       return;
     }
-    setState(() => _busy = true);
+    setState(() => _uploadingType = type);
     try {
       await widget.gateway.uploadDocument(
         accessToken: widget.accessToken,
@@ -576,7 +579,7 @@ class _FacilityRegistrationScreenState
         showFacilityApplicationMessage(context, errorMessageOf(e));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _uploadingType = null);
     }
   }
 
@@ -1116,17 +1119,27 @@ class _FacilityRegistrationScreenState
           ),
           const SizedBox(width: Space.s8),
           OutlinedButton(
-            onPressed: _busy ? null : () => _pickAndUpload(type),
-            child: Text(
-              current == null
-                  ? s.pick(en: 'Upload', am: 'ይጫኑ', om: 'Olkaa\'i', ti: 'ጽዓን')
-                  : s.pick(
-                      en: 'Replace',
-                      am: 'ይቀይሩ',
-                      om: 'Jijjiiri',
-                      ti: 'ቀይር',
-                    ),
-            ),
+            onPressed: _anyBusy ? null : () => _pickAndUpload(type),
+            child: _uploadingType == type
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    current == null
+                        ? s.pick(
+                            en: 'Upload',
+                            am: 'ይጫኑ',
+                            om: 'Olkaa\'i',
+                            ti: 'ጽዓን',
+                          )
+                        : s.pick(
+                            en: 'Replace',
+                            am: 'ይቀይሩ',
+                            om: 'Jijjiiri',
+                            ti: 'ቀይር',
+                          ),
+                  ),
           ),
         ],
       ),
@@ -1216,7 +1229,7 @@ class _FacilityRegistrationScreenState
                                 children: [
                                   Expanded(
                                     child: OutlinedButton(
-                                      onPressed: _busy
+                                      onPressed: _anyBusy
                                           ? null
                                           : () {
                                               if (_step == 0) {
@@ -1240,7 +1253,7 @@ class _FacilityRegistrationScreenState
                                   const SizedBox(width: Space.s12),
                                   Expanded(
                                     child: FilledButton(
-                                      onPressed: _busy ? null : _continue,
+                                      onPressed: _anyBusy ? null : _continue,
                                       child: Text(
                                         _busy
                                             ? s.pick(

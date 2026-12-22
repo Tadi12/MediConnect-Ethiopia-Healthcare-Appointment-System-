@@ -69,7 +69,7 @@ Future<void> _selectSlotAndConfirm(WidgetTester tester) async {
   await tester.tap(find.text('Open booking'));
   await tester.pumpAndSettle();
 
-  final slot = find.text('09:00 - 09:30');
+  final slot = find.text('3:00 - 3:30 Morning');
   await tester.ensureVisible(slot);
   await tester.pumpAndSettle();
   await tester.tap(slot);
@@ -101,7 +101,7 @@ void main() {
     expect(find.text('Appointment booked'), findsOneWidget);
     expect(
       find.text(
-        'Your appointment request was sent to reception. Track its status in Bookings.',
+        'Your appointment was booked. Complete the deposit payment in Bookings to confirm it.',
       ),
       findsOneWidget,
     );

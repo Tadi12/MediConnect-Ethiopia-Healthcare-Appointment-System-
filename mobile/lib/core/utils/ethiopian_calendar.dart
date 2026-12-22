@@ -117,3 +117,72 @@ class EthiopianDate {
 }
 
 DateTime toEatTime(DateTime utc) => utc.toUtc().add(const Duration(hours: 3));
+
+const Map<String, List<String>> _ethiopianPeriodLabels = {
+  'en': ['Night', 'Morning', 'Afternoon', 'Evening'],
+  'am': ['ሌሊት', 'ጠዋት', 'ከሰዓት', 'ምሽት'],
+  'om': ['Halkan', 'Ganama', 'Waaree', 'Galgala'],
+  'ti': ['ለይቲ', 'ቅድሚ ቀትሪ', 'ድሕሪ ቀትሪ', 'ምሸት'],
+};
+
+int _ethiopianPeriodIndex(int eatHour) {
+  if (eatHour < 6) return 0;
+  if (eatHour < 12) return 1;
+  if (eatHour < 18) return 2;
+  return 3;
+}
+
+({int hour, int minute, int period})? _parseEatClock(String raw) {
+  final parts = raw.trim().split(':');
+  if (parts.length < 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return null;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  final etHour24 = (hour - 6 + 24) % 24;
+  return (
+    hour: etHour24 % 12 == 0 ? 12 : etHour24 % 12,
+    minute: minute,
+    period: _ethiopianPeriodIndex(hour),
+  );
+}
+
+/// Returns a UTC [DateTime] as an EAT "HH:mm" string.
+String eatClockString(DateTime utc) {
+  final eat = toEatTime(utc);
+  return '${eat.hour.toString().padLeft(2, '0')}:${eat.minute.toString().padLeft(2, '0')}';
+}
+
+/// Formats an EAT "HH:mm" clock time in the Ethiopian 12-hour clock,
+/// where the day starts at 06:00 EAT. Example: 09:00 -> "3:00 Morning".
+String formatEthiopianTime(String raw, {String languageCode = 'en'}) {
+  final parsed = _parseEatClock(raw);
+  if (parsed == null) return raw;
+  final labels = _ethiopianPeriodLabels[languageCode] ?? _ethiopianPeriodLabels['en']!;
+  final minute = parsed.minute.toString().padLeft(2, '0');
+  return '${parsed.hour}:$minute ${labels[parsed.period]}';
+}
+
+/// Formats a UTC [DateTime] in the Ethiopian 12-hour clock.
+String formatEthiopianTimeUtc(DateTime utc, {String languageCode = 'en'}) =>
+    formatEthiopianTime(eatClockString(utc), languageCode: languageCode);
+
+/// Formats an EAT "HH:mm" slot range in the Ethiopian 12-hour clock.
+String formatEthiopianTimeRange(
+  String startRaw,
+  String endRaw, {
+  String languageCode = 'en',
+}) {
+  final start = _parseEatClock(startRaw);
+  final end = _parseEatClock(endRaw);
+  if (start == null || end == null) return '$startRaw - $endRaw';
+  final startText =
+      '${start.hour}:${start.minute.toString().padLeft(2, '0')}';
+  final endText = '${end.hour}:${end.minute.toString().padLeft(2, '0')}';
+  if (start.period == end.period) {
+    final labels = _ethiopianPeriodLabels[languageCode] ?? _ethiopianPeriodLabels['en']!;
+    return '$startText - $endText ${labels[start.period]}';
+  }
+  return '${formatEthiopianTime(startRaw, languageCode: languageCode)} - '
+      '${formatEthiopianTime(endRaw, languageCode: languageCode)}';
+}

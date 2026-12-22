@@ -371,7 +371,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   Text(
                     facility.approvalPolicy == 'AUTO_CONFIRM'
                         ? (isAm ? 'ወዲያውኑ የተረጋገጠ' : 'Instant confirm')
-                        : (isAm ? 'የሰራተኛ ግምገማ' : 'Staff review'),
+                        : (isAm ? 'የመቀበያ ክፍል ግምገማ' : 'Reception review'),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   ),
                 ],
@@ -539,7 +539,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                   ),
                                   const SizedBox(height: Space.s2),
                                   Text(
-                                    '${nextAppt.appointmentDate} · ${nextAppt.startTime}',
+                                    '${nextAppt.appointmentDate} · ${formatEthiopianTime(nextAppt.startTime, languageCode: s.lang.name)}',
                                     style: t.titleSmall?.copyWith(
                                       fontFeatures: AppType.tabular,
                                     ),
@@ -1294,10 +1294,10 @@ class _FacilityCard extends StatelessWidget {
                         const SizedBox(width: Space.s4),
                         Text(
                           isAm
-                              ? (isInstantConfirm ? 'ወዲያውኑ ማረጋገጫ' : 'የዶክተር ግምገማ')
+                              ? (isInstantConfirm ? 'ወዲያውኑ ማረጋገጫ' : 'የመቀበያ ክፍል ግምገማ')
                               : (isInstantConfirm
                                     ? 'Instant confirm'
-                                    : 'Doctor review'),
+                                    : 'Reception review'),
                           style: t.labelSmall?.copyWith(color: c.brand),
                         ),
                       ],
@@ -1533,7 +1533,7 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                   Text(
                     facility.approvalPolicy == 'AUTO_CONFIRM'
                         ? (isAm ? 'ወዲያውኑ የተረጋገጠ' : 'Instant confirm')
-                        : (isAm ? 'የዶክተር ግምገማ' : 'Doctor review'),
+                        : (isAm ? 'የመቀበያ ክፍል ግምገማ' : 'Reception review'),
                     style: t.bodySmall?.copyWith(color: c.text2),
                   ),
                 ],

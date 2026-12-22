@@ -32,6 +32,8 @@ class SlotBookingScreen extends StatefulWidget {
     this.isSubmitting = false,
     this.errorMessage,
     this.isReschedule = false,
+    this.rescheduleAlreadyPaid = false,
+    this.rescheduleIsInstant = false,
   });
 
   final FacilitySummary facility;
@@ -56,6 +58,8 @@ class SlotBookingScreen extends StatefulWidget {
   final bool isSubmitting;
   final String? errorMessage;
   final bool isReschedule;
+  final bool rescheduleAlreadyPaid;
+  final bool rescheduleIsInstant;
 
   @override
   State<SlotBookingScreen> createState() => _SlotBookingScreenState();
@@ -383,15 +387,43 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
 
     if (_success) {
       final title = widget.isReschedule
-          ? s.t('Appointment rescheduled')
+          ? (widget.rescheduleIsInstant
+              ? s.t('Appointment rescheduled')
+              : s.pick(
+                  en: 'Reschedule request sent',
+                  am: 'የቀጠሮ ቀይር ጥያቄ ተልኳል',
+                  om: 'Gaaffiin yeroo jijjiiruu ergameera',
+                  ti: 'ሕቶ ምቕያር ቆጸራ ተላኢኹ አሎ',
+                ))
           : s.t('Appointment booked');
       final message = widget.isReschedule
-          ? s.pick(
-              en: 'Your new time is saved. You can find it in your appointments.',
-              am: 'አዲሱ የቀጠሮ ሰዓትዎ ተመዝግቧል። ከቀጠሮዎች ገጽ ማየት ይችላሉ።',
-              om: 'Yeroon haaraan keessan olkaa\'ameera. Beellamoota keessan keessatti arguu dandeessu.',
-              ti: 'ሓድሽ ሰዓት ቆጸራኹም ተዓቂቡ ኣሎ። ኣብ ቆጸራታትኩም ክትረኽብዎ ትኽእሉ።',
-            )
+          ? (widget.rescheduleIsInstant
+              ? (widget.rescheduleAlreadyPaid
+                  ? s.pick(
+                      en: 'Your new time is confirmed. You do not need to pay again.',
+                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። እንደገና መክፈል አያስፈልግም።',
+                      om: 'Yeroon haaraan keessan mirkanaa\'eera. Irra deebi\'anii kaffaluu hin barbaachisu.',
+                      ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። እንደገና ክትከፍሉ ኣይግባእን።',
+                    )
+                  : s.pick(
+                      en: 'Your new time is confirmed. You can find it in your appointments.',
+                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። ከቀጠሮዎችዎ ውስጥ ማየት ይችላሉ።',
+                      om: 'Yeroon haaraan keessan mirkanaa\'eera. Beellamoota keessan keessatti arguu dandeessu.',
+                      ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። ኣብ ቆጸራታትኩም ክትረኽብዎ ትኽእሉ።',
+                    ))
+              : (widget.rescheduleAlreadyPaid
+              ? s.pick(
+                  en: 'Reception will approve or reject your new time. You do not need to pay again.',
+                  am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። እንደገና መክፈል አያስፈልግም።',
+                  om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Irra deebi\'anii kaffaluu hin barbaachisu.',
+                  ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። እንደገና ክትከፍሉ ኣይግባእን።',
+                )
+              : s.pick(
+                  en: 'Reception will approve or reject your new time. You can track it in Bookings.',
+                  am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ከቀጠሮዎች ገጽ ይከታተሉ።',
+                  om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Beellamoota keessatti hordofuu dandeessu.',
+                  ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ኣብ ቆጸራታት ተኸታተሉ።',
+                )))
           : widget.facility.approvalPolicy == 'AUTO_CONFIRM'
           ? s.pick(
               en: 'Your appointment was booked. Complete the deposit payment in Bookings to confirm it.',
@@ -566,7 +598,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           },
                         ),
                         const SizedBox(height: Space.s20),
-                        Text(s.t('Available times (EAT)'), style: t.titleSmall),
+                        Text(s.t('Available times (Ethiopian time)'), style: t.titleSmall),
                         const SizedBox(height: Space.s12),
                         AnimatedSwitcher(
                           duration: AppMotion.medium,
@@ -660,7 +692,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                       button: true,
                                       enabled: slot.isAvailable,
                                       label:
-                                          '${slot.startTimeEat} to ${slot.endTimeEat}',
+                                          formatEthiopianTimeRange(slot.startTimeEat, slot.endTimeEat, languageCode: s.lang.name),
                                       child: InkWell(
                                         borderRadius: Radii.md,
                                         onTap: slot.isAvailable
@@ -690,7 +722,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                             ),
                                           ),
                                           child: Text(
-                                            '${slot.startTimeEat} - ${slot.endTimeEat}',
+                                            formatEthiopianTimeRange(slot.startTimeEat, slot.endTimeEat, languageCode: s.lang.name),
                                             style: t.bodyMedium?.copyWith(
                                               color: slot.isAvailable
                                                   ? c.text1
@@ -722,7 +754,35 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                               const SizedBox(width: Space.s8),
                               Expanded(
                                 child: Text(
-                                  widget.facility.approvalPolicy ==
+                                  widget.isReschedule
+                                      ? (widget.rescheduleIsInstant
+                                          ? (widget.rescheduleAlreadyPaid
+                                              ? s.pick(
+                                                  en: 'Your new time is confirmed instantly. Your payment and QR ticket are kept, so you do not need to pay again.',
+                                                  am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
+                                                  om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
+                                                  ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
+                                                )
+                                              : s.pick(
+                                                  en: 'Your new time is confirmed instantly. Any required deposit stays on the same appointment.',
+                                                  am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
+                                                  om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
+                                                  ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
+                                                ))
+                                          : (widget.rescheduleAlreadyPaid
+                                          ? s.pick(
+                                              en: 'Reception will approve or reject your new time. Your payment and QR ticket are kept, so you do not need to pay again.',
+                                              am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
+                                              om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
+                                              ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
+                                            )
+                                          : s.pick(
+                                              en: 'Reception will approve or reject your new time. Any required deposit stays on the same appointment.',
+                                              am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
+                                              om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
+                                              ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
+                                            )))
+                                      : widget.facility.approvalPolicy ==
                                           'MANUAL'
                                       ? s.pick(
                                           en: 'Your request will be sent to reception for review. Your QR ticket unlocks once approved.',
@@ -899,8 +959,8 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                 const SizedBox(height: Space.s8),
                                 Text(
                                   settings.calendar == CalendarPreference.ec
-                                      ? '${EthiopianDate.fromGregorian(_selectedDate).format()} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}'
-                                      : '${_ymd(_selectedDate)} · ${_selected!.startTimeEat} - ${_selected!.endTimeEat}',
+                                      ? '${EthiopianDate.fromGregorian(_selectedDate).format()} · ${formatEthiopianTimeRange(_selected!.startTimeEat, _selected!.endTimeEat, languageCode: s.lang.name)}'
+                                      : '${_ymd(_selectedDate)} · ${formatEthiopianTimeRange(_selected!.startTimeEat, _selected!.endTimeEat, languageCode: s.lang.name)}',
                                   style: t.bodyMedium?.copyWith(
                                     fontFeatures: AppType.tabular,
                                   ),

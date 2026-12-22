@@ -27,7 +27,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _codeSent = false;
-  bool _busy = false;
+  String? _busyAction;
+  bool get _busy => _busyAction != null;
   bool _obscurePassword = true;
   String? _feedback;
   bool _feedbackSuccess = false;
@@ -51,7 +52,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'send';
       _feedback = null;
     });
     try {
@@ -70,7 +71,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -92,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'reset';
       _feedback = null;
     });
     try {
@@ -116,7 +117,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -350,7 +351,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                   const SizedBox(height: Space.s16),
                                   FilledButton(
                                     onPressed: _busy ? null : _resetPassword,
-                                    child: _busy
+                                    child: _busyAction == 'reset'
                                         ? SizedBox(
                                             width: 20,
                                             height: 20,

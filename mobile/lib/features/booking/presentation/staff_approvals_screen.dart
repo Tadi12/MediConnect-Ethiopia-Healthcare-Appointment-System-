@@ -38,7 +38,7 @@ class StaffApprovalsScreen extends StatefulWidget {
 class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
   List<AppointmentItem> _items = [];
   bool _loading = true;
-  bool _updating = false;
+  final Set<String> _updatingIds = <String>{};
   String? _feedback;
   bool _feedbackSuccess = false;
   _RequestFilter _filter = _RequestFilter.pending;
@@ -54,11 +54,18 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     }
   }
 
-  Future<void> _load({bool clearFeedback = true}) async {
-    setState(() {
-      _loading = true;
-      if (clearFeedback) _feedback = null;
-    });
+  Future<void> _load({
+    bool clearFeedback = true,
+    bool showLoading = true,
+  }) async {
+    if (showLoading) {
+      setState(() {
+        _loading = true;
+        if (clearFeedback) _feedback = null;
+      });
+    } else if (clearFeedback) {
+      setState(() => _feedback = null);
+    }
     try {
       final list = widget.receptionApi != null
           ? await widget.receptionApi!.listReceptionAppointments(
@@ -69,13 +76,13 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
       setState(() {
         _items = list;
         _loading = false;
-        _updating = false;
+        _updatingIds.clear();
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _updating = false;
+        _updatingIds.clear();
         _feedback = 'Could not load appointment requests. Try again.';
         _feedbackSuccess = false;
       });
@@ -116,7 +123,8 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     String status, {
     String? rejectionReason,
   }) async {
-    setState(() => _updating = true);
+    final appointmentId = appointment.appointmentId;
+    setState(() => _updatingIds.add(appointmentId));
     try {
       if (status == 'Confirmed') {
         if (widget.receptionApi != null) {
@@ -163,11 +171,11 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
             : 'Appointment updated to $status.';
         _feedbackSuccess = true;
       });
-      await _load(clearFeedback: false);
+      await _load(clearFeedback: false, showLoading: false);
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _updating = false;
+        _updatingIds.remove(appointmentId);
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
@@ -199,7 +207,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
               Text('Reject this request?', style: text.titleLarge),
               const SizedBox(height: Space.s4),
               Text(
-                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime)}',
+                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime, appStringsOf(sheetContext).lang.name)}',
                 style: text.bodySmall?.copyWith(color: colors.text2),
               ),
               const SizedBox(height: Space.s16),
@@ -271,7 +279,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
               Text('Cancel this appointment?', style: text.titleLarge),
               const SizedBox(height: Space.s4),
               Text(
-                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime)}',
+                '${appointment.patientName ?? appointment.referenceCode} · ${_dateLabel(appointment.appointmentDate)} ${_timeLabel(appointment.startTime, appStringsOf(sheetContext).lang.name)}',
                 style: text.bodySmall?.copyWith(color: colors.text2),
               ),
               const SizedBox(height: Space.s16),
@@ -314,7 +322,8 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     );
     controller.dispose();
     if (reason == null || reason.length < 3 || !mounted) return;
-    setState(() => _updating = true);
+    final appointmentId = appointment.appointmentId;
+    setState(() => _updatingIds.add(appointmentId));
     try {
       if (widget.receptionApi != null) {
         await widget.receptionApi!.cancelReceptionAppointment(
@@ -328,11 +337,11 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
         _feedback = 'Appointment cancelled. The patient was notified.';
         _feedbackSuccess = true;
       });
-      await _load(clearFeedback: false);
+      await _load(clearFeedback: false, showLoading: false);
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _updating = false;
+        _updatingIds.remove(appointmentId);
         _feedback = errorMessageOf(error);
         _feedbackSuccess = false;
       });
@@ -351,13 +360,8 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  String _timeLabel(String raw) {
-    final pieces = raw.split(':');
-    if (pieces.length < 2) return raw;
-    final hour = int.tryParse(pieces[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${pieces[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-  }
+  String _timeLabel(String raw, [String languageCode = 'en']) =>
+      formatEthiopianTime(raw, languageCode: languageCode);
 
   @override
   Widget build(BuildContext context) {
@@ -524,7 +528,7 @@ class _StaffApprovalsScreenState extends State<StaffApprovalsScreen> {
                 padding: const EdgeInsets.only(bottom: Space.s12),
                 child: _AppointmentRequestCard(
                   appointment: appointment,
-                  updating: _updating,
+                  updating: _updatingIds.contains(appointment.appointmentId),
                   onApprove: () => _updateStatus(appointment, 'Confirmed'),
                   onReject: () => _openRejectSheet(appointment),
                   onCancel: () => _openCancelSheet(appointment),
@@ -684,7 +688,13 @@ class _AppointmentRequestCard extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: updating ? null : onApprove,
-                    icon: const Icon(Icons.check_rounded),
+                    icon: updating
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_rounded),
                     label: const Text('Approve'),
                   ),
                 ),
@@ -727,11 +737,5 @@ abstract final class _RequestCardFormat {
     return '${parsed.day}/${parsed.month}/${parsed.year}';
   }
 
-  static String time(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} ${hour >= 12 ? 'PM' : 'AM'}';
-  }
+  static String time(String raw) => formatEthiopianTime(raw);
 }

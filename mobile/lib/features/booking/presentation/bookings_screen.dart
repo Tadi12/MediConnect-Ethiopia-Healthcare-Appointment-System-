@@ -201,7 +201,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     const SizedBox(height: Space.s8),
                     _DetailRow(
                       label: appStringsOf(ctx).t('Time Slot'),
-                      value: '${appt.startTime} - ${appt.endTime}',
+                      value: formatEthiopianTimeRange(appt.startTime, appt.endTime, languageCode: appStringsOf(ctx).lang.name),
                     ),
                     const SizedBox(height: Space.s8),
                     _DetailRow(label: appStringsOf(ctx).t('Visit Type'), value: appt.visitType),
@@ -794,7 +794,7 @@ class _AppointmentCard extends StatelessWidget {
                           const SizedBox(width: Space.s4),
                           Expanded(
                             child: Text(
-                              '${appt.appointmentDate} · ${appt.startTime}',
+                              '${appt.appointmentDate} · ${formatEthiopianTime(appt.startTime, languageCode: s.lang.name)}',
                               style: t.labelMedium?.copyWith(
                                 fontFeatures: AppType.tabular,
                               ),
@@ -1148,16 +1148,14 @@ class _WaitlistEntryCard extends StatelessWidget {
   final void Function(WaitlistEntryItem entry)? onLeave;
 
   String _formatEatSlot(DateTime startUtc, DateTime? endUtc) {
-    final s = toEatTime(startUtc);
+    final startEat = toEatTime(startUtc);
     final date =
-        '${s.year}-${s.month.toString().padLeft(2, '0')}-${s.day.toString().padLeft(2, '0')}';
-    final start =
-        '${s.hour.toString().padLeft(2, '0')}:${s.minute.toString().padLeft(2, '0')}';
-    if (endUtc == null) return '$date · $start';
-    final e = toEatTime(endUtc);
-    final end =
-        '${e.hour.toString().padLeft(2, '0')}:${e.minute.toString().padLeft(2, '0')}';
-    return '$date · $start - $end';
+        '${startEat.year}-${startEat.month.toString().padLeft(2, '0')}-${startEat.day.toString().padLeft(2, '0')}';
+    final start = eatClockString(startUtc);
+    if (endUtc == null) {
+      return '$date · ${formatEthiopianTime(start, languageCode: s.lang.name)}';
+    }
+    return '$date · ${formatEthiopianTimeRange(start, eatClockString(endUtc), languageCode: s.lang.name)}';
   }
 
   String _formatRemaining(DateTime expiresAt) {

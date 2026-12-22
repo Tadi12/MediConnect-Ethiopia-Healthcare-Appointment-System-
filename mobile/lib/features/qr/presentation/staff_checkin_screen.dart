@@ -32,7 +32,9 @@ class StaffCheckInScreen extends StatefulWidget {
 
 class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   final _referenceController = TextEditingController();
-  bool _busy = false;
+  bool _verifyingReference = false;
+  bool _confirmingCheckIn = false;
+  bool get _busy => _verifyingReference || _confirmingCheckIn;
   bool _loadingQueue = false;
   List<Map<String, dynamic>> _queue = const [];
   Map<String, dynamic>? _verifiedAppointment;
@@ -132,8 +134,9 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
       });
       return;
     }
+    if (_busy) return;
     setState(() {
-      _busy = true;
+      _verifyingReference = true;
       _feedback = null;
     });
     try {
@@ -175,7 +178,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         _feedbackSuccess = false;
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _verifyingReference = false);
     }
   }
 
@@ -215,7 +218,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     String method,
   ) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() => _confirmingCheckIn = true);
     await _showCheckInResult(
       CheckInResultType.valid,
       appointment: appointment,
@@ -223,7 +226,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     );
     if (mounted) {
       setState(() {
-        _busy = false;
+        _confirmingCheckIn = false;
         _verifiedAppointment = null;
         _referenceController.clear();
       });
@@ -249,14 +252,8 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     );
   }
 
-  String _timeLabel(String raw) {
-    final pieces = raw.split(':');
-    if (pieces.length < 2) return raw;
-    final hour = int.tryParse(pieces.first);
-    if (hour == null) return raw;
-    final suffix = hour >= 12 ? 'PM' : 'AM';
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${pieces[1]} $suffix';
-  }
+  String _timeLabel(String raw, [String languageCode = 'en']) =>
+      formatEthiopianTime(raw, languageCode: languageCode);
 
   @override
   Widget build(BuildContext context) {
@@ -345,8 +342,17 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                   const SizedBox(height: Space.s8),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _verifyReference,
-                    icon: const Icon(Icons.search_outlined),
-                    label: const Text('Verify Reference ID'),
+                    icon: _verifyingReference
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search_outlined),
+                    label: Text(
+                      _verifyingReference
+                          ? 'Verifying…'
+                          : 'Verify Reference ID',
+                    ),
                   ),
                 ],
               ),
@@ -426,7 +432,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                     ),
                     const SizedBox(height: Space.s4),
                     Text(
-                      '${verified['appointmentDate'] ?? _todayYmd()} · ${_timeLabel((verified['startTime'] as String?) ?? '')}',
+                      '${verified['appointmentDate'] ?? _todayYmd()} · ${_timeLabel((verified['startTime'] as String?) ?? '', s.lang.name)}',
                       style: text.bodyMedium?.copyWith(
                         color: colors.text2,
                         fontFeatures: AppType.tabular,
@@ -438,7 +444,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                           ? null
                           : () =>
                                 _confirmCheckIn(verified, _verificationMethod),
-                      icon: _busy
+                      icon: _confirmingCheckIn
                           ? const SizedBox.square(
                               dimension: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
@@ -542,7 +548,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
                 ),
                 const SizedBox(height: Space.s4),
                 Text(
-                  '${_timeLabel((item['startTime'] as String?) ?? '')} · ${(item['doctorName'] as String?) ?? 'Doctor'}',
+                  '${_timeLabel((item['startTime'] as String?) ?? '', appStringsOf(context).lang.name)} · ${(item['doctorName'] as String?) ?? 'Doctor'}',
                   style: text.bodySmall?.copyWith(
                     color: colors.text2,
                     fontFeatures: AppType.tabular,

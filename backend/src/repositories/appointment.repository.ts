@@ -236,8 +236,8 @@ export interface AppointmentRepository {
   rescheduleAtomically(input: {
     appointmentId: string;
     newSlotId: string;
-    newReferenceQrHash: string | null;
     actorUserId: string;
+    nextStatus?: AppointmentStatus;
   }): Promise<AppointmentRecord>;
   expirePendingBefore(cutoffDate: Date): Promise<number>;
   createReview(input: {
@@ -803,8 +803,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
   async rescheduleAtomically(input: {
     appointmentId: string;
     newSlotId: string;
-    newReferenceQrHash: string | null;
     actorUserId: string;
+    nextStatus?: AppointmentStatus;
   }): Promise<AppointmentRecord> {
     const client = await this.pool.connect();
     try {
@@ -817,6 +817,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         throw new Error('APPOINTMENT_NOT_FOUND');
       }
       const oldAppt = this.mapAppointment(existingRes.rows[0]);
+      const nextStatus = input.nextStatus ?? oldAppt.status;
 
       const newSlotRes = await client.query(
         `SELECT * FROM appointment_slots WHERE slot_id = $1 FOR UPDATE`,
@@ -848,10 +849,49 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         .toISOString()
         .slice(11, 16);
 
+      // Paid appointments keep their payment and status. A confirmed appointment
+      // gets a fresh QR record for the new slot; unpaid appointments stay
+      // without a QR token until payment confirms them.
+      let qrTokenHash: string | null = null;
+      let signedPayload: SignedQrPayload | null = null;
+      if (nextStatus === 'Confirmed') {
+        await client.query(
+          `UPDATE qr_verification_records SET status = 'REVOKED'
+           WHERE appointment_id = $1 AND status = 'ACTIVE'`,
+          [input.appointmentId]
+        );
+        // Include the reschedule count so re-using a slot produces a new
+        // token hash instead of colliding with a revoked QR record.
+        const exp =
+          Math.floor(newSlotEnd.getTime() / 1000) +
+          24 * 3600 +
+          (oldAppt.rescheduleRequestCount ?? 0);
+        const payload = {
+          appointmentId: oldAppt.appointmentId,
+          referenceCode: oldAppt.referenceCode,
+          patientId: oldAppt.patientId,
+          facilityId: oldAppt.facilityId,
+          exp,
+        };
+        const signed = signQrPayload(payload);
+        qrTokenHash = signed.tokenHash;
+        signedPayload = { ...payload, hmac: signed.hmac };
+        await client.query(
+          `INSERT INTO qr_verification_records (appointment_id, token_hash, signature_hmac, expires_at)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            input.appointmentId,
+            signed.tokenHash,
+            signed.hmac,
+            new Date(exp * 1000),
+          ]
+        );
+      }
+
       const updatedRes = await client.query(
         `UPDATE appointments
          SET slot_id = $2, appointment_date = $3, start_time = $4, end_time = $5,
-             qr_token_hash = $6, updated_at = NOW(),
+             status = $6::appointment_status, qr_token_hash = $7, updated_at = NOW(),
              reminder_24h_sent_at = NULL, reminder_2h_sent_at = NULL
          WHERE appointment_id = $1
          RETURNING *`,
@@ -861,12 +901,25 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           eatDate,
           startTimeEat,
           endTimeEat,
-          input.newReferenceQrHash,
+          nextStatus,
+          qrTokenHash,
         ]
       );
 
+      if (nextStatus !== oldAppt.status) {
+        await client.query(
+          `INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, reason)
+           VALUES ($1, $2::appointment_status, $3::appointment_status, $4, 'Reschedule approved')`,
+          [input.appointmentId, oldAppt.status, nextStatus, input.actorUserId]
+        );
+      }
+
       await client.query('COMMIT');
-      return this.mapAppointment(updatedRes.rows[0]);
+      const updated = this.mapAppointment(updatedRes.rows[0]);
+      if (signedPayload) {
+        updated.qrPayload = signedPayload;
+      }
+      return updated;
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -1549,7 +1602,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
          cir.checked_in_at,
          ROUND(EXTRACT(EPOCH FROM (a.end_time - a.start_time)) / 60.0)::int AS slot_minutes,
          (
-           SELECT ROUND(AVG(ds.slot_duration_minutes))::int
+           SELECT ROUND(AVG(ds.slot_duration_min))::int
            FROM doctor_schedules ds
            WHERE ds.doctor_id = a.doctor_id AND ds.is_active = TRUE
          ) AS schedule_avg_minutes,

@@ -225,7 +225,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
               _detail(
                 ctx,
                 'Date & time',
-                '${item.appointmentDate} · ${_formatTime(item.startTime)}–${_formatTime(item.endTime)}',
+                '${item.appointmentDate} · ${formatEthiopianTimeRange(item.startTime, item.endTime, languageCode: appStringsOf(ctx).lang.name)}',
               ),
               _detail(ctx, 'Status', _statusLabel(item.status)),
               if (item.reasonForVisit?.isNotEmpty == true) ...[
@@ -365,14 +365,6 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
     );
   }
 
-  String _formatTime(String raw) {
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    final hour = int.tryParse(parts[0]);
-    if (hour == null) return raw;
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]}${hour >= 12 ? ' PM' : ' AM'}';
-  }
-
   String _statusLabel(String status) => switch (status) {
     'Pending' => 'Pending Reception Review',
     _ => status,
@@ -405,8 +397,15 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                   setState(() => _statusFilter = filter);
                   _load();
                 },
+                selectedColor: c.brand,
+                backgroundColor: c.surface1,
+                showCheckmark: false,
+                shape: const StadiumBorder(),
                 side: BorderSide(
                   color: _statusFilter == filter ? c.brand : c.borderSubtle,
+                ),
+                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: _statusFilter == filter ? c.onBrand : c.text1,
                 ),
               ),
             ),
@@ -457,7 +456,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
             ),
             const SizedBox(height: Space.s4),
             Text(
-              '${item.appointmentDate} · ${_formatTime(item.startTime)}–${_formatTime(item.endTime)} · ${item.visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'}',
+              '${item.appointmentDate} · ${formatEthiopianTimeRange(item.startTime, item.endTime, languageCode: appStringsOf(context).lang.name)} · ${item.visitType == 'FOLLOW_UP' ? 'Follow-up' : 'Initial visit'}',
               style: t.bodySmall?.copyWith(
                 color: c.text2,
                 fontFeatures: AppType.tabular,
@@ -549,7 +548,7 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
                         children: [
                           Text(item.appointmentDate, style: t.bodySmall),
                           Text(
-                            '${_formatTime(item.startTime)}–${_formatTime(item.endTime)}',
+                            formatEthiopianTimeRange(item.startTime, item.endTime, languageCode: appStringsOf(context).lang.name),
                             style: t.bodySmall?.copyWith(
                               color: c.text2,
                               fontFeatures: AppType.tabular,
