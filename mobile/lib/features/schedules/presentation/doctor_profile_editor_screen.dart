@@ -161,15 +161,12 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
 
   Future<void> _saveProfile() async {
     final years = int.tryParse(_yearsController.text.trim());
-    final fee = double.tryParse(_feeController.text.trim());
     if (_nameController.text.trim().length < 2 ||
         years == null ||
         years < 0 ||
-        years > 80 ||
-        fee == null ||
-        fee < 0) {
+        years > 80) {
       setState(() {
-        _feedback = 'Check the name, experience, and consultation fee fields.';
+        _feedback = 'Check the name and experience fields.';
         _feedbackSuccess = false;
       });
       return;
@@ -185,7 +182,6 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
         qualification: _qualificationController.text.trim(),
         yearsExperience: years,
         spokenLanguages: _languagesController.text.trim(),
-        consultationFeeEtb: fee,
         bio: _bioController.text.trim(),
         profilePictureUrl: _avatarController.text.trim().isEmpty
             ? null
@@ -542,17 +538,6 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
                       enabled: !_saving,
                       decoration: InputDecoration(
                         labelText: s.t('Spoken languages'),
-                      ),
-                    ),
-                    const SizedBox(height: Space.s12),
-                    TextField(
-                      controller: _feeController,
-                      enabled: !_saving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: s.t('Consultation fee (ETB)'),
                       ),
                     ),
                     const SizedBox(height: Space.s12),
