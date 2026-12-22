@@ -142,7 +142,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     const SizedBox(height: Space.s12),
                     Text(
                       appt.status == 'Pending'
-                          ? 'Your appointment request has been sent to ${appt.facilityName ?? 'the facility'} reception for review. Your QR ticket unlocks once approved.'
+                          ? (appt.approvalPolicy == 'AUTO_CONFIRM'
+                              ? 'Your appointment is booked. Complete the deposit payment to confirm it.'
+                              : 'Your appointment request has been sent to ${appt.facilityName ?? 'the facility'} reception for review. Your QR ticket unlocks once approved.')
                           : appt.status == 'Approved'
                           ? 'Your appointment is approved. Pay any required deposit, then show your QR ticket at reception.'
                           : appt.status == 'Confirmed'
@@ -282,20 +284,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       subtitle:
                           'Sent to ${appt.doctorName ?? 'assigned doctor'}',
                     ),
-                    const SizedBox(height: Space.s12),
-                    _TimelineStep(
-                      icon: isConfirmed
-                          ? Icons.check_rounded
-                          : Icons.schedule_rounded,
-                      bg: isConfirmed ? c.successContainer : c.warningContainer,
-                      fg: isConfirmed
-                          ? c.onSuccessContainer
-                          : c.onWarningContainer,
-                      title: 'Reception Review',
-                      subtitle: isConfirmed
-                          ? 'Approved by reception'
-                          : 'Waiting for reception to approve',
-                    ),
+                    if (appt.approvalPolicy != 'AUTO_CONFIRM') ...[
+                      const SizedBox(height: Space.s12),
+                      _TimelineStep(
+                        icon: isConfirmed
+                            ? Icons.check_rounded
+                            : Icons.schedule_rounded,
+                        bg: isConfirmed ? c.successContainer : c.warningContainer,
+                        fg: isConfirmed
+                            ? c.onSuccessContainer
+                            : c.onWarningContainer,
+                        title: 'Reception Review',
+                        subtitle: isConfirmed
+                            ? 'Approved by reception'
+                            : 'Waiting for reception to approve',
+                      ),
+                    ],
                     const SizedBox(height: Space.s12),
                     _TimelineStep(
                       icon: Icons.qr_code_2_rounded,
@@ -745,7 +749,9 @@ class _AppointmentCard extends StatelessWidget {
                               : appt.status == 'Confirmed'
                               ? 'Ready for check-in'
                               : appt.status == 'Pending'
-                              ? 'Awaiting reception review'
+                              ? (appt.approvalPolicy == 'AUTO_CONFIRM'
+                                  ? 'Pending confirmation'
+                                  : 'Awaiting reception review')
                               : 'Request reviewed'),
                       style: t.bodyMedium?.copyWith(color: c.text2),
                     ),

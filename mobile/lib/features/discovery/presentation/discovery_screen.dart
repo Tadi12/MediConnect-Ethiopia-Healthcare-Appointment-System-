@@ -347,20 +347,21 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 spacing: Space.s12,
                 runSpacing: Space.s4,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_outline, size: 16),
-                      const SizedBox(width: Space.s4),
-                      Text(
-                        facility.averageRating.toStringAsFixed(1),
-                        style: t.labelMedium?.copyWith(
-                          color: c.text2,
-                          fontFeatures: AppType.tabular,
+                  if (facility.approvalPolicy != 'AUTO_CONFIRM')
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.star_outline, size: 16),
+                        const SizedBox(width: Space.s4),
+                        Text(
+                          facility.averageRating.toStringAsFixed(1),
+                          style: t.labelMedium?.copyWith(
+                            color: c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   if (facility.distanceKm != null)
                     Text(
                       isAm
@@ -1333,16 +1334,18 @@ class _FacilityCard extends StatelessWidget {
                       Expanded(
                         child: Text(facility.name, style: t.titleMedium),
                       ),
-                      const SizedBox(width: Space.s8),
-                      Icon(Icons.star_outline, size: 16, color: c.text2),
-                      const SizedBox(width: Space.s4),
-                      Text(
-                        facility.averageRating.toStringAsFixed(1),
-                        style: t.labelMedium?.copyWith(
-                          color: c.text2,
-                          fontFeatures: AppType.tabular,
+                      if (!isInstantConfirm) ...[
+                        const SizedBox(width: Space.s8),
+                        Icon(Icons.star_outline, size: 16, color: c.text2),
+                        const SizedBox(width: Space.s4),
+                        Text(
+                          facility.averageRating.toStringAsFixed(1),
+                          style: t.labelMedium?.copyWith(
+                            color: c.text2,
+                            fontFeatures: AppType.tabular,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: Space.s2),
@@ -1513,19 +1516,20 @@ class _SelectedFacilityDoctors extends StatelessWidget {
                 runSpacing: Space.s4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_outline, size: 16),
-                      const SizedBox(width: Space.s4),
-                      Text(
-                        facility.averageRating.toStringAsFixed(1),
-                        style: t.labelMedium?.copyWith(
-                          fontFeatures: AppType.tabular,
+                  if (facility.approvalPolicy != 'AUTO_CONFIRM')
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.star_outline, size: 16),
+                        const SizedBox(width: Space.s4),
+                        Text(
+                          facility.averageRating.toStringAsFixed(1),
+                          style: t.labelMedium?.copyWith(
+                            fontFeatures: AppType.tabular,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   Text(
                     facility.facilityType,
                     style: t.bodySmall?.copyWith(color: c.text2),
