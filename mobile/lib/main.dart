@@ -13,6 +13,7 @@ import 'core/services/error_tracking_service.dart';
 import 'core/services/location_service.dart';
 import 'core/services/payment_deep_link_service.dart';
 import 'core/services/push_notification_service.dart';
+import 'core/services/status_bar_notifier.dart';
 import 'core/services/voice_input_service.dart';
 import 'core/services/voice_output_service.dart';
 import 'core/storage/app_settings_storage.dart';
@@ -138,6 +139,7 @@ class MediConnectApp extends StatelessWidget {
             create: (_) => AuthBloc(
               api: authGateway ?? AuthApiClient(),
               tokenStorage: tokenStorage ?? SecureTokenStorage(),
+              tokenRefreshInterval: const Duration(minutes: 10),
             ),
           ),
         ],
@@ -229,7 +231,10 @@ class _AuthGateState extends State<_AuthGate> {
     _ownsPushService = widget.pushService == null;
     _pushService =
         widget.pushService ??
-        PushNotificationService(registrar: NotificationApiClient());
+        PushNotificationService(
+          registrar: NotificationApiClient(),
+          statusBarNotifier: LocalStatusBarNotifier(),
+        );
     _pushService.onForegroundMessage = (message) {
       if (!mounted) return;
       final title = message.title ?? '';

@@ -275,6 +275,7 @@ class _ApplicantApplicationDetailsScreenState
             onBack: () => Navigator.of(context).pop(_changed),
             backTooltip: s.t('Back'),
           ),
+          onRefresh: _load,
           body: _loading
               ? const DetailSectionsSkeleton(sectionCount: 3)
               : _error != null || app == null

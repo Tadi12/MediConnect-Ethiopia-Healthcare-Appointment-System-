@@ -397,16 +397,6 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           onBack: widget.onBack,
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
-          actions: [
-            StitchIconButton(
-              icon: Icons.refresh_rounded,
-              tooltip: appStringsOf(context).t('Refresh'),
-              onPressed: _loadSlots,
-              onTeal: true,
-              visualSize: 40,
-              iconSize: 20,
-            ),
-          ],
         ),
         body: Padding(
           padding: const EdgeInsets.fromLTRB(

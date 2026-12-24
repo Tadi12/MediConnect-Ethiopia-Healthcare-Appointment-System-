@@ -549,9 +549,12 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1240),
-            child: ListView(
-              padding: EdgeInsets.all(edge),
-              children: [
+            child: RefreshIndicator(
+              onRefresh: () => _load(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(edge),
+                children: [
                 Row(
                   children: [
                     Expanded(
@@ -706,6 +709,7 @@ class _FacilitySettingsScreenState extends State<FacilitySettingsScreen> {
                     ),
                   ),
               ],
+              ),
             ),
           ),
         );

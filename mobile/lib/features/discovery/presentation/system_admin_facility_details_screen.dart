@@ -397,6 +397,7 @@ class _SystemAdminFacilityDetailsScreenState
             onBack: () => Navigator.maybePop(context),
             backTooltip: appStringsOf(context).t('Back to facilities'),
           ),
+          onRefresh: _load,
           body: _loading && overview == null
               ? const Padding(
                   padding: EdgeInsets.all(Space.s20),

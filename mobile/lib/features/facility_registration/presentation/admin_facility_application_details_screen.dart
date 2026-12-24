@@ -797,6 +797,7 @@ class _AdminFacilityApplicationDetailsScreenState
             ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
+          onRefresh: _load,
           body: _loading
               ? const DetailSectionsSkeleton(sectionCount: 3)
               : _error != null || app == null

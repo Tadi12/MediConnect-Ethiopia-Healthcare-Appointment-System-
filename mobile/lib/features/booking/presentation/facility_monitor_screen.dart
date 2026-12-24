@@ -644,17 +644,8 @@ class _FacilityMonitorScreenState extends State<FacilityMonitorScreen> {
             ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
-            actions: [
-              StitchIconButton(
-                tooltip: s.t('Refresh'),
-                onPressed: _loading ? null : _load,
-                icon: Icons.refresh_rounded,
-                onTeal: true,
-                visualSize: 40,
-                iconSize: 20,
-              ),
-            ],
           ),
+          onRefresh: _load,
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),

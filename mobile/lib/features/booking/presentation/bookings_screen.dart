@@ -28,6 +28,8 @@ class BookingsScreen extends StatefulWidget {
     this.onLoadQueueStatus,
     this.onOpenNotifications,
     this.onPayDeposit,
+    this.onRebook,
+    this.historyOnly = false,
     this.hasUnreadNotifications = false,
   });
 
@@ -46,6 +48,8 @@ class BookingsScreen extends StatefulWidget {
   onLoadQueueStatus;
   final VoidCallback? onOpenNotifications;
   final void Function(AppointmentItem appointment)? onPayDeposit;
+  final void Function(AppointmentItem appointment)? onRebook;
+  final bool historyOnly;
   final bool hasUnreadNotifications;
 
   @override
@@ -66,6 +70,42 @@ class _BookingsScreenState extends State<BookingsScreen> {
     'Expired',
     'Missed',
   ];
+  static const _historyFilters = [
+    'All',
+    'Completed',
+    'Cancelled',
+    'Rejected',
+    'Expired',
+    'Missed',
+  ];
+  static const _historyStatuses = {
+    'Completed',
+    'Cancelled',
+    'Rejected',
+    'Expired',
+    'Missed',
+  };
+
+  List<String> get _activeFilters =>
+      widget.historyOnly ? _historyFilters : _filters;
+
+  List<AppointmentItem> _filteredAppointments(BookingLoaded state) {
+    List<AppointmentItem> base;
+    if (widget.historyOnly) {
+      base = state.appointments
+          .where((a) => _historyStatuses.contains(a.status))
+          .toList()
+        ..sort((a, b) {
+          final da = '${a.appointmentDate} ${a.startTime}';
+          final db = '${b.appointmentDate} ${b.startTime}';
+          return db.compareTo(da);
+        });
+    } else {
+      base = state.appointments;
+    }
+    if (_statusFilter == 'All') return base;
+    return base.where((a) => a.status == _statusFilter).toList();
+  }
 
   void _openDetailsSheet(BuildContext context, AppointmentItem appt) {
     final t = Theme.of(context).textTheme;
@@ -478,27 +518,42 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final edge = constraints.maxWidth >= 600 ? Space.s24 : Space.s16;
-        final totalCount = state is BookingLoaded ? state.appointments.length : 0;
-        final pendingCount = state is BookingLoaded
-            ? state.appointments.where((a) => a.status == 'Pending').length
+        final historyCount = state is BookingLoaded
+            ? state.appointments
+                  .where((a) => _historyStatuses.contains(a.status))
+                  .length
             : 0;
+        final totalCount = state is BookingLoaded
+            ? (widget.historyOnly ? historyCount : state.appointments.length)
+            : 0;
+        final pendingCount = widget.historyOnly
+            ? 0
+            : (state is BookingLoaded
+                  ? state.appointments
+                        .where((a) => a.status == 'Pending')
+                        .length
+                  : 0);
         return MediConnectTealPage(
           header: MediConnectTealHeader(
-            title: s.t('My Appointments'),
-            subtitle: s.t('Track requests, confirmed visits & QR tickets'),
+            title: widget.historyOnly
+                ? s.t('Appointment History')
+                : s.t('My Appointments'),
+            subtitle: widget.historyOnly
+                ? s.t('Finished, cancelled and missed visits')
+                : s.t('Track requests, confirmed visits & QR tickets'),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
-            actions: [
-              StitchIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: s.t('Refresh'),
-                onPressed: widget.onRefresh,
-                onTeal: true,
-                visualSize: 40,
-                iconSize: 20,
-              ),
-            ],
           ),
+          onRefresh: () async {
+            final bloc = context.read<BookingBloc>();
+            final done = bloc.stream.firstWhere(
+              (next) => next is BookingLoaded || next is BookingFailure,
+            );
+            widget.onRefresh();
+            try {
+              await done.timeout(const Duration(seconds: 15));
+            } catch (_) {}
+          },
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -510,7 +565,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                        children: _filters.map((f) {
+                        children: _activeFilters.map((f) {
                           final active = _statusFilter == f;
                           final count = f == 'All'
                               ? totalCount
@@ -541,7 +596,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         }).toList(),
                       ),
                     ),
-                    if (_statusFilter == 'Pending') ...[
+                    if (!widget.historyOnly && _statusFilter == 'Pending') ...[
                       const SizedBox(height: Space.s12),
                       Container(
                         padding: const EdgeInsets.all(Space.s12),
@@ -614,19 +669,19 @@ class _BookingsScreenState extends State<BookingsScreen> {
       return const SizedBox.shrink();
     }
 
-    final visible = _statusFilter == 'All'
-        ? state.appointments
-        : state.appointments.where((a) => a.status == _statusFilter).toList();
-    final activeWaitlist = state.waitlist
-        .where((w) => w.isOffered || w.isWaiting)
-        .toList()
-      ..sort((a, b) {
-        if (a.isOffered != b.isOffered) return a.isOffered ? -1 : 1;
-        return 0;
-      });
+    final visible = _filteredAppointments(state);
+    final activeWaitlist = widget.historyOnly
+        ? <WaitlistEntryItem>[]
+        : (state.waitlist.where((w) => w.isOffered || w.isWaiting).toList()
+            ..sort((a, b) {
+              if (a.isOffered != b.isOffered) return a.isOffered ? -1 : 1;
+              return 0;
+            }));
 
     return Column(
-      key: ValueKey('loaded-${visible.length}-${activeWaitlist.length}-$_statusFilter'),
+      key: ValueKey(
+        'loaded-${widget.historyOnly}-${visible.length}-${activeWaitlist.length}-$_statusFilter',
+      ),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (state.feedback != null) ...[
@@ -644,29 +699,49 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: Space.s16),
         ],
         if (visible.isEmpty)
-          StitchEmptyState(
-            icon: state.appointments.isEmpty
-                ? Icons.calendar_today_outlined
-                : Icons.event_busy_outlined,
-            actionLabel: state.appointments.isEmpty
-                ? s.t('Book Appointment')
-                : null,
-            onAction: state.appointments.isEmpty
-                ? widget.onBookAppointment
-                : null,
-            secondaryActionLabel: state.appointments.isEmpty
-                ? s.t('Browse Facilities')
-                : null,
-            onSecondaryAction: state.appointments.isEmpty
-                ? widget.onBrowseFacilities
-                : null,
-            title: state.appointments.isEmpty
-                ? s.t('No appointments yet')
-                : s.t('No appointments in this view'),
-            subtitle: s.t(
-              'Search for a healthcare facility or doctor to request a new appointment.',
-            ),
-          )
+          widget.historyOnly
+              ? StitchEmptyState(
+                  icon:
+                      state.appointments.any(
+                        (a) => _historyStatuses.contains(a.status),
+                      )
+                      ? Icons.event_busy_outlined
+                      : Icons.history_rounded,
+                  actionLabel: s.t('Book Appointment'),
+                  onAction: widget.onBookAppointment,
+                  title:
+                      state.appointments.any(
+                        (a) => _historyStatuses.contains(a.status),
+                      )
+                      ? s.t('No appointments in this view')
+                      : s.t('No appointment history yet'),
+                  subtitle: s.t(
+                    'Completed, cancelled and missed visits will appear here.',
+                  ),
+                )
+              : StitchEmptyState(
+                  icon: state.appointments.isEmpty
+                      ? Icons.calendar_today_outlined
+                      : Icons.event_busy_outlined,
+                  actionLabel: state.appointments.isEmpty
+                      ? s.t('Book Appointment')
+                      : null,
+                  onAction: state.appointments.isEmpty
+                      ? widget.onBookAppointment
+                      : null,
+                  secondaryActionLabel: state.appointments.isEmpty
+                      ? s.t('Browse Facilities')
+                      : null,
+                  onSecondaryAction: state.appointments.isEmpty
+                      ? widget.onBrowseFacilities
+                      : null,
+                  title: state.appointments.isEmpty
+                      ? s.t('No appointments yet')
+                      : s.t('No appointments in this view'),
+                  subtitle: s.t(
+                    'Search for a healthcare facility or doctor to request a new appointment.',
+                  ),
+                )
         else
           for (var i = 0; i < visible.length; i++)
             Padding(
@@ -687,6 +762,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 onPayDeposit: widget.onPayDeposit != null
                     ? () => widget.onPayDeposit!(visible[i])
                     : null,
+                onRebook: widget.historyOnly && widget.onRebook != null
+                    ? () => widget.onRebook!(visible[i])
+                    : null,
               ),
             ),
       ],
@@ -705,6 +783,7 @@ class _AppointmentCard extends StatelessWidget {
     this.onReview,
     this.onLoadQueueStatus,
     this.onPayDeposit,
+    this.onRebook,
   });
 
   final AppointmentItem appt;
@@ -715,6 +794,7 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback? onReschedule;
   final VoidCallback? onReview;
   final VoidCallback? onPayDeposit;
+  final VoidCallback? onRebook;
   final Future<QueueStatusItem> Function(AppointmentItem appointment)?
   onLoadQueueStatus;
 
@@ -953,6 +1033,12 @@ class _AppointmentCard extends StatelessWidget {
                   onPressed: onOpenTicket,
                   icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                   label: Text(s.t('View QR Ticket')),
+                ),
+              if (onRebook != null)
+                FilledButton.icon(
+                  onPressed: onRebook,
+                  icon: const Icon(Icons.event_repeat_rounded, size: 18),
+                  label: Text(s.t('Rebook')),
                 ),
               OutlinedButton(
                 onPressed: onTapDetails,

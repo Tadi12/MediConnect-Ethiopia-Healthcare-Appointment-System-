@@ -230,17 +230,8 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
           ),
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
-          actions: [
-            StitchIconButton(
-              tooltip: s.t('Refresh'),
-              onPressed: _loading ? null : _load,
-              icon: Icons.refresh_outlined,
-              onTeal: true,
-              visualSize: 40,
-              iconSize: 20,
-            ),
-          ],
         ),
+        onRefresh: _load,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1240),

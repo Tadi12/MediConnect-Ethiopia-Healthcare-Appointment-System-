@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../features/notifications/data/notification_api_client.dart';
+import 'status_bar_notifier.dart';
 
 /// A push message normalized away from the Firebase types so the service
 /// (and its tests) do not depend on platform channels.
@@ -92,12 +93,16 @@ class PushNotificationService {
     required this.registrar,
     Future<void> Function()? initializer,
     PushMessaging? Function()? messagingProvider,
+    this.statusBarNotifier,
   }) : _initializer = initializer ?? _defaultInitialize,
        _messagingProvider = messagingProvider ?? _defaultMessaging;
 
   final DeviceTokenRegistrar registrar;
   final Future<void> Function() _initializer;
   final PushMessaging? Function() _messagingProvider;
+
+  /// Shows foreground pushes in the phone status bar.
+  final StatusBarNotifier? statusBarNotifier;
 
   static Future<void> _defaultInitialize() async {
     await Firebase.initializeApp();
@@ -154,6 +159,7 @@ class PushNotificationService {
       await messaging.requestPermission();
       _messaging = messaging;
       _initialized = true;
+      await statusBarNotifier?.initialize(onTap: _handleStatusBarTap);
 
       _subscriptions.add(
         // ignore: deprecated_member_use
@@ -174,9 +180,19 @@ class PushNotificationService {
         }
       }
       _subscriptions.add(
-        messaging.onMessage.listen(
-          (message) => onForegroundMessage?.call(message),
-        ),
+        messaging.onMessage.listen((message) {
+          final title = (message.title ?? '').trim();
+          final body = (message.body ?? '').trim();
+          if (title.isNotEmpty || body.isNotEmpty) {
+            unawaited(
+              statusBarNotifier?.show(
+                title: title.isEmpty ? 'MediConnect' : title,
+                body: body,
+              ),
+            );
+          }
+          onForegroundMessage?.call(message);
+        }),
       );
       _subscriptions.add(
         messaging.onMessageOpenedApp.listen((message) {
@@ -203,6 +219,15 @@ class PushNotificationService {
       debugPrint('[Push] initialization unavailable: $error');
       _initialized = false;
       return false;
+    }
+  }
+
+  void _handleStatusBarTap() {
+    final callback = onMessageTap;
+    if (callback != null) {
+      callback(const PushMessage());
+    } else {
+      _pendingTap = const PushMessage();
     }
   }
 

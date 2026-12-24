@@ -295,6 +295,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     } catch (_) {}
   }
 
+  Future<void> _reloadBookings() async {
+    final done = _bookingBloc.stream.firstWhere(
+      (next) => next is BookingLoaded || next is BookingFailure,
+    );
+    _bookingBloc.add(BookingLoadMyRequested(widget.session.accessToken));
+    try {
+      await done.timeout(const Duration(seconds: 15));
+    } catch (_) {}
+  }
+
   Future<void> _loadMyFacility() async {
     try {
       final res = await http.get(
@@ -572,8 +582,29 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       );
     } catch (_) {}
 
-    var selectedVisitType = 'INITIAL';
-    String? selectedDependentId;
+    await _openNewBookingScreen(
+      facility: facility,
+      doctor: doctor,
+      dateYmd: dateYmd,
+      slots: slots,
+      dependents: dependents,
+      initialError: initialError,
+    );
+  }
+
+  Future<void> _openNewBookingScreen({
+    required FacilitySummary facility,
+    required DoctorSummary doctor,
+    required String dateYmd,
+    required List<TimeSlotItem> slots,
+    required List<DependentItem> dependents,
+    String initialVisitType = 'INITIAL',
+    String? initialDependentId,
+    String? initialSlotId,
+    String? initialError,
+  }) async {
+    var selectedVisitType = initialVisitType;
+    String? selectedDependentId = initialDependentId;
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -583,6 +614,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           slots: slots,
           dependents: dependents,
           initialDateYmd: dateYmd,
+          initialVisitType: initialVisitType,
+          initialDependentId: initialDependentId,
+          initialSlotId: initialSlotId,
           errorMessage: initialError,
           onVisitTypeChanged: (v) => selectedVisitType = v,
           onDependentChanged: (id) => selectedDependentId = id,
@@ -659,6 +693,145 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           },
         ),
       ),
+    );
+  }
+
+  Future<void> _openRebook(AppointmentItem appt) async {
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+    final loadingRoute = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _RebookLoadingDialog(),
+    );
+    rootNavigator.push(loadingRoute);
+
+    late final _RebookSearchResult result;
+    try {
+      result = await _searchRebookBooking(appt);
+    } finally {
+      if (loadingRoute.isActive) {
+        rootNavigator.removeRoute(loadingRoute);
+      }
+    }
+    if (!mounted) return;
+
+    await _openNewBookingScreen(
+      facility: result.facility,
+      doctor: result.doctor,
+      dateYmd: result.dateYmd,
+      slots: result.slots,
+      dependents: result.dependents,
+      initialVisitType: appt.visitType,
+      initialDependentId: result.dependentId,
+      initialSlotId: result.matchedSlotId,
+      initialError: result.initialError,
+    );
+  }
+
+  Future<_RebookSearchResult> _searchRebookBooking(
+    AppointmentItem appt,
+  ) async {
+    List<DependentItem> dependents = const [];
+    try {
+      dependents = await _bookingApi.getMyDependents(
+        accessToken: widget.session.accessToken,
+      );
+    } catch (_) {}
+
+    FacilitySummary? facility;
+    final discState = _discoveryBloc.state;
+    if (discState is DiscoveryLoaded) {
+      for (final f in discState.facilities) {
+        if (f.facilityId == appt.facilityId) {
+          facility = f;
+          break;
+        }
+      }
+    }
+    DoctorSummary? doctor;
+    try {
+      final doctors = await _discoveryBloc.api.listDoctors(
+        facilityId: appt.facilityId,
+      );
+      for (final d in doctors) {
+        if (d.doctorId == appt.doctorId) {
+          doctor = d;
+          break;
+        }
+      }
+    } catch (_) {}
+    facility ??= FacilitySummary(
+      facilityId: appt.facilityId,
+      name: appt.facilityName ?? 'Facility',
+      facilityType: '',
+      city: '',
+      address: '',
+      approvalPolicy: appt.approvalPolicy ?? 'MANUAL',
+      averageRating: 0,
+    );
+    doctor ??= DoctorSummary(
+      doctorId: appt.doctorId,
+      facilityId: appt.facilityId,
+      fullName: appt.doctorName ?? 'Doctor',
+      consultationFeeEtb: 0,
+      spokenLanguages: '',
+    );
+
+    final tomorrow = toEatTime(DateTime.now().toUtc())
+        .add(const Duration(days: 1));
+    final startDay = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+    String ymd(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    var dateYmd = ymd(startDay);
+    var slots = <TimeSlotItem>[];
+    String? matchedSlotId;
+    String? initialError;
+    const maxDaysToCheck = 14;
+    for (var offset = 0; offset < maxDaysToCheck; offset++) {
+      final candidateYmd = ymd(startDay.add(Duration(days: offset)));
+      try {
+        final loaded = await _bookingApi.getDoctorSlots(
+          accessToken: widget.session.accessToken,
+          doctorId: appt.doctorId,
+          dateYmd: candidateYmd,
+        );
+        if (offset == 0) {
+          dateYmd = candidateYmd;
+          slots = loaded;
+        }
+        final match = loaded.where(
+          (s) =>
+              s.isAvailable &&
+              s.startTimeEat == appt.startTime &&
+              s.endTimeEat == appt.endTime,
+        );
+        if (match.isNotEmpty) {
+          dateYmd = candidateYmd;
+          slots = loaded;
+          matchedSlotId = match.first.slotId;
+          break;
+        }
+      } catch (e) {
+        if (offset == 0) initialError = errorMessageOf(e);
+      }
+    }
+
+    final dependentId =
+        appt.dependentId != null &&
+            dependents.any((d) => d.dependentId == appt.dependentId)
+        ? appt.dependentId
+        : null;
+
+    return _RebookSearchResult(
+      facility: facility,
+      doctor: doctor,
+      dateYmd: dateYmd,
+      slots: slots,
+      dependents: dependents,
+      dependentId: dependentId,
+      matchedSlotId: matchedSlotId,
+      initialError: initialError,
     );
   }
 
@@ -799,6 +972,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 iconSize: 20,
               ),
             ),
+            onRefresh: _loadMyProfile,
             bodyBackgroundColor: c.surface1,
             body: Center(
               child: ConstrainedBox(
@@ -1062,6 +1236,70 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       );
     }
 
+    Widget buildBookingsTab({bool historyOnly = false}) {
+      return BookingsScreen(
+        historyOnly: historyOnly,
+        onRebook: historyOnly ? _openRebook : null,
+        onBookAppointment: () => setState(() => _selectedIndex = 0),
+        onBrowseFacilities: () => setState(() => _selectedIndex = 0),
+        onOpenNotifications: _openNotifications,
+        hasUnreadNotifications: _hasUnreadNotifications,
+        onRefresh: () => _bookingBloc.add(
+          BookingLoadMyRequested(widget.session.accessToken),
+        ),
+        onCancelAppointment: _confirmCancel,
+        onRescheduleAppointment: _openReschedule,
+        onPayDeposit: _openPayment,
+        onSubmitReview: (appt, rating, comment) => _bookingBloc.add(
+          BookingReviewRequested(
+            accessToken: widget.session.accessToken,
+            appointmentId: appt.appointmentId,
+            rating: rating,
+            comment: comment,
+          ),
+        ),
+        onOpenTicket: (appt) {
+          if (!appt.canShowQrTicket) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Payment is required before the QR ticket can be shown.',
+                ),
+              ),
+            );
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => QrTicketScreen(appointment: appt),
+            ),
+          );
+        },
+        onAcceptWaitlistOffer: (entry) => _bookingBloc.add(
+          BookingWaitlistAcceptRequested(
+            accessToken: widget.session.accessToken,
+            waitlistId: entry.waitlistId,
+          ),
+        ),
+        onDeclineWaitlistOffer: (entry) => _bookingBloc.add(
+          BookingWaitlistDeclineRequested(
+            accessToken: widget.session.accessToken,
+            waitlistId: entry.waitlistId,
+          ),
+        ),
+        onLeaveWaitlist: (entry) => _bookingBloc.add(
+          BookingWaitlistLeaveRequested(
+            accessToken: widget.session.accessToken,
+            waitlistId: entry.waitlistId,
+          ),
+        ),
+        onLoadQueueStatus: (appt) => _bookingApi.getQueueStatus(
+          accessToken: widget.session.accessToken,
+          appointmentId: appt.appointmentId,
+        ),
+      );
+    }
+
     final role = widget.session.user.role;
     final tabs = <({NavigationDestination nav, Widget Function() build})>[
       if (role == UserRole.checkInStaff) ...[
@@ -1257,6 +1495,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             patientName: _editedProfile?.firstName,
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
+            onRefreshBookings: _reloadBookings,
           ),
         ),
         (
@@ -1264,65 +1503,14 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             icon: const Icon(Icons.calendar_today_outlined),
             label: s.bookingsTab,
           ),
-          build: () => BookingsScreen(
-            onBookAppointment: () => setState(() => _selectedIndex = 0),
-            onBrowseFacilities: () => setState(() => _selectedIndex = 0),
-            onOpenNotifications: _openNotifications,
-            hasUnreadNotifications: _hasUnreadNotifications,
-            onRefresh: () => _bookingBloc.add(
-              BookingLoadMyRequested(widget.session.accessToken),
-            ),
-            onCancelAppointment: _confirmCancel,
-            onRescheduleAppointment: _openReschedule,
-            onPayDeposit: _openPayment,
-            onSubmitReview: (appt, rating, comment) => _bookingBloc.add(
-              BookingReviewRequested(
-                accessToken: widget.session.accessToken,
-                appointmentId: appt.appointmentId,
-                rating: rating,
-                comment: comment,
-              ),
-            ),
-            onOpenTicket: (appt) {
-              if (!appt.canShowQrTicket) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Payment is required before the QR ticket can be shown.',
-                    ),
-                  ),
-                );
-                return;
-              }
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => QrTicketScreen(appointment: appt),
-                ),
-              );
-            },
-            onAcceptWaitlistOffer: (entry) => _bookingBloc.add(
-              BookingWaitlistAcceptRequested(
-                accessToken: widget.session.accessToken,
-                waitlistId: entry.waitlistId,
-              ),
-            ),
-            onDeclineWaitlistOffer: (entry) => _bookingBloc.add(
-              BookingWaitlistDeclineRequested(
-                accessToken: widget.session.accessToken,
-                waitlistId: entry.waitlistId,
-              ),
-            ),
-            onLeaveWaitlist: (entry) => _bookingBloc.add(
-              BookingWaitlistLeaveRequested(
-                accessToken: widget.session.accessToken,
-                waitlistId: entry.waitlistId,
-              ),
-            ),
-            onLoadQueueStatus: (appt) => _bookingApi.getQueueStatus(
-              accessToken: widget.session.accessToken,
-              appointmentId: appt.appointmentId,
-            ),
+          build: () => buildBookingsTab(),
+        ),
+        (
+          nav: NavigationDestination(
+            icon: const Icon(Icons.history_rounded),
+            label: s.historyTab,
           ),
+          build: () => buildBookingsTab(historyOnly: true),
         ),
       ],
       (
@@ -1469,6 +1657,54 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _RebookSearchResult {
+  const _RebookSearchResult({
+    required this.facility,
+    required this.doctor,
+    required this.dateYmd,
+    required this.slots,
+    required this.dependents,
+    this.dependentId,
+    this.matchedSlotId,
+    this.initialError,
+  });
+
+  final FacilitySummary facility;
+  final DoctorSummary doctor;
+  final String dateYmd;
+  final List<TimeSlotItem> slots;
+  final List<DependentItem> dependents;
+  final String? dependentId;
+  final String? matchedSlotId;
+  final String? initialError;
+}
+
+class _RebookLoadingDialog extends StatelessWidget {
+  const _RebookLoadingDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = appStringsOf(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            const SizedBox(width: Space.s16),
+            Flexible(child: Text(s.t('Finding a free slot...'))),
+          ],
+        ),
       ),
     );
   }

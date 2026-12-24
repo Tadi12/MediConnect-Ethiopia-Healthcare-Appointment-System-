@@ -257,16 +257,6 @@ class _DoctorAppointmentQueueScreenState
           subtitle: '${_todayLabel()}${facility == null ? '' : ' · $facility'} (${today.length})',
           onOpenNotifications: widget.onOpenNotifications,
           hasUnreadNotifications: widget.hasUnreadNotifications,
-          actions: [
-            StitchIconButton(
-              icon: Icons.refresh_rounded,
-              tooltip: s.t('Refresh'),
-              onPressed: _load,
-              onTeal: true,
-              visualSize: 40,
-              iconSize: 20,
-            ),
-          ],
         ),
         body: Padding(
           padding: const EdgeInsets.fromLTRB(

@@ -157,17 +157,8 @@ class _ApplierHomeScreenState extends State<ApplierHomeScreen> {
             ),
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
-            actions: [
-              StitchIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: s.t('Refresh'),
-                onPressed: _load,
-                onTeal: true,
-                visualSize: 40,
-                iconSize: 20,
-              ),
-            ],
           ),
+          onRefresh: _load,
           body: _loading
               ? const StructuredListSkeleton(itemCount: 3, showLeadingAvatar: false)
               : _error != null

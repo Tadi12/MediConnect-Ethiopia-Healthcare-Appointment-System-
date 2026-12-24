@@ -177,6 +177,7 @@ class _ApplierProfileScreenState extends State<ApplierProfileScreen> {
               iconSize: 20,
             ),
           ),
+          onRefresh: _load,
           bodyBackgroundColor: c.surface1,
           body: _loading
               ? const ProfileScreenSkeleton()

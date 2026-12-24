@@ -277,17 +277,8 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         subtitle: '${facilityName ?? s.t('Reception desk')} · ${s.t('Reception')}',
         onOpenNotifications: widget.onOpenNotifications,
         hasUnreadNotifications: widget.hasUnreadNotifications,
-        actions: [
-          StitchIconButton(
-            icon: Icons.refresh_rounded,
-            tooltip: s.t('Refresh queue'),
-            onPressed: _loadingQueue ? null : _loadQueue,
-            onTeal: true,
-            visualSize: 40,
-            iconSize: 20,
-          ),
-        ],
       ),
+      onRefresh: _loadQueue,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),

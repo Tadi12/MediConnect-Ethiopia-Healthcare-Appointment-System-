@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -64,6 +66,10 @@ class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
 
+class AuthSessionRefreshRequested extends AuthEvent {
+  const AuthSessionRefreshRequested();
+}
+
 abstract class AuthState extends Equatable {
   const AuthState();
   @override
@@ -98,18 +104,50 @@ class AuthAuthenticated extends AuthState {
 }
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc({required this.api, required this.tokenStorage})
-    : super(const AuthUnauthenticated()) {
+  AuthBloc({
+    required this.api,
+    required this.tokenStorage,
+    this.tokenRefreshInterval,
+  }) : super(const AuthUnauthenticated()) {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
     on<AuthSessionRestoreRequested>(_onRestoreSession);
     on<AuthVerifyOtpRequested>(_onVerifyOtp);
     on<AuthResendOtpRequested>(_onResendOtp);
     on<AuthLogoutRequested>(_onLogout);
+    on<AuthSessionRefreshRequested>(_onSessionRefresh);
   }
 
   final AuthGateway api;
   final TokenStorage tokenStorage;
+
+  /// When set, the access token is refreshed on this interval so the signed-in
+  /// session stays alive without restarting the app.
+  final Duration? tokenRefreshInterval;
+
+  Timer? _refreshTimer;
+  bool _rememberSession = true;
+
+  void _startRefreshTimer() {
+    _refreshTimer?.cancel();
+    final interval = tokenRefreshInterval;
+    if (interval == null) return;
+    _refreshTimer = Timer.periodic(
+      interval,
+      (_) => add(const AuthSessionRefreshRequested()),
+    );
+  }
+
+  void _stopRefreshTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+  }
+
+  @override
+  Future<void> close() {
+    _stopRefreshTimer();
+    return super.close();
+  }
 
   Future<void> _onLogin(
     AuthLoginRequested event,
@@ -121,6 +159,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         identifier: event.identifier,
         password: event.password,
       );
+      _rememberSession = event.rememberMe;
       if (event.rememberMe) {
         await tokenStorage.saveTokens(
           accessToken: session.accessToken,
@@ -130,6 +169,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await tokenStorage.clearTokens();
       }
       emit(AuthAuthenticated(session));
+      _startRefreshTimer();
     } on AuthApiException catch (e) {
       if (e.code == 'EMAIL_NOT_VERIFIED' && event.identifier.contains('@')) {
         emit(AuthOtpPending(email: event.identifier, feedback: e.message));
@@ -197,11 +237,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         }
       }
       final session = await api.refresh(refreshToken: refreshToken!);
+      _rememberSession = true;
       await tokenStorage.saveTokens(
         accessToken: session.accessToken,
         refreshToken: session.refreshToken,
       );
       emit(AuthAuthenticated(session));
+      _startRefreshTimer();
     } on AuthApiException catch (e) {
       if (e.statusCode == 401) await tokenStorage.clearTokens();
       emit(const AuthUnauthenticated());
@@ -264,7 +306,37 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await api.logout(accessToken: access, refreshToken: refresh);
       } catch (_) {}
     }
+    _stopRefreshTimer();
     await tokenStorage.clearTokens();
     emit(const AuthUnauthenticated());
+  }
+
+  Future<void> _onSessionRefresh(
+    AuthSessionRefreshRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final current = state;
+    if (current is! AuthAuthenticated) return;
+    try {
+      final session = await api.refresh(
+        refreshToken: current.session.refreshToken,
+      );
+      if (_rememberSession) {
+        await tokenStorage.saveTokens(
+          accessToken: session.accessToken,
+          refreshToken: session.refreshToken,
+        );
+      }
+      if (state is! AuthAuthenticated) return;
+      emit(AuthAuthenticated(session));
+    } on AuthApiException catch (e) {
+      if (e.statusCode == 401) {
+        _stopRefreshTimer();
+        await tokenStorage.clearTokens();
+        emit(const AuthUnauthenticated());
+      }
+    } catch (_) {
+      // Keep the session on network errors; try again on the next tick.
+    }
   }
 }

@@ -77,6 +77,7 @@ class _ApplierApplyScreenState extends State<ApplierApplyScreen> {
                 centerTitle: true,
                 title: 'Facility registration',
               ),
+              onRefresh: _load,
               body: Padding(
                 padding: const EdgeInsets.all(24),
                 child: StitchErrorState(

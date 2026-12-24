@@ -32,6 +32,8 @@ const OTP_EXPIRY_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_MS = 60_000;
 const REFRESH_EXPIRY_DAYS = 14;
+// Patients stay signed in for at least a week; keep them signed in for 30 days.
+const PATIENT_REFRESH_EXPIRY_DAYS = 30;
 
 export class AuthService {
   constructor(
@@ -427,10 +429,17 @@ export class AuthService {
     });
 
     const tokenId = crypto.randomUUID();
-    const refreshToken = signRefreshToken({ sub: user.userId, jti: tokenId });
+    const refreshExpiryDays =
+      user.role === 'PATIENT'
+        ? PATIENT_REFRESH_EXPIRY_DAYS
+        : REFRESH_EXPIRY_DAYS;
+    const refreshToken = signRefreshToken(
+      { sub: user.userId, jti: tokenId },
+      refreshExpiryDays * 24 * 60 * 60
+    );
     const refreshHash = hashSha256(refreshToken);
     const expiresAt = new Date(
-      Date.now() + REFRESH_EXPIRY_DAYS * 24 * 60 * 60_000
+      Date.now() + refreshExpiryDays * 24 * 60 * 60_000
     );
 
     await this.repo.saveRefreshToken({

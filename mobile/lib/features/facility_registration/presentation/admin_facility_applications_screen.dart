@@ -283,16 +283,6 @@ class _AdminFacilityApplicationsScreenState
                 om: 'Iyyannoowwan dhaabbataa',
                 ti: 'መመልከቻታት ትካላት',
               ),
-              actions: [
-                StitchIconButton(
-                  icon: Icons.refresh_rounded,
-                  tooltip: s.t('Refresh'),
-                  onPressed: () => _load(reset: true),
-                  onTeal: true,
-                  visualSize: 40,
-                  iconSize: 20,
-                ),
-              ],
             ),
             body: _loading && _items.isEmpty
                 ? const StructuredListSkeleton(

@@ -297,6 +297,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
             onBack: () => Navigator.of(context).maybePop(),
             backTooltip: s.t('Back'),
           ),
+          onRefresh: () async {
+            _retry();
+          },
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),

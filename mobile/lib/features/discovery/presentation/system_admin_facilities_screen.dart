@@ -758,6 +758,7 @@ class _SystemAdminFacilitiesScreenState
             onOpenNotifications: widget.onOpenNotifications,
             hasUnreadNotifications: widget.hasUnreadNotifications,
           ),
+          onRefresh: _load,
           body: Padding(
             padding: EdgeInsets.all(edge),
             child: Column(

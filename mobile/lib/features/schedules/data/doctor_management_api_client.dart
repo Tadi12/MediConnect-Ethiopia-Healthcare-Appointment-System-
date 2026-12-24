@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../../../core/config/api_config.dart';
 
 class SpecializationItem {
@@ -62,6 +64,7 @@ class DoctorProfileDetail {
     this.profilePictureUrl,
     this.schedules = const [],
     this.yearsExperience = 0,
+    this.specializationId,
     this.notificationPreferences = const DoctorNotificationPreferences(),
   });
 
@@ -77,6 +80,7 @@ class DoctorProfileDetail {
   final bool isActive;
   final List<DoctorScheduleBlock> schedules;
   final int yearsExperience;
+  final String? specializationId;
   final DoctorNotificationPreferences notificationPreferences;
 
   factory DoctorProfileDetail.fromJson(Map<String, dynamic> json) {
@@ -87,9 +91,11 @@ class DoctorProfileDetail {
       fullName: json['fullName'] as String,
       qualification: json['qualification'] as String?,
       licenseNumber: json['licenseNumber'] as String,
-      consultationFeeEtb: ((json['consultationFeeEtb'] as num?) ?? 0).toDouble(),
+      consultationFeeEtb: ((json['consultationFeeEtb'] as num?) ?? 0)
+          .toDouble(),
       bio: json['bio'] as String?,
-      spokenLanguages: (json['spokenLanguages'] as String?) ?? 'English, Amharic',
+      spokenLanguages:
+          (json['spokenLanguages'] as String?) ?? 'English, Amharic',
       profilePictureUrl: json['profilePictureUrl'] as String?,
       isActive: (json['isActive'] as bool?) ?? true,
       schedules: rawSchedules
@@ -97,6 +103,7 @@ class DoctorProfileDetail {
           .map(DoctorScheduleBlock.fromJson)
           .toList(),
       yearsExperience: (json['yearsExperience'] as num?)?.toInt() ?? 0,
+      specializationId: json['specializationId'] as String?,
       notificationPreferences: DoctorNotificationPreferences.fromJson(
         (json['notificationPreferences'] as Map<String, dynamic>?) ?? const {},
       ),
@@ -233,14 +240,16 @@ abstract class DoctorManagementGateway {
 
 class DoctorManagementApiClient implements DoctorManagementGateway {
   DoctorManagementApiClient({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final http.Client _client;
   final String _baseUrl;
 
   @override
-  Future<DoctorProfileDetail> getMyProfile({required String accessToken}) async {
+  Future<DoctorProfileDetail> getMyProfile({
+    required String accessToken,
+  }) async {
     final res = await _client.get(
       Uri.parse('$_baseUrl/doctors/me'),
       headers: {'Authorization': 'Bearer $accessToken'},
@@ -253,11 +262,15 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
   }
 
   @override
-  Future<DoctorProfileDetail> getDoctorProfile({required String doctorId}) async {
+  Future<DoctorProfileDetail> getDoctorProfile({
+    required String doctorId,
+  }) async {
     final res = await _client.get(Uri.parse('$_baseUrl/doctors/$doctorId'));
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'Could not load doctor schedule.');
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not load doctor schedule.',
+      );
     }
     return DoctorProfileDetail.fromJson(data);
   }
@@ -291,13 +304,16 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
         if (notificationPreferences != null)
           'notificationPreferences': {
             'appointmentRequests': notificationPreferences.appointmentRequests,
-            'patientCheckinAlerts': notificationPreferences.patientCheckinAlerts,
+            'patientCheckinAlerts':
+                notificationPreferences.patientCheckinAlerts,
           },
       }),
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((data['error'] as String?) ?? 'Could not update profile.');
+      throw Exception(
+        (data['error'] as String?) ?? 'Could not update profile.',
+      );
     }
     return DoctorProfileDetail.fromJson(data);
   }
@@ -322,7 +338,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception(
-          (data['error'] as String?) ?? 'Could not upload profile picture.');
+        (data['error'] as String?) ?? 'Could not upload profile picture.',
+      );
     }
     return DoctorProfileDetail.fromJson(data);
   }
@@ -335,7 +352,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception(
-          (data['error'] as String?) ?? 'Could not load specializations.');
+        (data['error'] as String?) ?? 'Could not load specializations.',
+      );
     }
     final items = (data['items'] as List<dynamic>?) ?? const [];
     return items
@@ -418,7 +436,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       throw Exception(
-          (data['error'] as String?) ?? 'Could not update doctor status.');
+        (data['error'] as String?) ?? 'Could not update doctor status.',
+      );
     }
   }
 
@@ -473,7 +492,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception(
-          (data['error'] as String?) ?? 'Could not create receptionist.');
+        (data['error'] as String?) ?? 'Could not create receptionist.',
+      );
     }
     return FacilityStaffItem.fromJson(data);
   }
@@ -495,7 +515,8 @@ class DoctorManagementApiClient implements DoctorManagementGateway {
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       throw Exception(
-          (data['error'] as String?) ?? 'Could not update staff status.');
+        (data['error'] as String?) ?? 'Could not update staff status.',
+      );
     }
   }
 }

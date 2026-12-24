@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              hintText: '+251 911 234 567',
+                              hintText: '+251 or email address',
                               prefixIcon: Icon(Icons.person_outline),
                             ),
                             validator: (v) => (v == null || v.trim().isEmpty)

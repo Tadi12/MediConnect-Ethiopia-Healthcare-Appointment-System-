@@ -736,7 +736,13 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
     ),
     );
     if (widget.standalone) {
-      return SingleChildScrollView(child: content);
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: content,
+        ),
+      );
     }
     return MediConnectTealPage(
       header: MediConnectTealHeader(
@@ -752,6 +758,7 @@ class _DoctorProfileEditorScreenState extends State<DoctorProfileEditorScreen> {
           iconSize: 20,
         ),
       ),
+      onRefresh: _load,
       bodyBackgroundColor: colors.surface1,
       body: content,
     );

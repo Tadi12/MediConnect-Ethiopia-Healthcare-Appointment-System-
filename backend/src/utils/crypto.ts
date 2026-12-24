@@ -53,8 +53,13 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
   return jwt.verify(token, env.jwtAccessSecret) as AccessTokenPayload;
 }
 
-export function signRefreshToken(payload: RefreshTokenPayload): string {
-  return jwt.sign(payload, env.jwtRefreshSecret, { expiresIn: '14d' });
+export const DEFAULT_REFRESH_TTL_SECONDS = 14 * 24 * 60 * 60;
+
+export function signRefreshToken(
+  payload: RefreshTokenPayload,
+  ttlSeconds: number = DEFAULT_REFRESH_TTL_SECONDS
+): string {
+  return jwt.sign(payload, env.jwtRefreshSecret, { expiresIn: ttlSeconds });
 }
 
 export function verifyRefreshToken(token: string): RefreshTokenPayload {

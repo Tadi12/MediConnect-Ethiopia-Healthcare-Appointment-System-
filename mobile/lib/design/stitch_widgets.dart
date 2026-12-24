@@ -903,6 +903,7 @@ class MediConnectTealPage extends StatelessWidget {
     required this.body,
     this.bodyBackgroundColor,
     this.bodyPadding,
+    this.onRefresh,
   });
 
   final Widget header;
@@ -910,29 +911,36 @@ class MediConnectTealPage extends StatelessWidget {
   final Color? bodyBackgroundColor;
   final EdgeInsetsGeometry? bodyPadding;
 
+  /// Pull-to-refresh callback. When set, dragging down the page calls it.
+  final Future<void> Function()? onRefresh;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final headerBg = isDark ? c.brandNavy : c.brand;
     final bodyBg = bodyBackgroundColor ?? c.bg;
-    return ColoredBox(
-      color: bodyBg,
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(child: header),
-          SliverToBoxAdapter(
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: headerBg),
-              child: MediConnectCurvedBody(
-                backgroundColor: bodyBg,
-                padding: bodyPadding,
-                child: body,
-              ),
+    final page = CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(child: header),
+        SliverToBoxAdapter(
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: headerBg),
+            child: MediConnectCurvedBody(
+              backgroundColor: bodyBg,
+              padding: bodyPadding,
+              child: body,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+    return ColoredBox(
+      color: bodyBg,
+      child: onRefresh == null
+          ? page
+          : RefreshIndicator(onRefresh: onRefresh!, child: page),
     );
   }
 }

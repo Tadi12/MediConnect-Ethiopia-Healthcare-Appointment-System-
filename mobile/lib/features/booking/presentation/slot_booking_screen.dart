@@ -29,6 +29,9 @@ class SlotBookingScreen extends StatefulWidget {
     this.onDependentChanged,
     this.showVisitTypeSelector = true,
     this.initialDateYmd,
+    this.initialVisitType = 'INITIAL',
+    this.initialDependentId,
+    this.initialSlotId,
     this.isSubmitting = false,
     this.errorMessage,
     this.isReschedule = false,
@@ -55,6 +58,9 @@ class SlotBookingScreen extends StatefulWidget {
   final ValueChanged<String?>? onDependentChanged;
   final bool showVisitTypeSelector;
   final String? initialDateYmd;
+  final String initialVisitType;
+  final String? initialDependentId;
+  final String? initialSlotId;
   final bool isSubmitting;
   final String? errorMessage;
   final bool isReschedule;
@@ -94,6 +100,15 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
   void initState() {
     super.initState();
     _slots = widget.slots;
+    _visitType = widget.initialVisitType;
+    if (widget.initialSlotId != null) {
+      for (final slot in _slots) {
+        if (slot.slotId == widget.initialSlotId && slot.isAvailable) {
+          _selected = slot;
+          break;
+        }
+      }
+    }
     final tomorrow = toEatTime(DateTime.now().toUtc())
         .add(const Duration(days: 1));
     _selectedDate = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
@@ -104,6 +119,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     _focusedMonth = DateTime(_selectedDate.year, _selectedDate.month);
     _localError = widget.errorMessage;
     _dependents = List<DependentItem>.of(widget.dependents);
+    if (widget.initialDependentId != null &&
+        _dependents.any((d) => d.dependentId == widget.initialDependentId)) {
+      _selectedDependentId = widget.initialDependentId;
+    }
   }
 
   @override
@@ -115,6 +134,15 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
 
   String _ymd(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Returns 0 for morning, 1 for afternoon, 2 for evening.
+  int _slotPeriodIndex(String startTimeEat) {
+    final hour = int.tryParse(startTimeEat.trim().split(':').first);
+    if (hour == null) return 0;
+    if (hour >= 6 && hour < 12) return 0;
+    if (hour >= 12 && hour < 18) return 1;
+    return 2;
+  }
 
   Future<void> _selectDate(DateTime date) async {
     setState(() {
@@ -135,6 +163,28 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
       if (!mounted) return;
       setState(() {
         _slots = const [];
+        _loadingSlots = false;
+        _localError = errorMessageOf(e);
+      });
+    }
+  }
+
+  Future<void> _refreshSlots() async {
+    if (widget.onLoadSlots == null) return;
+    setState(() {
+      _loadingSlots = true;
+      _localError = null;
+    });
+    try {
+      final loaded = await widget.onLoadSlots!(_ymd(_selectedDate));
+      if (!mounted) return;
+      setState(() {
+        _slots = loaded;
+        _loadingSlots = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
         _loadingSlots = false;
         _localError = errorMessageOf(e);
       });
@@ -388,42 +438,42 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
     if (_success) {
       final title = widget.isReschedule
           ? (widget.rescheduleIsInstant
-              ? s.t('Appointment rescheduled')
-              : s.pick(
-                  en: 'Reschedule request sent',
-                  am: 'የቀጠሮ ቀይር ጥያቄ ተልኳል',
-                  om: 'Gaaffiin yeroo jijjiiruu ergameera',
-                  ti: 'ሕቶ ምቕያር ቆጸራ ተላኢኹ አሎ',
-                ))
+                ? s.t('Appointment rescheduled')
+                : s.pick(
+                    en: 'Reschedule request sent',
+                    am: 'የቀጠሮ ቀይር ጥያቄ ተልኳል',
+                    om: 'Gaaffiin yeroo jijjiiruu ergameera',
+                    ti: 'ሕቶ ምቕያር ቆጸራ ተላኢኹ አሎ',
+                  ))
           : s.t('Appointment booked');
       final message = widget.isReschedule
           ? (widget.rescheduleIsInstant
-              ? (widget.rescheduleAlreadyPaid
-                  ? s.pick(
-                      en: 'Your new time is confirmed. You do not need to pay again.',
-                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። እንደገና መክፈል አያስፈልግም።',
-                      om: 'Yeroon haaraan keessan mirkanaa\'eera. Irra deebi\'anii kaffaluu hin barbaachisu.',
-                      ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። እንደገና ክትከፍሉ ኣይግባእን።',
-                    )
-                  : s.pick(
-                      en: 'Your new time is confirmed. You can find it in your appointments.',
-                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። ከቀጠሮዎችዎ ውስጥ ማየት ይችላሉ።',
-                      om: 'Yeroon haaraan keessan mirkanaa\'eera. Beellamoota keessan keessatti arguu dandeessu.',
-                      ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። ኣብ ቆጸራታትኩም ክትረኽብዎ ትኽእሉ።',
-                    ))
-              : (widget.rescheduleAlreadyPaid
-              ? s.pick(
-                  en: 'Reception will approve or reject your new time. You do not need to pay again.',
-                  am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። እንደገና መክፈል አያስፈልግም።',
-                  om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Irra deebi\'anii kaffaluu hin barbaachisu.',
-                  ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። እንደገና ክትከፍሉ ኣይግባእን።',
-                )
-              : s.pick(
-                  en: 'Reception will approve or reject your new time. You can track it in Bookings.',
-                  am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ከቀጠሮዎች ገጽ ይከታተሉ።',
-                  om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Beellamoota keessatti hordofuu dandeessu.',
-                  ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ኣብ ቆጸራታት ተኸታተሉ።',
-                )))
+                ? (widget.rescheduleAlreadyPaid
+                      ? s.pick(
+                          en: 'Your new time is confirmed. You do not need to pay again.',
+                          am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። እንደገና መክፈል አያስፈልግም።',
+                          om: 'Yeroon haaraan keessan mirkanaa\'eera. Irra deebi\'anii kaffaluu hin barbaachisu.',
+                          ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። እንደገና ክትከፍሉ ኣይግባእን።',
+                        )
+                      : s.pick(
+                          en: 'Your new time is confirmed. You can find it in your appointments.',
+                          am: 'አዲሱ የቀጠሮ ሰዓትዎ ተረጋግጧል። ከቀጠሮዎችዎ ውስጥ ማየት ይችላሉ።',
+                          om: 'Yeroon haaraan keessan mirkanaa\'eera. Beellamoota keessan keessatti arguu dandeessu.',
+                          ti: 'ሓድሽ ሰዓትኩም ተረጋጊጹ ኣሎ። ኣብ ቆጸራታትኩም ክትረኽብዎ ትኽእሉ።',
+                        ))
+                : (widget.rescheduleAlreadyPaid
+                      ? s.pick(
+                          en: 'Reception will approve or reject your new time. You do not need to pay again.',
+                          am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። እንደገና መክፈል አያስፈልግም።',
+                          om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Irra deebi\'anii kaffaluu hin barbaachisu.',
+                          ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። እንደገና ክትከፍሉ ኣይግባእን።',
+                        )
+                      : s.pick(
+                          en: 'Reception will approve or reject your new time. You can track it in Bookings.',
+                          am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ከቀጠሮዎች ገጽ ይከታተሉ።',
+                          om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Beellamoota keessatti hordofuu dandeessu.',
+                          ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ኣብ ቆጸራታት ተኸታተሉ።',
+                        )))
           : widget.facility.approvalPolicy == 'AUTO_CONFIRM'
           ? s.pick(
               en: 'Your appointment was booked. Complete the deposit payment in Bookings to confirm it.',
@@ -495,6 +545,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                 title: s.t('Select appointment slot'),
                 onBack: () => Navigator.of(context).maybePop(),
               ),
+              onRefresh: _refreshSlots,
               body: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
@@ -598,7 +649,10 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                           },
                         ),
                         const SizedBox(height: Space.s20),
-                        Text(s.t('Available times (Ethiopian time)'), style: t.titleSmall),
+                        Text(
+                          s.t('Available times (Ethiopian time)'),
+                          style: t.titleSmall,
+                        ),
                         const SizedBox(height: Space.s12),
                         AnimatedSwitcher(
                           duration: AppMotion.medium,
@@ -680,60 +734,167 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                     ],
                                   ],
                                 )
-                              : Wrap(
+                              : LayoutBuilder(
                                   key: ValueKey('slots-${_ymd(_selectedDate)}'),
-                                  spacing: Space.s8,
-                                  runSpacing: Space.s8,
-                                  children: _slots.map((slot) {
-                                    final isSelected =
-                                        _selected?.slotId == slot.slotId;
-                                    return Semantics(
-                                      selected: isSelected,
-                                      button: true,
-                                      enabled: slot.isAvailable,
-                                      label:
-                                          formatEthiopianTimeRange(slot.startTimeEat, slot.endTimeEat, languageCode: s.lang.name),
-                                      child: InkWell(
-                                        borderRadius: Radii.md,
-                                        onTap: slot.isAvailable
-                                            ? () => setState(
-                                                () => _selected = slot,
-                                              )
-                                            : null,
-                                        child: AnimatedContainer(
-                                          duration: AppMotion.fast,
-                                          curve: AppMotion.ease,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: Space.s16,
-                                            vertical: Space.s12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isSelected
-                                                ? c.selected
-                                                : (slot.isAvailable
-                                                      ? c.surface1
-                                                      : c.surface2),
-                                            borderRadius: Radii.md,
-                                            border: Border.all(
-                                              color: isSelected
-                                                  ? c.brand
-                                                  : c.borderSubtle,
-                                              width: isSelected ? 1.5 : 1,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            formatEthiopianTimeRange(slot.startTimeEat, slot.endTimeEat, languageCode: s.lang.name),
-                                            style: t.bodyMedium?.copyWith(
-                                              color: slot.isAvailable
-                                                  ? c.text1
-                                                  : c.text3,
-                                              fontFeatures: AppType.tabular,
-                                            ),
-                                          ),
-                                        ),
+                                  builder: (context, outerConstraints) {
+                                    final groups = <int, List<TimeSlotItem>>{};
+                                    for (final slot in _slots) {
+                                      groups
+                                          .putIfAbsent(
+                                            _slotPeriodIndex(slot.startTimeEat),
+                                            () => [],
+                                          )
+                                          .add(slot);
+                                    }
+                                    final titles = [
+                                      s.pick(
+                                        en: 'Morning',
+                                        am: 'ጠዋት',
+                                        om: 'Ganama',
+                                        ti: 'ቅድሚ ቀትሪ',
                                       ),
+                                      s.pick(
+                                        en: 'Afternoon',
+                                        am: 'ከሰዓት',
+                                        om: 'Waaree',
+                                        ti: 'ድሕሪ ቀትሪ',
+                                      ),
+                                      s.pick(
+                                        en: 'Evening',
+                                        am: 'ምሽት',
+                                        om: 'Galgala',
+                                        ti: 'ምሸት',
+                                      ),
+                                    ];
+                                    final orderedKeys = groups.keys.toList()
+                                      ..sort();
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < orderedKeys.length;
+                                          i++
+                                        ) ...[
+                                          if (i > 0)
+                                            const SizedBox(height: Space.s8),
+                                          _SlotAccordion(
+                                            title:
+                                                '${titles[orderedKeys[i]]} (${groups[orderedKeys[i]]!.length})',
+                                            initiallyExpanded: true,
+                                            child: LayoutBuilder(
+                                              builder: (context, slotConstraints) {
+                                                final width =
+                                                    slotConstraints.maxWidth;
+                                                final columns = width >= 560
+                                                    ? 4
+                                                    : width >= 400
+                                                    ? 3
+                                                    : 2;
+                                                final cardWidth =
+                                                    (width -
+                                                        Space.s8 *
+                                                            (columns - 1)) /
+                                                    columns;
+                                                return Wrap(
+                                                  spacing: Space.s8,
+                                                  runSpacing: Space.s8,
+                                                  children: groups[orderedKeys[i]]!.map((
+                                                    slot,
+                                                  ) {
+                                                    final isSelected =
+                                                        _selected?.slotId ==
+                                                        slot.slotId;
+                                                    final label =
+                                                        formatEthiopianTimeRange(
+                                                          slot.startTimeEat,
+                                                          slot.endTimeEat,
+                                                          languageCode:
+                                                              s.lang.name,
+                                                        );
+                                                    return SizedBox(
+                                                      width: cardWidth,
+                                                      height: 48,
+                                                      child: Semantics(
+                                                        selected: isSelected,
+                                                        button: true,
+                                                        enabled:
+                                                            slot.isAvailable,
+                                                        label: label,
+                                                        child: InkWell(
+                                                          borderRadius:
+                                                              Radii.md,
+                                                          onTap:
+                                                              slot.isAvailable
+                                                              ? () => setState(
+                                                                  () =>
+                                                                      _selected =
+                                                                          slot,
+                                                                )
+                                                              : null,
+                                                          child: AnimatedContainer(
+                                                            duration:
+                                                                AppMotion.fast,
+                                                            curve:
+                                                                AppMotion.ease,
+                                                            alignment: Alignment
+                                                                .center,
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      Space.s8,
+                                                                  vertical:
+                                                                      Space.s4,
+                                                                ),
+                                                            decoration: BoxDecoration(
+                                                              color: isSelected
+                                                                  ? c.selected
+                                                                  : (slot.isAvailable
+                                                                        ? c.surface1
+                                                                        : c.surface2),
+                                                              borderRadius:
+                                                                  Radii.md,
+                                                              border: Border.all(
+                                                                color:
+                                                                    isSelected
+                                                                    ? c.brand
+                                                                    : c.borderSubtle,
+                                                                width:
+                                                                    isSelected
+                                                                    ? 1.5
+                                                                    : 1,
+                                                              ),
+                                                            ),
+                                                            child: FittedBox(
+                                                              fit: BoxFit
+                                                                  .scaleDown,
+                                                              child: Text(
+                                                                label,
+                                                                style: t.bodyMedium?.copyWith(
+                                                                  color:
+                                                                      slot.isAvailable
+                                                                      ? c.text1
+                                                                      : c.text3,
+                                                                  fontFeatures:
+                                                                      AppType
+                                                                          .tabular,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     );
-                                  }).toList(),
+                                  },
                                 ),
                         ),
                         const SizedBox(height: Space.s20),
@@ -756,34 +917,34 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                 child: Text(
                                   widget.isReschedule
                                       ? (widget.rescheduleIsInstant
-                                          ? (widget.rescheduleAlreadyPaid
-                                              ? s.pick(
-                                                  en: 'Your new time is confirmed instantly. Your payment and QR ticket are kept, so you do not need to pay again.',
-                                                  am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
-                                                  om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
-                                                  ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
-                                                )
-                                              : s.pick(
-                                                  en: 'Your new time is confirmed instantly. Any required deposit stays on the same appointment.',
-                                                  am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
-                                                  om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
-                                                  ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
-                                                ))
-                                          : (widget.rescheduleAlreadyPaid
-                                          ? s.pick(
-                                              en: 'Reception will approve or reject your new time. Your payment and QR ticket are kept, so you do not need to pay again.',
-                                              am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
-                                              om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
-                                              ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
-                                            )
-                                          : s.pick(
-                                              en: 'Reception will approve or reject your new time. Any required deposit stays on the same appointment.',
-                                              am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
-                                              om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
-                                              ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
-                                            )))
+                                            ? (widget.rescheduleAlreadyPaid
+                                                  ? s.pick(
+                                                      en: 'Your new time is confirmed instantly. Your payment and QR ticket are kept, so you do not need to pay again.',
+                                                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
+                                                      om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
+                                                      ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
+                                                    )
+                                                  : s.pick(
+                                                      en: 'Your new time is confirmed instantly. Any required deposit stays on the same appointment.',
+                                                      am: 'አዲሱ የቀጠሮ ሰዓትዎ ወዲያውኑ ተረጋግጧል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
+                                                      om: 'Yeroon haaraan keessan battalumatti mirkanaa\'eera. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
+                                                      ti: 'ሓድሽ ሰዓትኩም ብቕልጡፍ ተረጋጊጹ ኣሎ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
+                                                    ))
+                                            : (widget.rescheduleAlreadyPaid
+                                                  ? s.pick(
+                                                      en: 'Reception will approve or reject your new time. Your payment and QR ticket are kept, so you do not need to pay again.',
+                                                      am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። ክፍያዎና የQR ቲኬትዎ ይቆያሉ፤ እንደገና መክፈል አያስፈልግም።',
+                                                      om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin fi tikkeetiin QR keessan ni turu, kanaaf irra deebi\'anii kaffaluu hin barbaachisu.',
+                                                      ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ክፍሊትኩምን ትኬት QR ኩምን ይቕጽሉ፣ እንደገና ክትከፍሉ ኣይግባእን።',
+                                                    )
+                                                  : s.pick(
+                                                      en: 'Reception will approve or reject your new time. Any required deposit stays on the same appointment.',
+                                                      am: 'የመቀበያ ክፍል አዲሱን ሰዓትዎን ይፈቅዳል ወይም ይክዳል። የሚያስፈልገው ቅድመ ክፍያ በዚያው ቀጠሮ ላይ ይቆያል።',
+                                                      om: 'Kutaan simannaa yeroo haaraa keessan ni hayyama ykn ni dida. Kaffaltiin duraa barbaachisu beellama kana irratti ni turu.',
+                                                      ti: 'ክፍሊ ቅቡልነት ሓድሽ ሰዓትኩም ይፈቕድ ወይ ይኽይድ። ዚድለ መቐደም ክፍሊት ኣብቲ ቆጸራ ይቕጽል።',
+                                                    )))
                                       : widget.facility.approvalPolicy ==
-                                          'MANUAL'
+                                            'MANUAL'
                                       ? s.pick(
                                           en: 'Your request will be sent to reception for review. Your QR ticket unlocks once approved.',
                                           am: 'ጥያቄዎ ወደ መቀበያ ክፍል ለግምገማ ይላካል። ከተፈቀደ በኋላ የQR ቲኬትዎ ይከፈታል።',
@@ -1206,9 +1367,6 @@ class _BookingStepTracker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = Theme.of(context).textTheme;
-
     final steps = isReschedule
         ? <(String, String)>[
             (s.t('New date'), '1'),
@@ -1228,108 +1386,157 @@ class _BookingStepTracker extends StatelessWidget {
         ? 1
         : hasReason
         ? steps.length - 1
-        : (isReschedule ? 2 : 2);
+        : 2;
 
-    final progress = completed ? 1.0 : (activeIndex + 1) / steps.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: Radii.full,
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: c.surface2,
-            color: c.brand,
-          ),
-        ),
-        const SizedBox(height: Space.s8),
-        Text(
-          s.pick(
-            en: 'Step ${activeIndex + 1} of ${steps.length} · ${steps[activeIndex].$1}',
-            am: 'ደረጃ ${activeIndex + 1} ከ ${steps.length} · ${steps[activeIndex].$1}',
-            om: 'Tarkaanfii ${activeIndex + 1} / ${steps.length} · ${steps[activeIndex].$1}',
-            ti: 'ደረጃ ${activeIndex + 1} ካብ ${steps.length} · ${steps[activeIndex].$1}',
-          ),
-          style: t.labelSmall?.copyWith(color: c.text2),
-        ),
-        const SizedBox(height: Space.s8),
-        Wrap(
-          spacing: Space.s8,
-          runSpacing: Space.s8,
-          children: [
-            for (var i = 0; i < steps.length; i++)
-              _BookingStepPill(
+    return Semantics(
+      label: s.pick(
+        en: 'Step ${activeIndex + 1} of ${steps.length} · ${steps[activeIndex].$1}',
+        am: 'ደረጃ ${activeIndex + 1} ከ ${steps.length} · ${steps[activeIndex].$1}',
+        om: 'Tarkaanfii ${activeIndex + 1} / ${steps.length} · ${steps[activeIndex].$1}',
+        ti: 'ደረጃ ${activeIndex + 1} ካብ ${steps.length} · ${steps[activeIndex].$1}',
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            Expanded(
+              child: _BookingStepItem(
                 number: steps[i].$2,
                 label: steps[i].$1,
                 done: completed || i < activeIndex,
                 active: !completed && i == activeIndex,
+                isFirst: i == 0,
+                isLast: i == steps.length - 1,
               ),
-          ],
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _BookingStepPill extends StatelessWidget {
-  const _BookingStepPill({
+class _BookingStepItem extends StatelessWidget {
+  const _BookingStepItem({
     required this.number,
     required this.label,
     required this.done,
     required this.active,
+    required this.isFirst,
+    required this.isLast,
   });
 
   final String number;
   final String label;
   final bool done;
   final bool active;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = Theme.of(context).textTheme;
-    final bg = active
+    final bg = done
+        ? c.success
+        : active
         ? c.brand
-        : done
-        ? c.primaryContainer
-        : c.surface1;
-    final fg = active
-        ? c.onBrand
-        : done
-        ? c.brand
+        : c.surface2;
+    final fg = done || active ? c.onBrand : c.text2;
+    final labelColor = done
+        ? c.success
+        : active
+        ? c.text1
         : c.text2;
-    final border = active || done ? c.brand : c.borderSubtle;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.s12,
-        vertical: Space.s4,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: Radii.full,
-        border: Border.all(color: border),
-      ),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: Space.s4,
-        runSpacing: Space.s2,
-        children: [
-          if (done)
-            Icon(Icons.check_rounded, size: 14, color: fg)
-          else
-            Text('$number.', style: t.labelSmall?.copyWith(color: fg)),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: Text(
-              label,
-              softWrap: true,
-              style: t.labelSmall?.copyWith(color: fg),
+    Widget connector() => Container(height: 3, color: c.borderSubtle);
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              Expanded(child: isFirst ? const SizedBox.shrink() : connector()),
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                child: done
+                    ? Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 26,
+                        color: fg,
+                      )
+                    : Text(
+                        number,
+                        style: t.titleMedium?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+              Expanded(child: isLast ? const SizedBox.shrink() : connector()),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.s8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.s2),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: t.labelLarge?.copyWith(
+              color: labelColor,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SlotAccordion extends StatelessWidget {
+  const _SlotAccordion({
+    required this.title,
+    required this.initiallyExpanded,
+    required this.child,
+  });
+
+  final String title;
+  final bool initiallyExpanded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = Theme.of(context).textTheme;
+    return Material(
+      color: c.surface1,
+      shape: RoundedRectangleBorder(
+        borderRadius: Radii.md,
+        side: BorderSide(color: c.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: Space.s12),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            Space.s12,
+            0,
+            Space.s12,
+            Space.s12,
+          ),
+          title: Text(title, style: t.titleSmall),
+          iconColor: c.brand,
+          collapsedIconColor: c.text2,
+          children: [child],
+        ),
       ),
     );
   }

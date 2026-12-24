@@ -339,6 +339,7 @@ class _PaymentScreenState extends State<PaymentScreen>
             ),
             onBack: () => Navigator.of(context).maybePop(),
           ),
+          onRefresh: _loadAppointment,
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
