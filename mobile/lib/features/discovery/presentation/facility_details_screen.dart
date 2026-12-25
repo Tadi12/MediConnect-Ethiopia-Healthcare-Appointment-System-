@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -290,95 +294,456 @@ class _FacilityDetailsScreenState extends State<FacilityDetailsScreen> {
         ),
       ];
     }
-    return doctors
-        .map(
-          (doc) => Padding(
-            padding: const EdgeInsets.only(bottom: Space.s12),
-            child: StitchCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (ApiConfig.resolveAssetUrl(doc.profilePictureUrl)
-                          .isNotEmpty)
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: c.surface1,
-                            borderRadius: Radii.full,
-                            border: Border.all(color: c.borderSubtle),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Image.network(
-                            ApiConfig.resolveAssetUrl(doc.profilePictureUrl),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                StitchAvatar(name: doc.fullName, size: 48),
-                          ),
-                        )
-                      else
-                        StitchAvatar(name: doc.fullName, size: 48),
-                      const SizedBox(width: Space.s12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(doc.fullName, style: t.titleMedium),
-                            if (doc.qualification != null &&
-                                doc.qualification!.isNotEmpty) ...[
-                              const SizedBox(height: Space.s2),
-                              Text(
-                                doc.qualification!,
-                                style: t.bodyMedium?.copyWith(color: c.text2),
-                              ),
-                            ],
-                            const SizedBox(height: Space.s4),
-                            Text(
-                              '${doc.consultationFeeEtb.toStringAsFixed(0)} ETB · ${doc.spokenLanguages}',
-                              style: t.bodySmall?.copyWith(
-                                color: c.text3,
-                                fontFeatures: AppType.tabular,
-                              ),
-                            ),
-                          ],
-                        ),
+    return [
+      _DoctorLensSlider(
+        doctors: doctors,
+        isAm: isAm,
+        onViewProfile: _openDoctorProfile,
+        onBook: widget.onSelectDoctor,
+      ),
+    ];
+  }
+}
+
+/// Horizontal doctor slider with a lens fixed at the middle of the frame.
+///
+/// Fast scrolling adds bulge. Slides passing through the lens swell toward
+/// the viewer and bend, then flatten again as the scroll settles.
+class _DoctorLensSlider extends StatefulWidget {
+  const _DoctorLensSlider({
+    required this.doctors,
+    required this.isAm,
+    required this.onViewProfile,
+    required this.onBook,
+  });
+
+  final List<DoctorSummary> doctors;
+  final bool isAm;
+  final void Function(DoctorSummary doctor) onViewProfile;
+  final void Function(DoctorSummary doctor) onBook;
+
+  @override
+  State<_DoctorLensSlider> createState() => _DoctorLensSliderState();
+}
+
+class _DoctorLensSliderState extends State<_DoctorLensSlider>
+    with SingleTickerProviderStateMixin {
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _offset = ValueNotifier<double>(0);
+  final ValueNotifier<double> _bulge = ValueNotifier<double>(0);
+  final ValueNotifier<int> _page = ValueNotifier<int>(0);
+  late final AnimationController _settleController;
+  Timer? _settleTimer;
+  double _lastOffset = 0;
+  double _extent = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _settleController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    )..addListener(_onSettleTick);
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final offset = _scrollController.offset;
+    final delta = (offset - _lastOffset).abs();
+    _lastOffset = offset;
+    _offset.value = offset;
+    final count = widget.doctors.length;
+    if (count > 0) {
+      _page.value = (offset / _extent).round().clamp(0, count - 1);
+    }
+    final target = math.min(0.14, delta * 0.008);
+    if (target > _bulge.value) {
+      _settleController.stop();
+      _bulge.value = target;
+    }
+    _settleTimer?.cancel();
+    _settleTimer = Timer(const Duration(milliseconds: 90), _startSettle);
+  }
+
+  double _settleStart = 0;
+
+  void _startSettle() {
+    _settleStart = _bulge.value;
+    _settleController.forward(from: 0);
+  }
+
+  void _onSettleTick() {
+    _bulge.value = _settleStart * (1 - _settleController.value);
+  }
+
+  void _goToPage(int index) {
+    if (!_scrollController.hasClients) return;
+    final target = (index * _extent).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _settleTimer?.cancel();
+    _settleController.dispose();
+    _scrollController.dispose();
+    _offset.dispose();
+    _bulge.dispose();
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = widget.doctors.length;
+        if (count == 0) return const SizedBox.shrink();
+        final viewport = constraints.maxWidth;
+        final cardWidth = math.min(viewport * 0.72, 300.0);
+        const gap = Space.s12;
+        final sidePad = math.max(0.0, (viewport - cardWidth) / 2);
+        final extent = cardWidth + gap;
+        _extent = extent;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 344,
+              child: ListView.separated(
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: EdgeInsets.symmetric(horizontal: sidePad),
+                itemCount: count,
+                separatorBuilder: (_, _) => const SizedBox(width: gap),
+                itemBuilder: (context, index) {
+                  return SizedBox(
+                    width: cardWidth,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_offset, _bulge]),
+                      builder: (context, child) {
+                        final center =
+                            sidePad +
+                            index * extent +
+                            cardWidth / 2 -
+                            _offset.value;
+                        final raw = (center - viewport / 2) / (viewport / 2);
+                        final d = raw.clamp(-1.0, 1.0);
+                        // Lens influence is strongest at the middle of the frame.
+                        final influence = math.exp(-math.pow(d * 2.6, 2));
+                        final b = _bulge.value * influence;
+                        final scaleX = 1 + b * 0.75;
+                        final scaleY = 1 + b * 1.35;
+                        final angle = -d * b * 0.55;
+                        final matrix = Matrix4.identity()
+                          ..setEntry(3, 2, 0.0016)
+                          ..rotateY(angle)
+                          ..scaleByDouble(scaleX, scaleY, 1, 1);
+                        return Transform(
+                          alignment: Alignment.center,
+                          transform: matrix,
+                          child: child,
+                        );
+                      },
+                      child: _DoctorSlideCard(
+                        doctor: widget.doctors[index],
+                        isAm: widget.isAm,
+                        onViewProfile: () =>
+                            widget.onViewProfile(widget.doctors[index]),
+                        onBook: () => widget.onBook(widget.doctors[index]),
                       ),
-                    ],
-                  ),
-                  if (doc.bio != null && doc.bio!.isNotEmpty) ...[
-                    const SizedBox(height: Space.s8),
-                    Text(
-                      doc.bio!,
-                      style: t.bodySmall?.copyWith(color: c.text2),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (count > 1) ...[
+              const SizedBox(height: Space.s12),
+              _SliderDots(count: count, page: _page, onSelected: _goToPage),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DoctorSlideCard extends StatelessWidget {
+  const _DoctorSlideCard({
+    required this.doctor,
+    required this.isAm,
+    required this.onViewProfile,
+    required this.onBook,
+  });
+
+  final DoctorSummary doctor;
+  final bool isAm;
+  final VoidCallback onViewProfile;
+  final VoidCallback onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    final picture = ApiConfig.resolveAssetUrl(doctor.profilePictureUrl);
+    final bio = doctor.bio?.trim() ?? '';
+
+    Widget avatar(double size) {
+      final fallback = StitchAvatar(name: doctor.fullName, size: size);
+      if (picture.isEmpty) return fallback;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: c.surface1,
+          borderRadius: Radii.full,
+          border: Border.all(color: c.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.network(
+          picture,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      );
+    }
+
+    return StitchCard(
+      padding: const EdgeInsets.all(Space.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: Space.s12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  c.brand.withValues(alpha: 0.16),
+                  c.brandCyan.withValues(alpha: 0.14),
+                ],
+              ),
+              borderRadius: Radii.lg,
+            ),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.surface1,
+                  border: Border.all(color: c.brand, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: c.brand.withValues(alpha: 0.18),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
-                  const SizedBox(height: Space.s12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _openDoctorProfile(doc),
-                          child: Text(isAm ? 'መገለጫ' : 'View Profile'),
-                        ),
-                      ),
-                      const SizedBox(width: Space.s8),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => widget.onSelectDoctor(doc),
-                          child: Text(isAm ? 'አሁን ይያዙ' : 'Book Now'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
+                child: avatar(72.0),
               ),
             ),
           ),
-        )
-        .toList();
+          const SizedBox(height: Space.s12),
+          Text(
+            doctor.fullName,
+            style: t.titleMedium,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (doctor.qualification != null &&
+              doctor.qualification!.isNotEmpty) ...[
+            const SizedBox(height: Space.s2),
+            Text(
+              doctor.qualification!,
+              style: t.bodySmall?.copyWith(color: c.text2),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          const SizedBox(height: Space.s8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _InfoPill(
+                icon: Icons.payments_outlined,
+                label: '${doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
+              ),
+              const SizedBox(width: Space.s4),
+              Flexible(
+                child: _InfoPill(
+                  icon: Icons.translate_rounded,
+                  label: doctor.spokenLanguages,
+                ),
+              ),
+            ],
+          ),
+          if (bio.isNotEmpty) ...[
+            const SizedBox(height: Space.s8),
+            Expanded(
+              child: Text(
+                bio,
+                style: t.bodySmall?.copyWith(color: c.text2),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ] else
+            const Spacer(),
+          const SizedBox(height: Space.s8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onViewProfile,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+                    minimumSize: const Size(0, 40),
+                  ),
+                  child: Text(
+                    isAm ? 'መገለጫ' : 'View Profile',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onBook,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+                    minimumSize: const Size(0, 40),
+                  ),
+                  child: Text(
+                    isAm ? 'አሁን ይያዙ' : 'Book Now',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s8, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: Radii.full,
+        border: Border.all(color: c.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: c.brand),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: t.labelSmall?.copyWith(
+                color: c.text2,
+                fontFeatures: AppType.tabular,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dots under the doctor slider. The active dot grows into a pill.
+class _SliderDots extends StatelessWidget {
+  const _SliderDots({
+    required this.count,
+    required this.page,
+    required this.onSelected,
+  });
+
+  final int count;
+  final ValueListenable<int> page;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ValueListenableBuilder<int>(
+      valueListenable: page,
+      builder: (context, active, _) {
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s8,
+            vertical: 4,
+          ),
+          decoration: BoxDecoration(
+            color: c.surface1,
+            borderRadius: Radii.full,
+            border: Border.all(color: c.borderSubtle),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < count; i++)
+                Semantics(
+                  button: true,
+                  selected: i == active,
+                  label: '${i + 1} / $count',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelected(i),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 6,
+                      ),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        width: i == active ? 22.0 : 8.0,
+                        height: 8.0,
+                        decoration: BoxDecoration(
+                          color: i == active ? c.brand : c.borderStrong,
+                          borderRadius: Radii.full,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

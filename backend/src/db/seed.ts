@@ -496,11 +496,13 @@ export async function seedDatabase(): Promise<void> {
       const docRes = await client.query<{ doctor_id: string }>(
         `INSERT INTO doctors (
           user_id, facility_id, department_id, specialization_id,
-          full_name, qualification, license_number, consultation_fee_etb, bio
+          full_name, qualification, license_number, consultation_fee_etb, bio,
+          profile_picture_url
         ) VALUES (
           $1, $2, $3, $4,
           'Dr. Selamawit Tadesse', 'MD, Consultant Cardiologist', 'ET-MD-9001', 500.00,
-          'Senior cardiologist specializing in preventive and clinical cardiology.'
+          'Senior cardiologist specializing in preventive and clinical cardiology.',
+          '/uploads/avatars/doctors/selamawit-tadesse.jpg'
         ) RETURNING doctor_id`,
         [doctorUserId, facilityId, deptId, cardioId]
       );
@@ -513,6 +515,129 @@ export async function seedDatabase(): Promise<void> {
             break_start, break_end, slot_duration_min
           ) VALUES ($1, $2, $3, '09:00', '17:00', '12:00', '13:00', 30)`,
           [doctorId, facilityId, day]
+        );
+      }
+    } else {
+      doctorId = existingDoc.rows[0].doctor_id;
+      await client.query(
+        `UPDATE doctors
+         SET profile_picture_url = COALESCE(profile_picture_url, $2)
+         WHERE doctor_id = $1`,
+        [doctorId, '/uploads/avatars/doctors/selamawit-tadesse.jpg']
+      );
+    }
+
+    // 4b. Seed two ALERT Hospital doctors with weekly schedules (idempotent).
+    const alertFacilityId = facilityIds.get('ALERT Hospital')!;
+    const alertDeptRes = await client.query<{
+      department_id: string;
+      name: string;
+    }>(
+      `SELECT department_id, name FROM departments WHERE facility_id = $1`,
+      [alertFacilityId]
+    );
+    const alertDept = (name: string) =>
+      alertDeptRes.rows.find((row) => row.name === name)?.department_id!;
+    const specRes = await client.query<{
+      specialization_id: string;
+      name_en: string;
+    }>(`SELECT specialization_id, name_en FROM specializations`);
+    const specId = (nameEn: string) =>
+      specRes.rows.find((row) => row.name_en === nameEn)?.specialization_id!;
+
+    const alertDoctors = [
+      {
+        email: 'hanna.bekele@mediconnect.et',
+        phone: '+251911000101',
+        fullName: 'Dr. Hanna Bekele',
+        qualification: 'MD, Dermatologist',
+        license: 'ET-MD-9002',
+        fee: 400,
+        years: 10,
+        bio: 'Dermatologist with 10 years of experience in skin, hair, and nail conditions.',
+        photo: '/uploads/avatars/doctors/hanna-bekele.jpg',
+        department: 'Dermatology',
+        specialization: 'Dermatology',
+        start: '09:00',
+        end: '17:00',
+        breakStart: '12:00',
+        breakEnd: '13:00',
+      },
+      {
+        email: 'dawit.alemu@mediconnect.et',
+        phone: '+251911000102',
+        fullName: 'Dr. Dawit Alemu',
+        qualification: 'MD, Rehabilitation Medicine',
+        license: 'ET-MD-9003',
+        fee: 350,
+        years: 6,
+        bio: 'Rehabilitation physician focused on physical recovery and long-term care.',
+        photo: '/uploads/avatars/doctors/dawit-alemu.jpg',
+        department: 'Rehabilitation',
+        specialization: 'General Practice',
+        start: '08:30',
+        end: '16:30',
+        breakStart: '12:30',
+        breakEnd: '13:30',
+      },
+    ];
+
+    for (const doc of alertDoctors) {
+      const existingUser = await client.query<{ user_id: string }>(
+        `SELECT user_id FROM users WHERE email = $1`,
+        [doc.email]
+      );
+      if (existingUser.rowCount && existingUser.rowCount > 0) {
+        await client.query(
+          `UPDATE doctors
+           SET profile_picture_url = COALESCE(profile_picture_url, $2)
+           WHERE user_id = $1`,
+          [existingUser.rows[0].user_id, doc.photo]
+        );
+        continue;
+      }
+      const userRes = await client.query<{ user_id: string }>(
+        `INSERT INTO users (phone_e164, email, password_hash, role, is_email_verified, is_phone_verified)
+         VALUES ($1, $2, $3, 'DOCTOR', TRUE, TRUE)
+         RETURNING user_id`,
+        [doc.phone, doc.email, defaultPasswordHash]
+      );
+      const docRes = await client.query<{ doctor_id: string }>(
+        `INSERT INTO doctors (
+           user_id, facility_id, department_id, specialization_id,
+           full_name, qualification, license_number, consultation_fee_etb,
+           bio, spoken_languages, years_experience, profile_picture_url
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'English, Amharic', $10, $11)
+         RETURNING doctor_id`,
+        [
+          userRes.rows[0].user_id,
+          alertFacilityId,
+          alertDept(doc.department),
+          specId(doc.specialization),
+          doc.fullName,
+          doc.qualification,
+          doc.license,
+          doc.fee,
+          doc.bio,
+          doc.years,
+          doc.photo,
+        ]
+      );
+      for (const day of [1, 2, 3, 4, 5]) {
+        await client.query(
+          `INSERT INTO doctor_schedules (
+            doctor_id, facility_id, day_of_week, start_time, end_time,
+            break_start, break_end, slot_duration_min
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, 30)`,
+          [
+            docRes.rows[0].doctor_id,
+            alertFacilityId,
+            day,
+            doc.start,
+            doc.end,
+            doc.breakStart,
+            doc.breakEnd,
+          ]
         );
       }
     }

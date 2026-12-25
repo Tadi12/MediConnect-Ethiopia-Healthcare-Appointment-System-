@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/l10n/app_strings.dart';
 import 'core/services/app_services.dart';
+import 'core/services/app_update_service.dart';
 import 'core/services/error_tracking_service.dart';
 import 'core/services/location_service.dart';
 import 'core/services/payment_deep_link_service.dart';
@@ -18,6 +19,7 @@ import 'core/services/voice_input_service.dart';
 import 'core/services/voice_output_service.dart';
 import 'core/storage/app_settings_storage.dart';
 import 'core/storage/secure_token_storage.dart';
+import 'core/widgets/app_update_dialog.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'features/auth/data/auth_api_client.dart';
@@ -112,6 +114,7 @@ class MediConnectApp extends StatelessWidget {
     this.facilityApplicationGateway,
     this.pushService,
     this.paymentDeepLinks,
+    this.appUpdateService,
     this.showSplash = true,
   });
 
@@ -120,6 +123,7 @@ class MediConnectApp extends StatelessWidget {
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
   final PaymentDeepLinkSource? paymentDeepLinks;
+  final AppUpdateService? appUpdateService;
   final bool showSplash;
 
   @override
@@ -182,6 +186,7 @@ class MediConnectApp extends StatelessWidget {
                 facilityApplicationGateway: facilityApplicationGateway,
                 pushService: pushService,
                 paymentDeepLinks: paymentDeepLinks,
+                appUpdateService: appUpdateService,
                 showSplash: showSplash,
               ),
             );
@@ -197,19 +202,21 @@ class _AuthGate extends StatefulWidget {
     this.facilityApplicationGateway,
     this.pushService,
     this.paymentDeepLinks,
+    this.appUpdateService,
     this.showSplash = true,
   });
 
   final FacilityApplicationGateway? facilityApplicationGateway;
   final PushNotificationService? pushService;
   final PaymentDeepLinkSource? paymentDeepLinks;
+  final AppUpdateService? appUpdateService;
   final bool showSplash;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
 }
 
-class _AuthGateState extends State<_AuthGate> {
+class _AuthGateState extends State<_AuthGate> with WidgetsBindingObserver {
   late bool _showSplash = widget.showSplash;
   bool _showWelcome = true;
   bool _showRegister = false;
@@ -219,6 +226,10 @@ class _AuthGateState extends State<_AuthGate> {
   late final PushNotificationService _pushService;
   late final bool _ownsPushService;
   late final PaymentDeepLinkSource _paymentDeepLinks;
+  late final AppUpdateService _appUpdateService;
+  bool _checkingUpdate = false;
+  bool _updateDialogOpen = false;
+  String? _dismissedUpdateKey;
   StreamSubscription<Uri>? _paymentDeepLinkSub;
   PaymentDeepLink? _pendingPaymentLink;
   String? _lastOpenedPaymentKey;
@@ -228,6 +239,8 @@ class _AuthGateState extends State<_AuthGate> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appUpdateService = widget.appUpdateService ?? AppUpdateService();
     _ownsPushService = widget.pushService == null;
     _pushService =
         widget.pushService ??
@@ -253,8 +266,45 @@ class _AuthGateState extends State<_AuthGate> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<AuthBloc>().add(const AuthSessionRestoreRequested());
+        if (!_showSplash) {
+          unawaited(_checkForUpdate());
+        }
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (_checkingUpdate || _updateDialogOpen || !mounted) return;
+    _checkingUpdate = true;
+    AppUpdateInfo? update;
+    try {
+      update = await _appUpdateService.checkForUpdate();
+    } finally {
+      _checkingUpdate = false;
+    }
+    final pending = update;
+    if (!mounted || pending == null) return;
+    if (!pending.force && _dismissedUpdateKey == pending.key) return;
+    _updateDialogOpen = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !pending.force,
+        builder: (_) => AppUpdateDialog(update: pending),
+      );
+    } finally {
+      _updateDialogOpen = false;
+    }
+    if (!pending.force) {
+      _dismissedUpdateKey = pending.key;
+    }
   }
 
   Future<void> _initPaymentDeepLinks() async {
@@ -323,6 +373,7 @@ class _AuthGateState extends State<_AuthGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_paymentDeepLinkSub?.cancel());
     if (_ownsPushService) {
       unawaited(_pushService.dispose());
@@ -391,74 +442,78 @@ class _AuthGateState extends State<_AuthGate> {
                 onComplete: () {
                   if (mounted) {
                     setState(() => _showSplash = false);
+                    unawaited(_checkForUpdate());
                   }
                 },
               )
             : BlocBuilder<AuthBloc, AuthState>(
                 key: const ValueKey('mediconnect-auth-gate'),
                 builder: (context, state) {
-          if (state is AuthAuthenticated) {
-            return HomeShellScreen(
-              session: state.session,
-              facilityApplicationGateway: widget.facilityApplicationGateway,
-            );
-          }
-          if (state is AuthOtpPending) {
-            return OtpVerifyScreen(
-              email: state.email,
-              feedback: state.feedback,
-            );
-          }
-          if (_showForgotPassword) {
-            return ForgotPasswordScreen(
-              api: context.read<AuthBloc>().api,
-              onDone: () => setState(() => _showForgotPassword = false),
-            );
-          }
-          if (_showApplicantRegistration) {
-            return ApplicantRegistrationScreen(
-              onBackToLogin: () =>
-                  setState(() => _showApplicantRegistration = false),
-            );
-          }
-          if (_showRegister) {
-            return RegisterScreen(
-              onBackToLogin: () => setState(() => _showRegister = false),
-            );
-          }
-          if (_showWelcome) {
-            return PopScope(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop && Platform.isAndroid) {
-                  SystemNavigator.pop();
-                }
-              },
-              child: WelcomeScreen(
-                onGetStarted: () => setState(() {
-                  _showWelcome = false;
-                  _showRegister = true;
-                }),
-                onLogin: () => setState(() {
-                  _showWelcome = false;
-                }),
-                onRegisterFacility: () => setState(() {
-                  _showWelcome = false;
-                  _showApplicantRegistration = true;
-                }),
+                  if (state is AuthAuthenticated) {
+                    return HomeShellScreen(
+                      session: state.session,
+                      facilityApplicationGateway:
+                          widget.facilityApplicationGateway,
+                    );
+                  }
+                  if (state is AuthOtpPending) {
+                    return OtpVerifyScreen(
+                      email: state.email,
+                      feedback: state.feedback,
+                    );
+                  }
+                  if (_showForgotPassword) {
+                    return ForgotPasswordScreen(
+                      api: context.read<AuthBloc>().api,
+                      onDone: () => setState(() => _showForgotPassword = false),
+                    );
+                  }
+                  if (_showApplicantRegistration) {
+                    return ApplicantRegistrationScreen(
+                      onBackToLogin: () =>
+                          setState(() => _showApplicantRegistration = false),
+                    );
+                  }
+                  if (_showRegister) {
+                    return RegisterScreen(
+                      onBackToLogin: () =>
+                          setState(() => _showRegister = false),
+                    );
+                  }
+                  if (_showWelcome) {
+                    return PopScope(
+                      canPop: false,
+                      onPopInvokedWithResult: (didPop, result) {
+                        if (!didPop && Platform.isAndroid) {
+                          SystemNavigator.pop();
+                        }
+                      },
+                      child: WelcomeScreen(
+                        onGetStarted: () => setState(() {
+                          _showWelcome = false;
+                          _showRegister = true;
+                        }),
+                        onLogin: () => setState(() {
+                          _showWelcome = false;
+                        }),
+                        onRegisterFacility: () => setState(() {
+                          _showWelcome = false;
+                          _showApplicantRegistration = true;
+                        }),
+                      ),
+                    );
+                  }
+                  return LoginScreen(
+                    onCreateAccount: () => setState(() => _showRegister = true),
+                    onForgotPassword: () =>
+                        setState(() => _showForgotPassword = true),
+                    onRegisterFacility: () =>
+                        setState(() => _showApplicantRegistration = true),
+                    onBack: () => setState(() => _showWelcome = true),
+                  );
+                },
               ),
-            );
-          }
-          return LoginScreen(
-            onCreateAccount: () => setState(() => _showRegister = true),
-            onForgotPassword: () => setState(() => _showForgotPassword = true),
-            onRegisterFacility: () =>
-                setState(() => _showApplicantRegistration = true),
-            onBack: () => setState(() => _showWelcome = true),
-          );
-        },
       ),
-    ),
-  );
+    );
   }
 }

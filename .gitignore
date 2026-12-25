@@ -20,6 +20,11 @@ backend/dist/
 backend/coverage/
 backend/private-uploads/
 backend/uploads/
+!backend/uploads/
+backend/uploads/*
+!backend/uploads/avatars/
+backend/uploads/avatars/*
+!backend/uploads/avatars/doctors/
 *.log
 
 # Flutter / Mobile
