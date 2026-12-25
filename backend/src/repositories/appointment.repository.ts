@@ -378,7 +378,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
 
   async findById(appointmentId: string): Promise<AppointmentRecord | null> {
     const res = await this.pool.query(
-      `SELECT a.*, f.approval_policy FROM appointments a LEFT JOIN healthcare_facilities f ON f.facility_id = a.facility_id WHERE a.appointment_id = $1 LIMIT 1`,
+      `SELECT a.*, f.approval_policy, f.deposit_required AS facility_deposit_required FROM appointments a LEFT JOIN healthcare_facilities f ON f.facility_id = a.facility_id WHERE a.appointment_id = $1 LIMIT 1`,
       [appointmentId]
     );
     return res.rowCount ? this.mapAppointment(res.rows[0]) : null;
@@ -432,7 +432,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
     const rowsRes = await this.pool.query(
       `SELECT a.*, q.signature_hmac AS qr_hmac, q.expires_at AS qr_expires_at,
               fac.name AS facility_name,
-              fac.deposit_required AS facility_deposit_required,
+              (fac.deposit_required OR fac.approval_policy = 'AUTO_CONFIRM') AS facility_deposit_required,
               fac.approval_policy AS facility_approval_policy,
               doc.full_name AS doctor_name,
               dep.name AS department_name,

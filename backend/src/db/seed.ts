@@ -386,6 +386,27 @@ export async function seedDatabase(): Promise<void> {
           'Dermatology',
         ],
       },
+      {
+        name: 'Medhin Primary Hospital',
+        nameAmharic: 'መድኅን ፕራይመሪ ሆስፒታል',
+        facilityType: 'Primary Hospital',
+        subCity: 'Piyassa',
+        address: 'Woldia Piyassa',
+        latitude: 11.8300866,
+        longitude: 39.5994134,
+        operatingHours: '24/7 emergency',
+        about:
+          'A private primary hospital in Woldia providing quality healthcare services, expert doctors and modern diagnostics.',
+        services:
+          'General medicine, surgery, maternity, pediatrics, radiology, laboratory, emergency',
+        departments: [
+          'General Practice',
+          'Surgery',
+          'Obstetrics & Gynecology',
+          'Pediatrics',
+          'Laboratory',
+        ],
+      },
     ];
 
     const facilityIds = new Map<string, string>();
@@ -475,6 +496,15 @@ export async function seedDatabase(): Promise<void> {
            approval_policy = 'MANUAL',
            updated_at = NOW()
        WHERE name = 'Black Lion Specialized Hospital'`
+    );
+
+    // Instant-confirm hospitals require the consultation deposit to confirm the
+    // booking, so enable deposits for all AUTO_CONFIRM facilities.
+    await client.query(
+      `UPDATE healthcare_facilities
+       SET deposit_required = TRUE,
+           updated_at = NOW()
+       WHERE approval_policy = 'AUTO_CONFIRM'`
     );
 
     const facilityId = facilityIds.get('Black Lion Specialized Hospital')!;

@@ -76,7 +76,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build apk --release --dart-define=API_BASE_URL=https://mediconnect-api-lpzi.onrender.com/api/v1
+        run: flutter build apk --release --build-name="${GITHUB_REF_NAME#v}" --build-number="${GITHUB_RUN_NUMBER}" --dart-define=API_BASE_URL=https://mediconnect-api-lpzi.onrender.com/api/v1
 
       - name: Verify generated APK and release signature
         run: |

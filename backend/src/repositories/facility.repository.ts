@@ -260,10 +260,13 @@ export class PostgresFacilityRepository implements FacilityRepository {
     const params: unknown[] = [];
 
     if (filter.q) {
-      params.push(`%${filter.q}%`);
-      const idx = params.length;
+      const q = filter.q.trim();
+      params.push(`${q}%`);
+      const prefixIdx = params.length;
+      params.push(`%${q}%`);
+      const containsIdx = params.length;
       conditions.push(
-        `(f.name ILIKE $${idx} OR f.city ILIKE $${idx} OR f.sub_city ILIKE $${idx} OR f.region ILIKE $${idx} OR COALESCE(f.services, '') ILIKE $${idx})`
+        `(f.name ILIKE $${prefixIdx} OR f.city ILIKE $${prefixIdx} OR f.sub_city ILIKE $${prefixIdx} OR f.region ILIKE $${prefixIdx} OR COALESCE(f.services, '') ILIKE $${containsIdx})`
       );
     }
     if (filter.facilityType) {

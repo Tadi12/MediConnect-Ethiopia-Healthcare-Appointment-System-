@@ -120,7 +120,7 @@ export class PostgresPaymentRepository implements PaymentRepository {
     doctorId: string;
   }): Promise<DepositRequirement> {
     const res = await this.pool.query(
-      `SELECT f.deposit_required, d.consultation_fee_etb
+      `SELECT f.deposit_required, f.approval_policy, d.consultation_fee_etb
        FROM healthcare_facilities f
        JOIN doctors d ON d.facility_id = f.facility_id
        WHERE f.facility_id = $1 AND d.doctor_id = $2
@@ -129,8 +129,13 @@ export class PostgresPaymentRepository implements PaymentRepository {
     );
     if (!res.rowCount) return { depositRequired: false, amountEtb: 0 };
     const row = res.rows[0];
+    // Instant-confirm hospitals require the consultation deposit to confirm the
+    // booking, so treat AUTO_CONFIRM facilities as deposit-required even when
+    // the opt-in flag is false.
+    const depositRequired =
+      Boolean(row.deposit_required) || row.approval_policy === 'AUTO_CONFIRM';
     return {
-      depositRequired: Boolean(row.deposit_required),
+      depositRequired,
       amountEtb: Number(row.consultation_fee_etb ?? 0),
     };
   }

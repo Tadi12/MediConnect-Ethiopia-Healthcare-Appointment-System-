@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -48,6 +50,7 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
   final Set<String> _bookmarkedIds = {};
   FacilitySummary? _mapSelectedFacility;
   bool _showMap = false;
@@ -70,6 +73,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     if (_listeningVoiceSearch) {
       _voiceInput?.cancel();
     }
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -603,7 +607,17 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           child: TextField(
                             controller: _searchController,
                             textInputAction: TextInputAction.search,
-                            onSubmitted: (_) => _triggerSearch(),
+                            onChanged: (_) {
+                              _searchDebounce?.cancel();
+                              _searchDebounce = Timer(
+                                const Duration(milliseconds: 300),
+                                _triggerSearch,
+                              );
+                            },
+                            onSubmitted: (_) {
+                              _searchDebounce?.cancel();
+                              _triggerSearch();
+                            },
                             decoration: InputDecoration(
                               hintText: isAm
                                   ? 'ተቋም፣ አገልግሎት ወይም አካባቢ ይፈልጉ'
