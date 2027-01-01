@@ -120,6 +120,7 @@ class AppointmentItem extends Equatable {
     required this.endTime,
     required this.status,
     this.visitType = 'INITIAL',
+    this.consultationMode = 'IN_PERSON',
     this.doctorName,
     this.facilityName,
     this.patientName,
@@ -162,6 +163,7 @@ class AppointmentItem extends Equatable {
   final String endTime;
   final String status;
   final String visitType;
+  final String consultationMode;
   final String? doctorName;
   final String? facilityName;
   final String? patientName;
@@ -196,6 +198,15 @@ class AppointmentItem extends Equatable {
 
   bool get isReceptionReview => (approvalPolicy ?? 'MANUAL') == 'MANUAL';
 
+  bool get isVideo => consultationMode == 'VIDEO';
+
+  // 'Approved' still waits for the deposit payment, so it cannot join.
+  bool get canJoinVideoCall =>
+      isVideo &&
+      (status == 'Confirmed' ||
+          status == 'Checked-In' ||
+          status == 'In-Consultation');
+
   bool get needsDeposit =>
       ((status == 'Pending' && (approvalPolicy ?? 'MANUAL') == 'AUTO_CONFIRM') ||
               status == 'Approved') &&
@@ -220,6 +231,8 @@ class AppointmentItem extends Equatable {
       endTime: json['endTime'] as String,
       status: json['status'] as String,
       visitType: (json['visitType'] as String?) ?? 'INITIAL',
+      consultationMode:
+          (json['consultationMode'] as String?) ?? 'IN_PERSON',
       doctorName: json['doctorName'] as String?,
       facilityName: json['facilityName'] as String?,
       patientName: json['patientName'] as String?,
@@ -265,6 +278,7 @@ class AppointmentItem extends Equatable {
     endTime,
     status,
     visitType,
+    consultationMode,
     doctorName,
     facilityName,
     patientName,
@@ -297,6 +311,35 @@ class AppointmentItem extends Equatable {
     approvalPolicy,
     rejectionReason,
   ];
+}
+
+class VideoTokenItem extends Equatable {
+  const VideoTokenItem({
+    required this.appId,
+    required this.channelName,
+    required this.token,
+    required this.uid,
+    required this.expiresInSeconds,
+  });
+
+  final String appId;
+  final String channelName;
+  final String token;
+  final int uid;
+  final int expiresInSeconds;
+
+  factory VideoTokenItem.fromJson(Map<String, dynamic> json) {
+    return VideoTokenItem(
+      appId: json['appId'] as String,
+      channelName: json['channelName'] as String,
+      token: json['token'] as String,
+      uid: (json['uid'] as num).toInt(),
+      expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 3600,
+    );
+  }
+
+  @override
+  List<Object?> get props => [appId, channelName, token, uid, expiresInSeconds];
 }
 
 class DependentItem extends Equatable {

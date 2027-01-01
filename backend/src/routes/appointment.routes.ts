@@ -7,6 +7,7 @@ import {
 } from '../middleware/auth.middleware';
 import type { StaffFacilityResolver } from '../repositories/staffFacility.repository';
 import { AppointmentService } from '../services/appointment.service';
+import type { VideoService } from '../services/video.service';
 
 const bookSchema = z.object({
   doctorId: z.string().uuid(),
@@ -14,6 +15,7 @@ const bookSchema = z.object({
   slotId: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
   visitType: z.enum(['INITIAL', 'FOLLOW_UP']).default('INITIAL'),
+  consultationMode: z.enum(['IN_PERSON', 'VIDEO']).default('IN_PERSON'),
   reasonForVisit: z.string().max(1000).optional(),
   dependentId: z.string().uuid().optional(),
 });
@@ -60,7 +62,8 @@ const cancelSchema = z.object({
 
 export function createAppointmentRouter(
   appointmentService: AppointmentService,
-  resolveStaffFacility?: StaffFacilityResolver
+  resolveStaffFacility?: StaffFacilityResolver,
+  videoService?: VideoService
 ): Router {
   const router = Router();
 
@@ -314,6 +317,31 @@ export function createAppointmentRouter(
           userId: req.user!.sub,
         });
         res.status(200).json(status);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:id/video-token',
+    requireAuth,
+    requireRole('PATIENT', 'DOCTOR'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        if (!videoService) {
+          res.status(503).json({
+            error: 'Video consultation is not configured',
+            code: 'VIDEO_NOT_CONFIGURED',
+          });
+          return;
+        }
+        const token = await videoService.createToken({
+          appointmentId: String(req.params.id),
+          userId: req.user!.sub,
+          role: req.user!.role as 'PATIENT' | 'DOCTOR',
+        });
+        res.status(200).json(token);
       } catch (err) {
         next(err);
       }

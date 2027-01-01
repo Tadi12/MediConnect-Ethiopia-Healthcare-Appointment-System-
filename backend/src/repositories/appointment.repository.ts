@@ -60,6 +60,8 @@ export interface PendingRescheduleRequest {
 
 export type VisitType = 'INITIAL' | 'FOLLOW_UP';
 
+export type ConsultationMode = 'IN_PERSON' | 'VIDEO';
+
 export type SupportedLanguage = 'en' | 'am' | 'om' | 'ti';
 
 export interface ReminderAppointmentRecord {
@@ -87,6 +89,7 @@ export interface AppointmentRecord {
   startTime: string;
   endTime: string;
   visitType: VisitType;
+  consultationMode: ConsultationMode;
   reasonForVisit: string | null;
   consultationSummary?: string | null;
   followUpRecommendation?: 'NONE' | '2_WEEKS' | '1_MONTH' | null;
@@ -141,6 +144,7 @@ export interface BookAppointmentInput {
   slotId: string;
   idempotencyKey: string;
   visitType: VisitType;
+  consultationMode?: ConsultationMode;
   reasonForVisit?: string;
   dependentId?: string | null;
 }
@@ -299,6 +303,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
       startTime: String(row.start_time).slice(0, 5),
       endTime: String(row.end_time).slice(0, 5),
       visitType: row.visit_type as VisitType,
+      consultationMode:
+        (row.consultation_mode as ConsultationMode) ?? 'IN_PERSON',
       reasonForVisit: row.reason_for_visit ? String(row.reason_for_visit) : null,
       consultationSummary: row.consultation_summary
         ? String(row.consultation_summary)
@@ -606,8 +612,8 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
         `INSERT INTO appointments (
           appointment_id, patient_id, doctor_id, facility_id, slot_id, reference_code,
           idempotency_key, appointment_date, start_time, end_time,
-          visit_type, reason_for_visit, status, qr_token_hash, dependent_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+          visit_type, consultation_mode, reason_for_visit, status, qr_token_hash, dependent_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         RETURNING *`,
         [
           appointmentId,
@@ -621,6 +627,7 @@ export class PostgresAppointmentRepository implements AppointmentRepository {
           startTimeEat,
           endTimeEat,
           input.visitType,
+          input.consultationMode ?? 'IN_PERSON',
           input.reasonForVisit || null,
           outcome.status,
           qrTokenHash,

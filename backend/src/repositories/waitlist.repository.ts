@@ -176,6 +176,9 @@ function mapAppointment(row: Record<string, unknown>): AppointmentRecord {
     startTime: String(row.start_time).slice(0, 5),
     endTime: String(row.end_time).slice(0, 5),
     visitType: row.visit_type as VisitType,
+    consultationMode:
+      (row.consultation_mode as AppointmentRecord['consultationMode']) ??
+      'IN_PERSON',
     reasonForVisit: row.reason_for_visit ? String(row.reason_for_visit) : null,
     consultationSummary: row.consultation_summary
       ? String(row.consultation_summary)

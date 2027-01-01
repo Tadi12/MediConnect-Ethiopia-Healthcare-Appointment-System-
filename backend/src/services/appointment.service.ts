@@ -65,6 +65,7 @@ export class AppointmentService {
     slotId: string;
     idempotencyKey: string;
     visitType: VisitType;
+    consultationMode?: 'IN_PERSON' | 'VIDEO';
     reasonForVisit?: string;
     dependentId?: string;
   }) {
@@ -126,6 +127,7 @@ export class AppointmentService {
           slotId: input.slotId,
           idempotencyKey: input.idempotencyKey,
           visitType: input.visitType,
+          consultationMode: input.consultationMode ?? 'IN_PERSON',
           reasonForVisit: input.reasonForVisit,
           dependentId: input.dependentId ?? null,
         },

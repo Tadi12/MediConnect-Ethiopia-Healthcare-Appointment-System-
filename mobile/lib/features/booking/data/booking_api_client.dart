@@ -110,12 +110,34 @@ abstract class BookingGateway {
   });
 }
 
+/// Extra booking operations used by video consultations. Kept separate from
+/// [BookingGateway] so existing test doubles do not need to change.
+abstract class VideoCallGateway {
+  Future<AppointmentItem> bookConsultation({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String idempotencyKey,
+    String visitType = 'INITIAL',
+    String consultationMode = 'IN_PERSON',
+    String? reasonForVisit,
+    String? dependentId,
+  });
+
+  Future<VideoTokenItem> getVideoToken({
+    required String accessToken,
+    required String appointmentId,
+  });
+}
+
 class BookingApiClient
     implements
         BookingGateway,
         ReceptionGateway,
         DoctorConsultationGateway,
-        PatientAppointmentActionsGateway {
+        PatientAppointmentActionsGateway,
+        VideoCallGateway {
   BookingApiClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
       _baseUrl = baseUrl ?? ApiConfig.baseUrl;
@@ -178,6 +200,59 @@ class BookingApiClient
       throw Exception((data['error'] as String?) ?? 'Could not book slot.');
     }
     return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<AppointmentItem> bookConsultation({
+    required String accessToken,
+    required String doctorId,
+    required String facilityId,
+    required String slotId,
+    required String idempotencyKey,
+    String visitType = 'INITIAL',
+    String consultationMode = 'IN_PERSON',
+    String? reasonForVisit,
+    String? dependentId,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'doctorId': doctorId,
+        'facilityId': facilityId,
+        'slotId': slotId,
+        'idempotencyKey': idempotencyKey,
+        'visitType': visitType,
+        'consultationMode': consultationMode,
+        if (reasonForVisit != null && reasonForVisit.isNotEmpty)
+          'reasonForVisit': reasonForVisit,
+        if (dependentId != null && dependentId.isNotEmpty)
+          'dependentId': dependentId,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception((data['error'] as String?) ?? 'Could not book slot.');
+    }
+    return AppointmentItem.fromJson(data);
+  }
+
+  @override
+  Future<VideoTokenItem> getVideoToken({
+    required String accessToken,
+    required String appointmentId,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/appointments/$appointmentId/video-token'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      _throwApi(res.body, 'Could not start the video call.');
+    }
+    return VideoTokenItem.fromJson(_decodeBody(res.body));
   }
 
   @override

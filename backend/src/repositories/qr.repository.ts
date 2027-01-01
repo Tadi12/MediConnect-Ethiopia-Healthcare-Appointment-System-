@@ -78,6 +78,9 @@ export class PostgresQrRepository implements QrRepository {
       startTime: String(row.start_time).slice(0, 5),
       endTime: String(row.end_time).slice(0, 5),
       visitType: row.visit_type as AppointmentRecord['visitType'],
+      consultationMode:
+        (row.consultation_mode as AppointmentRecord['consultationMode']) ??
+        'IN_PERSON',
       reasonForVisit: row.reason_for_visit ? String(row.reason_for_visit) : null,
       rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
       status: row.status as AppointmentRecord['status'],

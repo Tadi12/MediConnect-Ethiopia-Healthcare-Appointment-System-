@@ -28,6 +28,7 @@ class BookingsScreen extends StatefulWidget {
     this.onLoadQueueStatus,
     this.onOpenNotifications,
     this.onPayDeposit,
+    this.onJoinVideoCall,
     this.onRebook,
     this.historyOnly = false,
     this.hasUnreadNotifications = false,
@@ -48,6 +49,7 @@ class BookingsScreen extends StatefulWidget {
   onLoadQueueStatus;
   final VoidCallback? onOpenNotifications;
   final void Function(AppointmentItem appointment)? onPayDeposit;
+  final void Function(AppointmentItem appointment)? onJoinVideoCall;
   final void Function(AppointmentItem appointment)? onRebook;
   final bool historyOnly;
   final bool hasUnreadNotifications;
@@ -363,6 +365,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   },
                   icon: const Icon(Icons.payments_outlined),
                   label: const Text('Pay now'),
+                ),
+                const SizedBox(height: Space.s12),
+              ],
+              if (appt.canJoinVideoCall && widget.onJoinVideoCall != null) ...[
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    widget.onJoinVideoCall!(appt);
+                  },
+                  icon: const Icon(Icons.videocam_rounded),
+                  label: const Text('Join video call'),
                 ),
                 const SizedBox(height: Space.s12),
               ],

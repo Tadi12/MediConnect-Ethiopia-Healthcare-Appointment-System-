@@ -64,6 +64,7 @@ dependencies:
   webview_flutter_wkwebview: ^3.27.2
   flutter_local_notifications: 19.4.2
   package_info_plus: ^9.0.1
+  agora_rtc_engine: ^6.6.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

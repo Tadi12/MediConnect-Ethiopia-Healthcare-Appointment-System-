@@ -41,4 +41,6 @@ export const env = {
   chapaCallbackUrl: process.env.CHAPA_CALLBACK_URL || '',
   chapaReturnUrl: process.env.CHAPA_RETURN_URL || 'mediconnect://payment-result',
   chapaWebhookUrl: process.env.CHAPA_WEBHOOK_URL || '',
+  agoraAppId: process.env.AGORA_APP_ID || '',
+  agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
 };

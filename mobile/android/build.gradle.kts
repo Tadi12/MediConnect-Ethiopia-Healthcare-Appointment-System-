@@ -1,3 +1,7 @@
+// Plugins such as agora_rtc_engine fall back to compileSdk 31 unless the
+// root project defines compileSdkVersion. Match the app's Flutter value (36).
+rootProject.extra["compileSdkVersion"] = 36
+
 allprojects {
     repositories {
         google()

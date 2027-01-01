@@ -31,6 +31,7 @@ import '../../booking/presentation/facility_monitor_screen.dart';
 import '../../booking/presentation/qr_ticket_screen.dart';
 import '../../booking/presentation/reschedule_requests_screen.dart';
 import '../../booking/presentation/slot_booking_screen.dart';
+import '../../booking/presentation/video_call_screen.dart';
 import '../../booking/presentation/staff_approvals_screen.dart';
 import '../../discovery/data/discovery_api_client.dart';
 import '../../discovery/domain/discovery_models.dart';
@@ -368,6 +369,30 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     super.dispose();
   }
 
+  void _openVideoCall(AppointmentItem appt) {
+    final api = _bookingApi;
+    if (api is! VideoCallGateway) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video calling is not available.')),
+      );
+      return;
+    }
+    final videoApi = api as VideoCallGateway;
+    final isDoctor = widget.session.user.role == UserRole.doctor;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoCallScreen(
+          accessToken: widget.session.accessToken,
+          appointmentId: appt.appointmentId,
+          gateway: videoApi,
+          remoteLabel: isDoctor
+              ? (appt.patientName ?? 'Patient')
+              : (appt.doctorName ?? 'Doctor'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openReschedule(AppointmentItem appt) async {
     final isInstant = (appt.approvalPolicy ?? 'MANUAL') == 'AUTO_CONFIRM';
     final tomorrow = toEatTime(DateTime.now().toUtc())
@@ -604,6 +629,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     String? initialError,
   }) async {
     var selectedVisitType = initialVisitType;
+    var selectedConsultationMode = 'IN_PERSON';
     String? selectedDependentId = initialDependentId;
     if (!mounted) return;
     await Navigator.of(context).push(
@@ -619,6 +645,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           initialSlotId: initialSlotId,
           errorMessage: initialError,
           onVisitTypeChanged: (v) => selectedVisitType = v,
+          onConsultationModeChanged: (v) => selectedConsultationMode = v,
           onDependentChanged: (id) => selectedDependentId = id,
           onAddDependent:
               ({
@@ -653,16 +680,31 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           onConfirmBooking: (slot, reason) async {
             final key = _uuidV4();
             try {
-              await _bookingApi.createAppointment(
-                accessToken: widget.session.accessToken,
-                doctorId: doctor.doctorId,
-                facilityId: facility.facilityId,
-                slotId: slot.slotId,
-                idempotencyKey: key,
-                visitType: selectedVisitType,
-                reasonForVisit: reason,
-                dependentId: selectedDependentId,
-              );
+              final api = _bookingApi;
+              if (api is VideoCallGateway) {
+                await (api as VideoCallGateway).bookConsultation(
+                  accessToken: widget.session.accessToken,
+                  doctorId: doctor.doctorId,
+                  facilityId: facility.facilityId,
+                  slotId: slot.slotId,
+                  idempotencyKey: key,
+                  visitType: selectedVisitType,
+                  consultationMode: selectedConsultationMode,
+                  reasonForVisit: reason,
+                  dependentId: selectedDependentId,
+                );
+              } else {
+                await api.createAppointment(
+                  accessToken: widget.session.accessToken,
+                  doctorId: doctor.doctorId,
+                  facilityId: facility.facilityId,
+                  slotId: slot.slotId,
+                  idempotencyKey: key,
+                  visitType: selectedVisitType,
+                  reasonForVisit: reason,
+                  dependentId: selectedDependentId,
+                );
+              }
               if (!mounted) return;
               _bookingBloc.add(
                 BookingLoadMyRequested(widget.session.accessToken),
@@ -1250,6 +1292,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         onCancelAppointment: _confirmCancel,
         onRescheduleAppointment: _openReschedule,
         onPayDeposit: _openPayment,
+        onJoinVideoCall: _openVideoCall,
         onSubmitReview: (appt, rating, comment) => _bookingBloc.add(
           BookingReviewRequested(
             accessToken: widget.session.accessToken,
@@ -1370,6 +1413,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
             accessToken: widget.session.accessToken,
             api: _bookingApi,
             consultationApi: _consultationApi,
+            onJoinVideoCall: _openVideoCall,
             onOpenNotifications: _openNotifications,
             hasUnreadNotifications: _hasUnreadNotifications,
           ),

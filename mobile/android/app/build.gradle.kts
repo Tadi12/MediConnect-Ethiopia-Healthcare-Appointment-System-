@@ -39,6 +39,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    packaging {
+        jniLibs {
+            // Drop optional Agora extension libraries that this app does not use.
+            // Keeps the APK smaller; core RTC, audio, and video libraries stay.
+            excludes += listOf(
+                "**/libagora_audio_beauty_extension.so",
+                "**/libagora_clear_vision_extension.so",
+                "**/libagora_content_inspect_extension.so",
+                "**/libagora_face_capture_extension.so",
+                "**/libagora_face_detection_extension.so",
+                "**/libagora_lip_sync_extension.so",
+                "**/libagora_screen_capture_extension.so",
+                "**/libagora_segmentation_extension.so",
+                "**/libagora_spatial_audio_extension.so",
+                "**/libagora_video_av1_encoder_extension.so",
+                "**/libagora_video_quality_analyzer_extension.so"
+            )
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "et.mediconnect.mediconnect_mobile"

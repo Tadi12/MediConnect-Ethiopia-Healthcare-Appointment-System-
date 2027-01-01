@@ -75,6 +75,7 @@ import {
   PostgresPaymentRepository,
 } from './services/payment.service';
 import { QrService } from './services/qr.service';
+import { VideoService } from './services/video.service';
 import {
   PostgresReportRepository,
   ReportRepository,
@@ -269,9 +270,14 @@ export function createApp(deps?: AppDependencies) {
   const qrRepo = deps?.qrRepo ?? new PostgresQrRepository(pool);
   const qrService = new QrService(qrRepo, notificationService, doctorRepo);
 
+  const videoService = new VideoService(
+    appointmentRepo,
+    env.agoraAppId,
+    env.agoraAppCertificate
+  );
   app.use(
     '/api/v1/appointments',
-    createAppointmentRouter(appointmentService, resolveStaffFacility)
+    createAppointmentRouter(appointmentService, resolveStaffFacility, videoService)
   );
   app.use('/api/v1/doctor', createDoctorAppointmentsRouter(appointmentService));
   app.use(

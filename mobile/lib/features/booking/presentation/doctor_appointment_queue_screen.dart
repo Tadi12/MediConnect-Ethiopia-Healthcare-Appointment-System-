@@ -19,6 +19,7 @@ class DoctorAppointmentQueueScreen extends StatefulWidget {
     required this.accessToken,
     required this.api,
     this.consultationApi,
+    this.onJoinVideoCall,
     this.onOpenNotifications,
     this.hasUnreadNotifications = false,
   });
@@ -26,6 +27,7 @@ class DoctorAppointmentQueueScreen extends StatefulWidget {
   final String accessToken;
   final BookingGateway api;
   final DoctorConsultationGateway? consultationApi;
+  final void Function(AppointmentItem appointment)? onJoinVideoCall;
   final VoidCallback? onOpenNotifications;
   final bool hasUnreadNotifications;
 
@@ -189,6 +191,21 @@ class _DoctorAppointmentQueueScreenState
                   Text(appointment.reasonForVisit!, style: text.bodyLarge),
                 ],
                 const SizedBox(height: Space.s20),
+                if (appointment.canJoinVideoCall &&
+                    widget.onJoinVideoCall != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        widget.onJoinVideoCall!(appointment);
+                      },
+                      icon: const Icon(Icons.videocam_rounded),
+                      label: const Text('Join video call'),
+                    ),
+                  ),
+                  const SizedBox(height: Space.s12),
+                ],
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
@@ -368,6 +385,11 @@ class _DoctorAppointmentQueueScreenState
                   time: _formatTime(appointment.startTime, s.lang.name),
                   onStart: () => _startConsultation(appointment),
                   onOpenDetails: () => _openDetails(appointment),
+                  onJoinVideoCall:
+                      appointment.canJoinVideoCall &&
+                          widget.onJoinVideoCall != null
+                      ? () => widget.onJoinVideoCall!(appointment)
+                      : null,
                 ),
               ),
             ),
@@ -425,11 +447,13 @@ class _QueueAppointmentCard extends StatelessWidget {
     required this.time,
     required this.onStart,
     required this.onOpenDetails,
+    this.onJoinVideoCall,
   });
   final AppointmentItem appointment;
   final String time;
   final VoidCallback onStart;
   final VoidCallback onOpenDetails;
+  final VoidCallback? onJoinVideoCall;
 
   @override
   Widget build(BuildContext context) {
@@ -533,6 +557,17 @@ class _QueueAppointmentCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: Space.s16),
+          if (onJoinVideoCall != null) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onJoinVideoCall,
+                icon: const Icon(Icons.videocam_rounded),
+                label: const Text('Join video call'),
+              ),
+            ),
+            const SizedBox(height: Space.s8),
+          ],
           if (canConsult)
             SizedBox(
               width: double.infinity,

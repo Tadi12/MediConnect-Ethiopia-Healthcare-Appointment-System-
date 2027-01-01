@@ -24,6 +24,7 @@ class SlotBookingScreen extends StatefulWidget {
     this.onLoadSlots,
     this.onJoinWaitlist,
     this.onVisitTypeChanged,
+    this.onConsultationModeChanged,
     this.dependents = const [],
     this.onAddDependent,
     this.onDependentChanged,
@@ -47,6 +48,7 @@ class SlotBookingScreen extends StatefulWidget {
   final Future<List<TimeSlotItem>> Function(String dateYmd)? onLoadSlots;
   final FutureOr<void> Function(String reason)? onJoinWaitlist;
   final ValueChanged<String>? onVisitTypeChanged;
+  final ValueChanged<String>? onConsultationModeChanged;
   final List<DependentItem> dependents;
   final Future<DependentItem> Function({
     required String fullName,
@@ -93,6 +95,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
   Timer? _successTimer;
   String? _localError;
   String _visitType = 'INITIAL';
+  String _consultationMode = 'IN_PERSON';
   late List<DependentItem> _dependents;
   String? _selectedDependentId;
 
@@ -1099,6 +1102,58 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                             ],
                           ),
                         ],
+                        if (widget.showVisitTypeSelector &&
+                            !widget.isReschedule) ...[
+                          const SizedBox(height: Space.s16),
+                          Text(
+                            s.t('Consultation type'),
+                            style: t.titleSmall,
+                          ),
+                          const SizedBox(height: Space.s8),
+                          Wrap(
+                            spacing: Space.s8,
+                            runSpacing: Space.s8,
+                            children: [
+                              for (final opt in [
+                                ('IN_PERSON', Icons.local_hospital_outlined, s.t('In person')),
+                                ('VIDEO', Icons.videocam_outlined, s.t('Video call')),
+                              ])
+                                ChoiceChip(
+                                  avatar: Icon(
+                                    opt.$2,
+                                    size: 18,
+                                    color: _consultationMode == opt.$1
+                                        ? c.onBrand
+                                        : c.text2,
+                                  ),
+                                  label: Text(opt.$3),
+                                  selected: _consultationMode == opt.$1,
+                                  onSelected: (_) {
+                                    setState(
+                                      () => _consultationMode = opt.$1,
+                                    );
+                                    widget.onConsultationModeChanged?.call(
+                                      opt.$1,
+                                    );
+                                  },
+                                  selectedColor: c.brand,
+                                  backgroundColor: c.surface1,
+                                  labelStyle: t.labelMedium?.copyWith(
+                                    color: _consultationMode == opt.$1
+                                        ? c.onBrand
+                                        : c.text1,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  side: BorderSide(
+                                    color: _consultationMode == opt.$1
+                                        ? c.brand
+                                        : c.borderSubtle,
+                                  ),
+                                  showCheckmark: false,
+                                ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: Space.s12),
                         TextField(
                           controller: _reasonController,
@@ -1128,7 +1183,7 @@ class _SlotBookingScreenState extends State<SlotBookingScreen> {
                                 ),
                                 const SizedBox(height: Space.s4),
                                 Text(
-                                  '${_selectedPatientLabel(s)} · ${_visitType == 'FOLLOW_UP' ? s.t('Follow-up') : s.t('Initial visit')} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
+                                  '${_selectedPatientLabel(s)} · ${_visitType == 'FOLLOW_UP' ? s.t('Follow-up') : s.t('Initial visit')} · ${_consultationMode == 'VIDEO' ? s.t('Video call') : s.t('In person')} · ${widget.doctor.consultationFeeEtb.toStringAsFixed(0)} ETB',
                                   style: t.bodySmall?.copyWith(
                                     color: c.text2,
                                     fontFeatures: AppType.tabular,
